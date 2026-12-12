@@ -304,7 +304,7 @@
     if (RUT.Menu2 && RUT.Menu2.on()) {   // v284: the new FC 26/27 style menu (set by js/menu2.js)
       const xiC = cards, spot = (c, i) => c ? `<div class="m2-pl" style="left:${[50,12,30,70,88,22,50,78,15,50,85][i] || 50}%;top:${[8,28,28,28,28,50,50,50,74,78,74][i] || 50}%"><b>${c.rating}</b><small>${esc((c.name || '').split(' ').slice(-1)[0])}</small></div>` : '';
       let fig = ''; try { fig = RUT.PixelArt.cardFigure(feat, 'up'); } catch (e) { /* optional */ }
-      let bdFeat = '', bdTop = '', fsOn = RUT.EVENT === 'fstar' && (DB.FSTAR_IDS || []).length > 0; try { const bd = fsOn ? DB.FSTAR_IDS.map(id => DB.all.find(c => c.promo === 'fstar' && c.baseId === id)).filter(Boolean).sort((a, b) => b.rating - a.rating).slice(0, 10) : (DB.BDOR_IDS || []).slice(0, 10).map((id, i) => DB.all.find(c => c.promo === 'bdor' && c.baseId === id)).filter(Boolean); if (bd.length) { const f = bd[Math.floor(Date.now() / 9000) % bd.length]; bdFeat = cardHTML(f, { attrs: `data-act="price" data-card="${f.id}"` }); bdTop = bd.map(c => cardHTML(c, { mini: true, attrs: `data-act="price" data-card="${c.id}"` })).join(''); } } catch (e) { /* optional */ }
+      let bdFeat = '', bdTop = '', fsOn = RUT.EVENT === 'fstar' && (DB.FSTAR_IDS || []).length > 0; try { const bd = fsOn ? DB.FSTAR_IDS.map(id => DB.all.find(c => c.promo === 'fstar' && c.baseId === id)).filter(Boolean).sort((a, b) => b.rating - a.rating).slice(0, 10) : []; if (bd.length) { const f = bd[Math.floor(Date.now() / 9000) % bd.length]; bdFeat = cardHTML(f, { attrs: `data-act="price" data-card="${f.id}"` }); bdTop = bd.map(c => cardHTML(c, { mini: true, attrs: `data-act="price" data-card="${c.id}"` })).join(''); } } catch (e) { /* optional */ }
       return RUT.Menu2.home({ st, rating, chem, figure: fig, feat: bdFeat, top10: bdTop, fs: fsOn, sbc: 5, packs: packs.reduce((a, [, k]) => a + k, 0), club: st.clubName, pos: 'Starting XI', rec: s.wins + 'W ' + s.draws + 'D ' + s.losses + 'L', goals: s.goalsFor + ':' + s.goalsAgainst, wins: s.wins, coins: (st.coins || 0).toLocaleString(), xi: xiC.map(spot).join(''), bench: st.unassigned.slice(0, 7).map(id => { const c = State.card(id); return c ? `<span class="m2-bn"><b>${c.rating}</b>${esc(c.name.split(' ').slice(-1)[0])}</span>` : ''; }).join('') });
     }
     return `<section class="hero">
@@ -1823,12 +1823,7 @@
     const tab = App.t5tab || 'lg';
     return `<div class="row mb"><button class="btn sm ${tab === 'lg' ? 'y' : ''}" data-act="t5-tab" data-t="lg">Leagues</button><button class="btn sm ${tab === 'ucl' ? 'y' : ''}" data-act="t5-tab" data-t="ucl">Champions League</button></div>` + (tab === 'ucl' ? uclHTML() : base);
   };
-  VIEWS.bdorgal = function () {
-    const all = RUT.DB.all.filter(c => c.promo === 'bdor' || c.promo === 'award').sort((a, b) => (a.promo === 'award') - (b.promo === 'award') || (a.bdorRank || 99) - (b.bdorRank || 99) || b.rating - a.rating);
-    const sec = (title, list) => `<div class="px mb"><h3>${title} <span class="dim" style="font-size:8px">${list.length} cards</span></h3><div class="grid cols-4">${list.map(c => `<div style="text-align:center">${cardHTML(c, { mini: true })}<div style="font-size:8px;line-height:1.7;margin-top:4px"><b>${esc(c.name)}</b><br><span class="dim">${c.promo === 'award' ? esc(c.award || '') : c.bdorRank ? ord(c.bdorRank) + ' in the Ballon d\'Or' : ''}</span></div></div>`).join('')}</div></div>`;
-    return `<h2>Ballon d'Or 2026</h2><p class="dim" style="font-size:8px;line-height:1.9">Every Ballon d'Or card in the game, to look at. They can't be bought here or on the market: they only come from the Ballon d'Or packs in the Store, and they are untradeable.</p>
-      ${sec('Special awards', all.filter(c => c.promo === 'award'))}${sec('Ballon d\'Or nominees', all.filter(c => c.promo === 'bdor'))}`;
-  };
+  VIEWS.bdorgal = () => VIEWS.club(); // Retired event; owned cards stay in Club.
   function top5View() {
     const T = T5(), lgNow = D().league ? D().league.code : 'C3';
     if (!T.unlocked()) return `<h2>Top 5 Leagues</h2><div class="px"><h3>Locked</h3>
@@ -1932,7 +1927,7 @@
       ['moments', 'Moments', 'Challenges with rewards', 'quest'], ['cup', 'Knockout Cup', 'Three rounds, big prizes', 'store'], ['campaign', 'Campaign', 'Ten fixtures, season prizes', 'evo'], ['battles', 'Squad Battles', 'Weekly rank vs AI', 'evo'], ['penalties', 'Penalty Shootout', 'Score and save', 'play'],
       ['scout', 'Daily Scout', 'Free player every day', 'club', 'sc'], ['compare', 'Compare Players', 'Side by side stats', 'squad'], ['play', 'Testing Ground', 'Practise freely', 'evo', '', { train: 1 }], ['rules', 'Match Rules', 'How it plays', 'quest']]],
     leaguehub: ['League', [['league', 'League', 'Your season', 'play'], ['top5', 'Top 5 Leagues', 'PL, LaLiga, Serie A and more', 'squad', '', { t5: 'lg' }], ['top5', 'Champions League', 'Europe\'s best', 'store', '', { t5: 'ucl' }]]],
-    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo'], ['bdorgal', 'Ballon d\'Or', 'The 2026 nominees', 'club']]],
+    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo']]],
     sbchub: ['SBCs', [['sbc', 'Challenges', 'Build squads for rewards', 'sbc'], ['store', 'Store', 'Open packs', 'store'], ['promoshop', 'Promo Shop', 'Promo players', 'market']]],
   };
   // Each mobile hub features one destination and groups the rest by purpose.
@@ -1940,10 +1935,10 @@
     clubhub: [5, [['Manage your squad', [6, 7, 8, 10]], ['Develop players', [0, 1, 2, 3]], ['Clubhouse and guides', [4, 9, 11, 12, 13, 14]]]],
     playhub: [0, [['Find a match', [1, 2, 3]], ['Events and challenges', [4, 5, 6, 7, 9]], ['Practise and learn', [8, 10, 11, 12]]]],
     leaguehub: [0, [['Other competitions', [1, 2]]]],
-    markethub: [0, [['Manage transfers', [1, 2]], ['Special cards', [3, 4, 5]]]],
+    markethub: [0, [['Manage transfers', [1, 2]], ['Special cards', [3, 4]]]],
     sbchub: [0, [['Packs and promos', [1, 2]]]],
   };
-  const HUB_OF = { clubhub: 'club squad tactics staff pstats evo fsevo fsprog kits playstyles gametraits unassigned trophies friends', playhub: 'play casual online rivals moments cup campaign scout compare battles penalties rules', leaguehub: 'league top5', markethub: 'market promoshop bdorgal fsgal', sbchub: 'sbc sbc-build' };
+  const HUB_OF = { clubhub: 'club squad tactics staff pstats evo fsevo fsprog kits playstyles gametraits unassigned trophies friends', playhub: 'play casual online rivals moments cup campaign scout compare battles penalties rules', leaguehub: 'league top5', markethub: 'market promoshop fsgal', sbchub: 'sbc sbc-build' };
   const hubOf = v => Object.keys(HUB_OF).find(k => HUB_OF[k].split(' ').includes(v)) || v;
   const hubPage = key => {
     const M = RUT.Menu2, st = D(), badge = { un: st.unassigned.length, tr: RUT.Progress ? RUT.Progress.ready() : 0, sc: RUT.Scout && !RUT.Scout.state().taken ? 1 : 0 }, H = HUBS[key], items = H[1];
@@ -3390,7 +3385,7 @@
   /* ------------------------------- STORE -------------------------------- */
   VIEWS.store = function () {
     const st = D();
-    return `<h2>Store</h2><div class="grid cols-3">${Object.values(Packs.PACKS).filter(p => (!p.storeHidden || st.packsOwned[p.id]) && (p.tier !== "bdor" || !RUT.bdorPackable || RUT.bdorPackable())).map(p => {
+    return `<h2>Store</h2><div class="grid cols-3">${Object.values(Packs.PACKS).filter(p => (!p.storeHidden || st.packsOwned[p.id]) && p.tier !== "bdor").map(p => {
       const owned = st.packsOwned[p.id] || 0;
       const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
       return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}" style="text-align:center">${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.count} ITEMS</div></div>

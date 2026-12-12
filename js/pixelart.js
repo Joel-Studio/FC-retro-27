@@ -1363,7 +1363,7 @@ window.RUT = window.RUT || {};
     return ((Math.floor(t * n) % n) + n) % n;
   }
   /** Scales snap to 6% steps so nearby sizes share a cached sprite. */
-  const snapScale = s => Math.pow(1.06, Math.round(Math.log(clamp(s, 0.15, 4)) / Math.log(1.06)));
+  const snapScale = s => Math.pow(1.12, Math.round(Math.log(clamp(s, 0.15, 4)) / Math.log(1.12)));
   /**
    * Cached sprite canvas; canvas.ox / canvas.oy are where the feet are.
    * anim: idle | gkready | walk | jog | sprint | dribble | pass | shot | tackle | slide | stumble | up | cross | save | down
@@ -1385,10 +1385,10 @@ window.RUT = window.RUT || {};
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
       g.translate(0, src.width); g.rotate(-Math.PI / 2); g.drawImage(src, 0, 0);                     // pixel-exact, head to the left
       c.ox = Math.round(src.oy - 24 * s); c.oy = src.width - 1;                                      // anchor under the hips
-    } else if (HD) c = downsample(toCanvas(renderFigure(L, anim, tq, yaw, !!L.gloves, s * SS)));
+    } else if (HD && s >= 0.6) c = downsample(toCanvas(renderFigure(L, anim, tq, yaw, !!L.gloves, s * SS)));
     else c = toCanvas(renderFigure(L, anim, tq, yaw, !!L.gloves, s));
     cache.set(key, c);
-    if (cache.size > CACHE_MAX) { let k = 0; for (const old of cache.keys()) { cache.delete(old); if (++k >= 600) break; } }
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
     return c;
   }
 

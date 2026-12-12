@@ -138,6 +138,7 @@ window.RUT = window.RUT || {};
     const st = RUT.State.data; let def = PACKS[packId];
     PACK_CAP = PACKS[packId] && PACKS[packId].tier === 'bdor' ? 99 : 90;
     if (!def) return { ok: false, isValid: false, msg: 'Pack Failed: unknown pack.' };
+    if (def.tier === 'bdor') return { ok: false, isValid: false, msg: 'This event has ended. Your owned players are kept.' };
     // v193 (JODIO): after 7 packs opened in a day (any pack, bought or owned) each further one costs a 200,000 fee
     const dk = (d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate())(new Date());
     if (!st.packDay || st.packDay.d !== dk) st.packDay = { d: dk, n: 0 };

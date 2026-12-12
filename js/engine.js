@@ -4279,7 +4279,10 @@ window.RUT = window.RUT || {};
       this._u3n = (this._u3n || 0) + 1; this._u3sum = (this._u3sum || 0) + dt;
       if (this._u3n >= 150) { const av = this._u3sum / this._u3n, u = this._u3scale || 0.65; if (av > 0.024 && !window.RUT_KEEP3D && u > 0.34) this._u3scale = Math.max(0.34, u * 0.85); else if (av < 0.0175 && u < 0.9) this._u3scale = Math.min(0.9, u / 0.9); this._u3n = this._u3sum = 0; }   // v167: slow machine: fewer pixels, still full 3D
       const lowGPU = !!window.RUT_LOW_GPU, frame3D = this._u3frame = (this._u3frame || 0) + 1;
-      const draw3D = !lowGPU || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
+      const prior = this._stadiumCamera;
+      const cameraMoved = !prior || Math.abs(prior.x - camX) > 0.08 || Math.abs(prior.y - this.cam.y) > 0.08 || prior.mode !== this.camMode;
+      const draw3D = !lowGPU || cameraMoved || this.spCamera() || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
+      if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       U.frame(this, { w: CW, h: CH, mode: this.camMode, camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, spCam: this.spView === 'tv' ? null : (c => c && Object.assign({ view: this.spView || 'behind' }, c))(this.spCamera()) });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
       const proj = (x, y, z) => U.proj(x, y, z, VIEW_W, VIEW_H);
