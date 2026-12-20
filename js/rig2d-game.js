@@ -12,7 +12,7 @@
   try { G.on = localStorage.getItem('rut_rig2d') !== '0'; } catch (e) { /* storage blocked: keep on */ }
   let index = null, indexState = 0;                                   // 0 not asked, 1 loading, 2 ready, 3 failed
   const models = {}, cache = new Map();
-  const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+  const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
   function loadIndex() {
     if (indexState) return; indexState = 1;
     fetch(ROOT + 'index.json').then(r => r.json()).then(j => { index = j.players || {}; indexState = 2; }).catch(() => { indexState = 3; });
