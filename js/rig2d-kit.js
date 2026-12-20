@@ -51,24 +51,53 @@
 
   // ---- back-of-body pieces (derived from the same pixels, never invented faces) ----
   function median(a) { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; }
-  function backHead(src) { // hair-coloured back of the head: silhouette + outline kept, face detail removed, neck kept
-    const w = src.width, h = src.height, im = pixels(src), d = im.data; let y0 = h, y1 = -1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    const H = y1 - y0 + 1, R = [], G = [], B = [];
-    for (let y = y0; y < y0 + Math.max(3, Math.round(H * 0.16)); y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l > 45) { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); } } }
-    const hc = R.length ? [median(R), median(G), median(B)] : [60, 45, 35];
-    const out = new Uint8ClampedArray(d.length);
+  function backHead(src, neckX) { // v2: hair, crown whorl, volume shading, tapered hairline, ears and a nape shadow, all from the head's own colours
+    const w = src.width, h = src.height, im = pixels(src), d = im.data; let y0 = h, y1 = -1, x0 = w, x1 = -1, sx = 0, sn = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0 + (y1 - y0) * 0.5) { sx += x; sn++; } }
+    const H = y1 - y0 + 1, R = [], G = [], B = [], SR = [], SG = [], SB = [];
+    for (let y = y0; y < y0 + Math.max(3, Math.round(H * 0.16)); y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l > 38) { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); } } }
+    // skin tone: warm, mid-bright, saturated pixels from the lower face
+    for (let y = y0 + Math.round(H * 0.45); y < y1; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 240) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (d[i] > d[i + 2] + 18 && mx > 110 && (mx - mn) / mx > 0.16) { SR.push(d[i]); SG.push(d[i + 1]); SB.push(d[i + 2]); } } }
+    const hc = R.length ? [median(R), median(G), median(B)] : [60, 45, 35], sk = SR.length ? [median(SR), median(SG), median(SB)] : [200, 150, 120];
+    const cx = sn ? sx / sn : (x0 + x1) / 2, hw = (x1 - x0) / 2 + 1;
+    const alpha = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : d[(y * w + x) * 4 + 3];
+    const hairLine = x => y0 + H * (0.80 + 0.07 * Math.pow(Math.min(1, Math.abs(x - cx) / hw), 1.5) - 0.07 * Math.exp(-Math.pow((x - cx) / (hw * 0.28), 2)) + 0.02 * Math.sin(x * 1.7)); // taper up in the middle, longer at the sides
+    const out = new Uint8ClampedArray(d.length), put = (i, c, k, a) => { out[i] = Math.min(255, c[0] * k); out[i + 1] = Math.min(255, c[1] * k); out[i + 2] = Math.min(255, c[2] * k); out[i + 3] = a; };
+    const crownY = y0 + H * 0.22;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4; if (d[i + 3] < 8) continue;
-      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], rel = (y - y0) / H;
-      if (rel > 0.86) { out[i] = d[i]; out[i + 1] = d[i + 1]; out[i + 2] = d[i + 2]; out[i + 3] = d[i + 3]; continue; } // neck stays
-      // edge pixels keep their own (outline) colour; interior becomes hair with a gentle top-light gradient and fine strand noise
-      let edge = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h || d[(yy * w + xx) * 4 + 3] < 120) edge = true; }
-      if (edge && l < 90) { out[i] = d[i]; out[i + 1] = d[i + 1]; out[i + 2] = d[i + 2]; out[i + 3] = d[i + 3]; continue; }
-      const nz = ((x * 73856093) ^ (y * 19349663)) & 7, sh = 1.12 - 0.42 * rel + (nz - 3.5) * 0.018 + ((x % 3 === 0) ? -0.05 : 0);
-      out[i] = Math.min(255, hc[0] * sh); out[i + 1] = Math.min(255, hc[1] * sh); out[i + 2] = Math.min(255, hc[2] * sh); out[i + 3] = d[i + 3];
+      const i = (y * w + x) * 4, a = d[i + 3]; if (a < 8) continue;
+      let edge = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (alpha(x + dx, y + dy) < 120) edge = true;
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], rel = (y - y0) / H, dx = (x - cx) / hw;
+      if (edge && l < 90) { out[i] = d[i]; out[i + 1] = d[i + 1]; out[i + 2] = d[i + 2]; out[i + 3] = a; continue; }       // keep the 1px outline
+      const hl = hairLine(x);
+      if (y > hl) {                                                                                                         // nape: skin, shaded darker under the hairline, light toward the collar
+        const k = 0.78 + 0.22 * Math.min(1, (y - hl) / (H * 0.1)), sd = 1 - 0.18 * Math.min(1, Math.abs(dx));
+        put(i, sk, k * sd, a); continue;
+      }
+      // hair: top light, volume falloff to the sides, strands radiating from the crown whorl, soft highlight band, grain
+      const ang = Math.atan2(y - crownY, x - cx), r = Math.hypot((x - cx) / hw, (y - crownY) / H);
+      const strand = 0.11 * Math.sin(ang * 8 + r * 5) + 0.05 * Math.sin(ang * 21 - r * 3);
+      const vol = 1.08 - 0.34 * dx * dx - 0.30 * Math.max(0, rel - 0.5);
+      const band = 0.13 * Math.exp(-Math.pow((rel - 0.26) / 0.09, 2)) * (1 - 0.6 * Math.abs(dx));
+      const nz = (((x * 73856093) ^ (y * 19349663)) & 7) - 3.5, whorl = r < 0.1 ? -0.1 + r : 0;
+      let k = vol + strand + band + whorl + nz * 0.012;
+      if (y > hl - H * 0.035) k -= 0.16;                                                                                     // shadow where the hair meets the nape
+      put(i, hc, k, a);
     }
-    const c = root.Rig2D.createCanvas(w, h), g = c.getContext('2d'); const idd = g.createImageData(w, h); idd.data.set(out); g.putImageData(idd, 0, 0); return c;
+    // ears: small skin bumps on both sides, a little in from the silhouette, with a darker inner pixel
+    const eY = y0 + H * 0.56, eH = Math.max(2, Math.round(H * 0.15)), eW = Math.max(2, Math.round(H * 0.07));
+    for (const side of [-1, 1]) {
+      let ex = -1; for (let x = side < 0 ? x0 : x1; x >= x0 && x <= x1; x += -side) { if (alpha(x, Math.round(eY)) > 200) { ex = x; break; } }
+      if (ex < 0) continue;
+      for (let yy = 0; yy < eH; yy++) for (let xx = 0; xx < eW; xx++) {
+        const px = ex - side * (xx + 1), py = Math.round(eY) + yy - (eH >> 1), i = (py * w + px) * 4; if (px < 0 || py < 0 || px >= w || py >= h || d[i + 3] < 200) continue;
+        const inner = xx === eW - 1 || (xx === 0 && (yy === 0 || yy === eH - 1)); put(i, sk, inner ? 0.62 : 0.95 - 0.06 * yy / eH, d[i + 3]);
+      }
+    }
+    // centre the head on the neck: the three-quarter silhouette is lopsided (bun, ponytail), the back of a head is not
+    let fin = out; const sh = (neckX !== undefined && neckX !== null) ? Math.max(-Math.round(w * 0.12), Math.min(Math.round(w * 0.12), Math.round(cx - neckX))) : 0;
+    if (sh) { fin = new Uint8ClampedArray(out.length); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nxp = x - sh; if (nxp < 0 || nxp >= w) continue; const a = (y * w + x) * 4, b = (y * w + nxp) * 4; fin[b] = out[a]; fin[b + 1] = out[a + 1]; fin[b + 2] = out[a + 2]; fin[b + 3] = out[a + 3]; } }
+    const c = root.Rig2D.createCanvas(w, h), g = c.getContext('2d'); const idd = g.createImageData(w, h); idd.data.set(fin); g.putImageData(idd, 0, 0); return c;
   }
 
   K.ensure = function (model, key, spec, opts) {
@@ -121,7 +150,7 @@
       for (let y = 0; y < Math.round(h * 0.22); y++) for (let x = 0; x < w; x++) { if (Math.abs(x - nxl) > 0.17 * W) continue; const i = (y * w + x) * 4; if (d[i + 3] < 30) continue; const sat = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / (Math.max(d[i], d[i + 1], d[i + 2]) || 1), lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (sat > 0.24 || lum < 110) { const k = 0.93 + 0.0004 * y; d[i] = jc[0] * k; d[i + 1] = jc[1] * k; d[i + 2] = jc[2] * k; } }
       const tb = root.Rig2D.createCanvas(w, h); tb.getContext('2d').putImageData(im, 0, 0); kit.back.torso = build('torso', tb, true);
     }
-    kit.back.head = backHead(baseCanvas('head'));
+    kit.back.head = backHead(baseCanvas('head'), nx - model.layers.head.x);
     model.kits[key] = kit; return kit;
   };
   root.RigKit = K;

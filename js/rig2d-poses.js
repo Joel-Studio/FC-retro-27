@@ -39,16 +39,61 @@
   const SPRINT = { thigh: 0.78, knee: 1.5, arm: 0.75, elbow: 0.9, lean: 0.30, air: 11, stance: 0, tw: 0.32 };
   const mix = (A, B, k) => { const o = {}; for (const n in A) o[n] = lerp(A[n], B[n], k); return o; };
 
+
+  /* ---------- table-driven gait (joint angles sampled over one cycle, periodic Catmull-Rom) ----------
+   * Tables are degrees of hip FLEXION and knee FLEXION for one leg, 12 samples, p = 0 at foot strike. They are modelled on typical
+   * walking/running joint-angle curves (stance-phase knee flexion for shock absorption, a double knee fold in swing). Estimates, not capture data. */
+  const D2R = Math.PI / 180;
+  const T = {
+    walk:   { hip: [26, 20, 10, 0, -8, -12, -12, -4, 12, 24, 30, 30], knee: [4, 16, 14, 8, 6, 12, 28, 52, 62, 46, 22, 8], foot: [-0.2, -0.05, 0, 0, 0, 0.1, 0.4, 0.55, 0.4, 0.2, 0, -0.15], stance: 0.6, lean: 0.03, armA: 0.55, elbow: [0.28, 0.42], air: 0, tw: 0.10 },
+    run:    { hip: [30, 20, 6, -8, -16, -4, 18, 36, 48, 48, 42, 36], knee: [16, 30, 44, 38, 36, 62, 96, 108, 98, 76, 48, 26], foot: [-0.15, -0.05, 0, 0, 0.2, 0.6, 0.5, 0.45, 0.35, 0.25, 0.1, -0.05], stance: 0.36, lean: 0.17, armA: 0.95, elbow: [1.25, 1.6], air: 7, tw: 0.24 },
+    sprint: { hip: [36, 24, 6, -12, -22, -6, 22, 46, 62, 62, 54, 44], knee: [18, 34, 50, 44, 40, 70, 112, 124, 112, 86, 54, 30], foot: [-0.2, -0.05, 0, 0, 0.3, 0.7, 0.55, 0.5, 0.4, 0.3, 0.12, -0.08], stance: 0.30, lean: 0.27, armA: 1.15, elbow: [1.3, 1.7], air: 11, tw: 0.32 },
+  };
+  const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  const per = (arr, p) => { const n = arr.length, x = ((p % 1) + 1) % 1 * n, i = Math.floor(x), t = x - i; return cr(arr[(i - 1 + n) % n], arr[i % n], arr[(i + 1) % n], arr[(i + 2) % n], t); };
+  const L1 = 40, L2 = 45;   // reference thigh/shin lengths in rest px (art 256 px tall); scaled by the rig for other sizes
+  const footZ = (hip, knee) => L1 * Math.sin(hip) - L2 * Math.sin(-hip + knee);   // forward position of the ankle relative to the hip (body frame)
+  P.table = T;
+  /** Speed contract: distance the body travels per gait cycle, in standing-heights (so the engine can set phase rate = speed / strideLen). */
+  const strideCache = {};
+  P.strideLen = function (kind) {
+    if (strideCache[kind]) return strideCache[kind]; const g = T[kind]; if (!g) return 0;
+    const z0 = footZ(per(g.hip, 0) * D2R, per(g.knee, 0) * D2R), z1 = footZ(per(g.hip, g.stance) * D2R, per(g.knee, g.stance) * D2R);
+    return (strideCache[kind] = (z0 - z1) / g.stance / 256);
+  };
+  function gaitT(kind, t, o) {
+    const g = T[kind], sc = (o && o.speed !== undefined && kind === 'run') ? 0.85 + 0.3 * clamp(o.speed, 0, 1) : 1;
+    const p = base(), r = p.rot, abd = p.abd = {};
+    const st = g.stance, z0 = footZ(per(g.hip, 0) * D2R, per(g.knee, 0) * D2R), z1 = footZ(per(g.hip, st) * D2R, per(g.knee, st) * D2R), V = (z0 - z1) / st;
+    let dz = 0, air = 0;
+    for (const [side, off] of [['left', 0], ['right', 0.5]]) {
+      const q = ((t + off) % 1 + 1) % 1, hip = per(g.hip, q) * sc * D2R, knee = per(g.knee, q) * D2R, th = -hip;
+      r[side + 'Thigh'] = th; r[side + 'Shin'] = knee;
+      r[side + 'Boot'] = per(g.foot, q) - (th + knee);                         // foot world angle from the table: flat in stance, toe-down at push-off
+      // foot lock: during stance keep the planted ankle on a straight line so it does not skate
+      if (q < st) { const ideal = z0 - V * q, actual = footZ(hip, knee); dz += (ideal - actual) * Math.sin(Math.PI * Math.min(1, q / 0.04 + 0.0001) * 0 + 0) + (ideal - actual); }
+      // arms swing against the same-side leg; elbow flexes more as the hand comes forward
+      const arm = per(g.hip, q + 0.5) * D2R, mean = 0.3 * sc, fw = clamp(0.5 - (arm - mean) * 1.0, 0, 1);
+      r[side + 'UpperArm'] = -(-(arm - mean)) * g.armA * 0.9 * -1; abd[side + 'UpperArm'] = 0.10 + 0.08 * (1 - fw);
+      r[side + 'Forearm'] = -(g.elbow[0] + (g.elbow[1] - g.elbow[0]) * fw) * (kind === 'walk' ? 1 : 1);
+    }
+    r.torso = g.lean + 0.02 * Math.sin(t * TAU * 2); r.head = -g.lean * 0.8 + 0.025 * Math.sin(t * TAU * 2 - 0.7);
+    p.twist = -g.tw * Math.sin(t * TAU); p.pelvisTwist = 0.5 * g.tw * Math.sin(t * TAU);
+    // two flight phases per cycle (run/sprint): after each toe-off both feet are off the ground
+    if (g.air) for (const off of [0, 0.5]) { const q = ((t + off) % 1 + 1) % 1; if (q > st && q < st + 0.17) air = Math.max(air, g.air * Math.sin(Math.PI * (q - st) / 0.17)); }
+    p.air = air; p.dz = dz; return p;
+  }
+
   P.contact = { shoot: 0.5, pass: 0.46, 'through-pass': 0.46, lob: 0.5, header: 0.55, tackle: 0.4, 'first-touch': 0.35, dribble: 0.25 };
 
   P.get = function (name, t, o) {
     o = o || {}; const sp = clamp(o.speed === undefined ? 0.5 : o.speed, 0, 1);
     switch (name) {
       case 'idle': { const p = base(), b = Math.sin(t * TAU); p.rot.torso = 0.012 * b; p.rot.head = -0.012 * b; p.abd = { leftUpperArm: 0.08 + 0.02 * b, rightUpperArm: 0.08 + 0.02 * b }; p.rot.leftForearm = -0.10; p.rot.rightForearm = -0.10; p.sy = {}; return flatten(p); }
-      case 'walk': return gait(t, WALK);
-      case 'run': return gait(t, mix(WALK, RUN, clamp(0.35 + sp * 0.65, 0, 1)));
-      case 'sprint': return gait(t, SPRINT);
-      case 'dribble': { const p = gait(t, mix(WALK, RUN, 0.55)); p.rot.torso += 0.06; p.rot.leftUpperArm *= 0.7; p.rot.rightUpperArm *= 0.7; return flatten(p); }
+      case 'walk': return gaitT('walk', t, o);
+      case 'run': return gaitT('run', t, o);
+      case 'sprint': return gaitT('sprint', t, o);
+      case 'dribble': { const p = gaitT('run', t, { speed: 0.3 }); p.rot.torso += 0.08; p.rot.leftUpperArm *= 0.6; p.rot.rightUpperArm *= 0.6; return p; }
       case 'brake': { const p = gait(0.12, WALK); p.rot.torso = -0.32; p.rot.head = 0.18; p.rot.leftThigh = -0.5; p.rot.leftShin = 0.15; p.rot.rightThigh = 0.12; p.rot.rightShin = 0.5; p.rot.leftUpperArm = 0.65; p.rot.rightUpperArm = -0.5; p.rot.rightForearm = -0.5; p.rot.leftForearm = -0.5; p.rot.leftBoot = undefined; p.rot.rightBoot = undefined; return flatten(p); }
       case 'shoot': case 'pass': case 'through-pass': case 'lob': {
         const big = name === 'shoot' || name === 'lob', r = {};

@@ -108,7 +108,7 @@
       else if (/Boot$/.test(n)) loc = rx(th);
       else loc = m3(rx(th), rz(abd[n] || 0, o));
       const Rl = par ? m3(R[par], loc) : loc; R[n] = Rl;
-      if (!par) P[n] = [rest(pj)[0] + (pose.dx || 0), rest(pj)[1] + (pose.dy || 0), 0];
+      if (!par) P[n] = [rest(pj)[0] + (pose.dx || 0), rest(pj)[1] + (pose.dy || 0), (pose.dz || 0) * (model.H / 256)];
       else { const pp = BONES[par][1], d = rest(pj), d0 = rest(pp), v = mv(R[par], [d[0] - d0[0], d[1] - d0[1], d[2] - d0[2]]); P[n] = [P[par][0] + v[0], P[par][1] + v[1], P[par][2] + v[2]]; }
     }
     for (const n of order) { const [par, pj, cj] = BONES[n]; const d = rest(pj), c = cj ? rest(cj) : [d[0], d[1] + 14, 0]; const k = sy[n] === undefined ? 1 : sy[n]; const v = mv(R[n], [(c[0] - d[0]), (c[1] - d[1]) * k, c[2] - d[2]]); E[n] = [P[n][0] + v[0], P[n][1] + v[1], P[n][2] + v[2]]; }
