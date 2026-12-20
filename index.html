@@ -12,44 +12,47 @@
   <link rel="stylesheet" href="css/menu2.css">
   <link rel="stylesheet" href="css/menufx.css">
   <link rel="stylesheet" href="css/mobile-menu.css">
+  <link rel="stylesheet" href="css/arcade.css">
   <script src="js/theme.js"></script>
 </head>
 <body>
-  <header class="top site">
-    <div class="site-bar">
-      <a class="logo" href="#" data-act="nav" data-v="home">FC RETRO 27<small>FC 27 · 2D ARCADE EDITION</small></a>
-      <button class="burger btn sm" id="burger" aria-label="Menu">☰</button><button class="btn sm fc-explore-trigger" id="mnav-more" aria-label="Explore menu">☰</button>
-      <nav class="site-nav" id="tabs">
-        <div class="dd"><button data-view="home">Home</button></div>
-        <div class="dd"><button data-view="clubhub">Club</button></div>
-        <div class="dd"><button data-view="playhub">Play</button></div>
-        <div class="dd"><button data-view="leaguehub">League</button></div>
-        <div class="dd"><button data-view="quests">Quests</button></div>
-        <div class="dd"><button data-view="markethub">Market</button></div>
-        <div class="dd"><button data-view="sbchub">SBCs</button></div>
-        <div class="dd"><button data-view="store" class="cta">Store</button></div>
-        <div class="dd"><button data-view="settings">Settings ⚙</button></div>
+  <header class="top ax-top">
+    <div class="ax-bar">
+      <a class="ax-logo" href="#" data-act="nav" data-v="home" aria-label="FC RETRO 27, home"><span class="ax-crest" aria-hidden="true">FC</span><span class="ax-logo-t">FC RETRO 27</span></a>
+      <div class="ax-id"><span id="hdr-club"></span><span class="ax-rate">RATING <b id="hdr-rating">-</b></span></div>
+      <nav class="ax-nav" id="tabs" aria-label="Main">
+        <button data-view="playhub" data-axsec="play">PLAY</button>
+        <button data-view="clubhub" data-axsec="club">CLUB<b class="ax-bdg" data-axbdg="club" hidden></b></button>
+        <button data-view="markethub" data-axsec="market">MARKET</button>
+        <button data-view="goalshub" data-axsec="goals">GOALS<b class="ax-bdg" data-axbdg="goals" hidden></b></button>
       </nav>
-      <div class="row site-user"><span class="dim" id="hdr-club"></span><button class="btn sm" id="btn-logout" title="Log out">Log out</button><span class="coins" id="hdr-coins">0</span></div>
+      <div class="ax-hr">
+        <button class="ax-hkick" data-act="nav" data-v="play"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h1v1H0zM0 1h3v1H0zM0 2h5v1H0zM0 3h7v1H0zM0 4h7v1H0zM0 5h5v1H0zM0 6h3v1H0zM0 7h1v1H0z"/></svg>KICK OFF</button>
+        <span class="ax-coins"><svg class="ax-coin" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFE45C" d="M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z"/><path fill="#B89400" d="M3 2h2v4H3z"/></svg><span id="hdr-coins">0</span></span>
+        <button class="ax-more-btn" id="ax-more-btn" data-ax="more" aria-haspopup="dialog" aria-expanded="false" aria-label="More menu"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 1h8v1H0zM0 3h8v1H0zM0 5h8v1H0z"/></svg></button>
+      </div>
     </div>
-    <div class="crumbs" id="crumbs"></div>
+    <div class="ax-crumbs" id="crumbs"></div>
   </header>
 
   <main id="view"></main>
-  <footer class="site-foot">
-    <div><b class="gold">FC RETRO 27</b><br><span class="dim">A 1999 pixel engine with a modern Ultimate Team.</span></div>
-    <div><b>Play</b><br><a href="#" data-act="nav" data-v="play">Kick Off</a><br><a href="#" data-act="nav" data-v="rules">Match Rules</a><br><a href="#" data-act="nav" data-v="playstyles">PlayStyles Guide</a><br><a href="#" data-act="nav" data-v="league">League</a><br><a href="#" data-act="nav" data-v="top5">Top 5 Leagues</a><br><a href="#" data-act="nav" data-v="quests">Quests</a></div>
-    <div><b>Club</b><br><a href="#" data-act="nav" data-v="squad">Squad</a><br><a href="#" data-act="nav" data-v="tactics">Tactics</a><br><a href="#" data-act="nav" data-v="evo">Evolutions</a></div>
-    <div><b>Trade</b><br><a href="#" data-act="nav" data-v="market">Transfer Market</a><br><a href="#" data-act="nav" data-v="sbc">SBCs</a></div>
-    <div class="dim">Ratings are estimates. Saves live in this browser.</div>
-  </footer>
-  <nav class="mnav" id="mnav" aria-label="Main">
-    <button data-act="nav" data-v="home"><i>⌂</i>Home</button>
-    <button data-act="nav" data-v="playhub"><i>▶</i>Play</button>
-    <button data-act="nav" data-v="clubhub"><i>⚽</i>Club</button>
-    <button data-act="nav" data-v="leaguehub"><i>🏆</i>League</button>
-    <button data-act="nav" data-v="store"><i>◇</i>Store</button>
+  <nav class="mnav ax-mnav" id="mnav" aria-label="Main">
+    <button data-act="nav" data-v="playhub" data-axsec="play"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h1v1H0zM0 1h3v1H0zM0 2h5v1H0zM0 3h7v1H0zM0 4h7v1H0zM0 5h5v1H0zM0 6h3v1H0zM0 7h1v1H0z"/></svg><span>PLAY</span></button>
+    <button data-act="nav" data-v="clubhub" data-axsec="club"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h2v1H1zM5 0h2v1H5zM0 1h8v1H0zM0 2h8v1H0zM0 3h1v1H0zM2 3h4v1H2zM7 3h1v1H7zM2 4h4v1H2zM2 5h4v1H2zM2 6h4v1H2zM2 7h4v1H2z"/></svg><span>CLUB</span><b class="ax-bdg" data-axbdg="club" hidden></b></button>
+    <button class="ax-mkick" data-act="nav" data-v="play" aria-label="Kick off"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 0h4v1H2zM1 1h6v1H1zM0 2h8v1H0zM0 3h8v1H0zM0 4h8v1H0zM0 5h8v1H0zM1 6h6v1H1zM2 7h4v1H2z"/></svg><span>KICK OFF</span></button>
+    <button data-act="nav" data-v="markethub" data-axsec="market"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 0h4v1H2zM2 1h1v1H2zM5 1h1v1H5zM1 2h6v1H1zM0 3h8v1H0zM0 4h8v1H0zM0 5h8v1H0zM0 6h8v1H0zM1 7h6v1H1z"/></svg><span>MARKET</span></button>
+    <button data-act="nav" data-v="goalshub" data-axsec="goals"><svg class="ax-ic" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1H3zM3 1h2v1H3zM0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM2 5h4v1H2zM1 6h2v1H1zM5 6h2v1H5zM1 7h1v1H1zM6 7h1v1H6z"/></svg><span>GOALS</span><b class="ax-bdg" data-axbdg="goals" hidden></b></button>
   </nav>
+  <dialog class="ax-more" id="ax-more" aria-labelledby="ax-more-t">
+    <div class="ax-more-h"><h2 id="ax-more-t">MORE</h2><button class="ax-x" data-ax="close" aria-label="Close menu">X</button></div>
+    <div id="ax-more-body"></div>
+    <div class="ax-more-f">
+      <button class="ax-it" data-ax="fullscreen"><i class="ax-gt" aria-hidden="true">&gt;</i><span>Full screen</span></button>
+      <button class="ax-it" id="btn-logout"><i class="ax-gt" aria-hidden="true">&gt;</i><span>Log out</span></button>
+      <p class="ax-note">Ratings are estimates. Saves live in this browser.</p>
+      <p class="ax-tip">Tip: start in Club, then Squad, to check positions and chemistry before you play.</p>
+    </div>
+  </dialog>
   <div id="modal-root"></div>
   <div id="toasts"></div>
 
@@ -62,6 +65,7 @@
   <script src="js/futurestar_data.js"></script>
   <script src="js/menu2.js"></script>
   <script src="js/menufx.js"></script>
+  <script src="js/arcade.js"></script>
   <script src="js/progress.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/moments.js"></script>
@@ -100,7 +104,6 @@
   <script src="js/intro3d.js"></script>
   <script src="js/welcome-gift.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/mobile-menu.js"></script>
   <script src="js/updater.js"></script>
 </body>
 </html>

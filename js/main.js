@@ -195,16 +195,7 @@
     animateCoins();
     $('#hdr-club').textContent = D().clubName;
     const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
-    const parent = { top5: 'League', squad: 'Club', staff: 'Club', evo: 'Club', unassigned: 'Club', rules: 'Play', playstyles: 'Club', gametraits: 'Club', kits: 'Club', trophies: 'Club', friends: 'Club', moments: 'Play', fsevo: 'Club', kits: 'Club', fsprog: 'Club', fsgal: 'Market', cup: 'Play', campaign: 'Play', scout: 'Play', compare: 'Play', battles: 'Play', penalties: 'Play', casual: 'Play', online: 'Play', 'sbc-build': 'SBCs', promoshop: 'Market', bdorgal: 'Market', pstats: 'Club' }[App.view];
-    $('#crumbs').innerHTML = `<a href="#" data-act="nav" data-v="home">Home</a>${parent ? ' › ' + parent : ''} › <b>${esc(names[App.view] || '')}</b>`;
-    const mv = hubOf(App.view);
-    document.querySelectorAll('#mnav [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === mv));   // v214: phone tab bar
-    document.querySelectorAll('#tabs .dd > button').forEach(b => {
-      b.classList.toggle('on', b.dataset.view === hubOf(App.view) || (App.view === 'unassigned' && b.dataset.view === 'home'));
-      if (b.dataset.view === 'clubhub') { const n = RUT.Progress ? RUT.Progress.ready() : 0; b.innerHTML = 'Club' + (n ? `<span class="badge">${n}</span>` : ''); }
-      if (b.dataset.view === 'quests') { const n = RUT.Quests ? RUT.Quests.readyCount() : 0; b.innerHTML = 'Quests' + (n ? `<span class="badge">${n}</span>` : ''); }
-      if (b.dataset.view === 'home' && b.parentElement.classList.contains('dd')) b.innerHTML = 'Home' + (D().unassigned.length ? `<span class="badge">${D().unassigned.length}</span>` : '');
-    });
+    RUT.Arcade.header(App.view, names);   // v400: the Arcade menu keeps the header, the trail and the phone bar in step (js/arcade.js)
   }
 
   /* v214 (JODIO: FC 27 UT menu look, same colours): the menus use a clean sans font, so the tiny pixel-font sizes (7-9px) are scaled up,
@@ -214,7 +205,7 @@
   let typeDone = false;
   function fc27Type() {
     if (typeDone) return; typeDone = true;
-    const skip = /card|c3d|\.c-|pk|mb-|hud|fcr-|pxc|\.ps\b|match|canvas|intro|fc27|mnav|logo/i;
+    const skip = /card|c3d|\.c-|pk|mb-|hud|fcr-|pxc|\.ps\b|match|canvas|intro|fc27|mnav|logo|ax-/i;
     for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; }
       const walk = list => { for (const r of list) { if (r.cssRules && !r.selectorText) { walk(r.cssRules); continue; } if (!r.style || !r.selectorText || skip.test(r.selectorText)) continue;
         const f = r.style.fontSize, m = /^(\d+(?:\.\d+)?)px$/.exec(f || ''); if (m) r.style.fontSize = bigPx(m[1]) + 'px'; } };
@@ -245,6 +236,7 @@
     }
     State.save();
     siteLinks(true);
+    RUT.Arcade.after();   // v400: autoplay and highlights of the Arcade menu
   }
 
   /* ================================ VIEWS ================================ */
@@ -4178,7 +4170,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li>50 clearly labelled FC Agents now use believable names, varied match-aware replies and a natural typing delay.</li><li>Human friends and AI friends are clearly identified in the Friends list.</li><li>Quick Match prefers real players, then offers an FC Agent so nobody waits forever.</li><li>Flow rewards completed passing streaks with sharper, faster team play.</li><li>The low-end Chromebook profile reuses alternate stadium frames while players and controls remain responsive.</li><li>Cloud status, pending offline progress and a manual Sync now control are visible in Settings.</li><li>A desktop quick bar makes Home, Play, Online, Squad, Friends, Store, Help and Settings easier to reach.</li><li>Transfer codes no longer include the locally saved plaintext password.</li></ul>
+          <ul style="line-height:1.7"><li>A new Arcade menu: four places (Play, Club, Market, Goals) instead of nine tabs, with Kick Off always one tap away.</li><li>Your real player cards now sit on the home screen: a spotlight card, a banner for each place and a row of your best players.</li><li>Friends, guides, settings and Log out moved into the More menu.</li><li>On phones a tab bar with a big Kick Off button replaces the long menu.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }
@@ -4198,6 +4190,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         <div class="row"><button class="btn y" data-act="open-pack" data-pack="starter">Open your Starter Pack</button><button class="btn" data-act="close">Later</button></div>`);
     }
   }
+  RUT.Arcade.install({ VIEWS, App, D, cardHTML });   // v400: the Arcade menu takes over Home and the four place pages (js/arcade.js)
   const lo = document.getElementById('btn-logout');
   if (lo) lo.addEventListener('click', () => { State.save(); RUT.Auth.logout(); location.reload(); });
   RUT.Auth.gate(boot);
