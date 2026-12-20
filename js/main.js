@@ -194,7 +194,7 @@
   function updateHeader() {
     animateCoins();
     $('#hdr-club').textContent = D().clubName;
-    const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
+    const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', coach: 'Coach', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
     RUT.Arcade.header(App.view, names);   // v400: the Arcade menu keeps the header, the trail and the phone bar in step (js/arcade.js)
   }
 
@@ -237,6 +237,7 @@
     State.save();
     siteLinks(true);
     RUT.Arcade.after();   // v400: autoplay and highlights of the Arcade menu
+    if (RUT.ArcadeScreens) RUT.ArcadeScreens.dress(App.view);   // v401: the Arcade banner and skin on every screen that opens from a menu button (js/arcade-screens.js)
   }
 
   /* ================================ VIEWS ================================ */
@@ -4170,7 +4171,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li>A new Arcade menu: four places (Play, Club, Market, Goals) instead of nine tabs, with Kick Off always one tap away.</li><li>Your real player cards now sit on the home screen: a spotlight card, a banner for each place and a row of your best players.</li><li>Friends, guides, settings and Log out moved into the More menu.</li><li>On phones a tab bar with a big Kick Off button replaces the long menu.</li></ul>
+          <ul style="line-height:1.7"><li>Every screen you open from a menu button, such as the Store, Market, Squad, Moments, Quests, SBCs, Evolutions and Settings, now has its own Arcade cabinet: a colour, a pixel icon, a live status line and an animated scene.</li><li>A BACK button on each screen takes you straight to its place.</li><li>Pack tiles, quest cards, tables and buttons share the same Arcade look.</li><li>Home and the four places are unchanged.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }

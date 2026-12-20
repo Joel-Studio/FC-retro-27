@@ -340,5 +340,5 @@
     bindOnce(); buildMore();
   }
 
-  RUT.Arcade = { install, after, header, secOf, SECTIONS, ic, select, on: () => true };
+  RUT.Arcade = { install, after, header, secOf, SECTIONS, ic, select, ctx, on: () => true };
 })();

@@ -1,0 +1,172 @@
+/* =============================================================================
+ * arcade-screens.css  —  v401 (JODIO): the Arcade look for every inner screen
+ * (see js/arcade-screens.js). Every rule starts with  #view[data-ax-v]  so the
+ * home menu, the match and the sign-in are not touched. --sx is the colour of
+ * the screen; the rest of the palette comes from arcade.css.
+ * Loaded after arcade.css.
+ * ========================================================================== */
+
+/* ------------------------------ the cabinet --------------------------- */
+body.ax-sx::before { content: ''; position: fixed; inset: 0; z-index: 60; pointer-events: none; display: block;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .10) 0 2px, transparent 2px 4px); }
+html body main#view[data-ax-v] { --sx: #4DF3FF; position: relative; max-width: 1320px; margin: 22px auto 40px; padding: 0 26px 34px; color: #fff; border-radius: 30px;
+  background: radial-gradient(#fff 1px, transparent 1.6px) 0 0 / 97px 97px, radial-gradient(#4DF3FF 1px, transparent 1.6px) 40px 30px / 151px 151px, linear-gradient(#05061A, #080a24);
+  background-blend-mode: soft-light, soft-light, normal;
+  box-shadow: 0 0 0 8px #15151F, 0 0 0 11px #2A2A3C, 0 0 60px rgba(77, 243, 255, .2), inset 0 0 90px rgba(77, 243, 255, .1);
+  box-shadow: 0 0 0 8px #15151F, 0 0 0 11px #2A2A3C, 0 0 60px color-mix(in srgb, var(--sx) 22%, transparent), inset 0 0 90px color-mix(in srgb, var(--sx) 12%, transparent); }
+html body main#view[data-ax-v].enter { animation: axOpen .42s steps(7) both; }
+@keyframes axOpen { from { clip-path: inset(46% 0 46% 0 round 30px); filter: brightness(2.2); } to { clip-path: inset(0 round 30px); filter: none; } }
+
+/* ------------------------------ the banner ---------------------------- */
+#view[data-ax-v] .ax-sb { display: flex; align-items: stretch; justify-content: space-between; gap: 18px; margin: 0 -26px 24px; padding: 22px 28px 20px; min-height: 168px; position: relative; overflow: hidden;
+  border-radius: 26px 26px 0 0; border-bottom: 4px solid var(--sx);
+  background: linear-gradient(110deg, #123046 0%, #05061A 62%), #05061A;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--sx) 20%, #05061A) 0%, #05061A 62%), #05061A; }
+#view[data-ax-v] .ax-sb::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: repeating-linear-gradient(90deg, var(--sx) 0 12px, transparent 12px 20px); opacity: .55; }
+.ax-sb-l { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; flex: 1 1 520px; }
+.ax-sb-back { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px 0 10px; font: 400 10px var(--ax-px); color: #fff; background: none; border: 3px solid var(--ax-line); cursor: pointer; }
+.ax-sb-back .ax-ic { width: 14px; height: 14px; color: var(--sx); }
+.ax-sb-back:hover { background: var(--sx); border-color: var(--sx); color: #05061A; }
+.ax-sb-back:hover .ax-ic { color: #05061A; }
+.ax-sb-id { display: flex; align-items: center; gap: 22px; min-width: 0; padding-left: 8px; }
+.ax-sb-ic { flex: none; display: grid; place-items: center; width: 72px; height: 72px; background: var(--sx); color: #05061A; box-shadow: 0 0 0 4px #05061A, 0 0 0 7px var(--sx), 8px 8px 0 7px rgba(0, 0, 0, .5); animation: axbob 1.6s steps(2) infinite; }
+.ax-sb-ic .ax-ic { width: 40px; height: 40px; }
+.ax-sb-tx { min-width: 0; }
+.ax-sb-t { margin: 0; font: 400 26px/1.25 var(--ax-px); color: #fff; text-shadow: 4px 4px 0 var(--sx); overflow-wrap: anywhere; }
+.ax-sb-d { margin: 12px 0 0; font: 600 16px/1.4 var(--ax-tx); color: #B9C2FF; }
+.ax-sb-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.ax-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 30px; padding: 6px 12px; background: #05061A; border: 3px solid var(--ax-line); font: 400 10px/1.3 var(--ax-px); }
+.ax-chip i { font-style: normal; color: #B9C2FF; }
+.ax-chip b { font-weight: 400; color: var(--ax-yel); }
+.ax-sb-sc { position: relative; z-index: 1; flex: 1 1 360px; min-width: 260px; max-width: 520px; }
+.ax-sb-gr { position: absolute; left: 0; right: 0; bottom: 10px; height: 0; border-top: 4px dashed color-mix(in srgb, var(--sx) 55%, transparent); }
+.ax-sp { position: absolute; display: block; transform-origin: 50% 100%; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, .55)); }
+.ax-sp .ax-ic { width: 100%; height: 100%; }
+.ax-a-bob { animation: axbob 1.2s steps(2) infinite; }
+.ax-a-spin { animation: axspin 1.2s steps(4) infinite; }
+.ax-a-blink { animation: axblink 1.4s steps(1) infinite; }
+.ax-a-rise { animation: axrise 1.6s steps(6) infinite; }
+.ax-a-slide { animation: axslide 2s steps(10) infinite alternate; }
+.ax-a-pop { animation: axpop 1.2s steps(3) infinite; }
+.ax-a-turn { animation: axturn 3.2s steps(8) infinite; transform-origin: 50% 50%; }
+.ax-a-grow { animation: axgrow 1.8s steps(5) infinite alternate; }
+@keyframes axbob { 50% { transform: translateY(-7px); } }
+@keyframes axspin { 25% { transform: scaleX(.5); } 50% { transform: scaleX(.12); } 75% { transform: scaleX(.5); } }
+@keyframes axblink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .2; } }
+@keyframes axrise { from { transform: translateY(24px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+@keyframes axslide { from { transform: translateX(-34px); } to { transform: translateX(34px); } }
+@keyframes axpop { 50% { transform: scale(1.18); } }
+@keyframes axturn { to { transform: rotate(360deg); } }
+@keyframes axgrow { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+
+/* ------------------------------ page text ----------------------------- */
+#view[data-ax-v] h1:not(.ax-sb-t), #view[data-ax-v] h2:not(.ax-sb-t), #view[data-ax-v] h3 { font: 400 14px/1.5 var(--ax-px); color: var(--sx); letter-spacing: 0; text-shadow: 2px 2px 0 #000; text-transform: uppercase; margin: 22px 0 12px; }
+#view[data-ax-v] h3 { font-size: 12px; margin: 4px 0 12px; }
+#view[data-ax-v] .px > h2:first-child, #view[data-ax-v] .px > h3:first-child { margin-top: 0; }
+#view[data-ax-v] .dim { color: #B9C2FF; }
+#view[data-ax-v] .gold { color: var(--ax-yel); }
+#view[data-ax-v] .good { color: var(--ax-grn, #5CFF9A); }
+#view[data-ax-v] .bad { color: var(--ax-pink); }
+#view[data-ax-v] a { color: var(--ax-cyan); }
+#view[data-ax-v] hr { border: 0; border-top: 4px dashed var(--ax-line); }
+
+/* ------------------------------ panels -------------------------------- */
+#view[data-ax-v] .px { position: relative; margin: 14px 0; padding: 20px; border-radius: 0; border: 4px solid var(--ax-line); backdrop-filter: none;
+  background: linear-gradient(rgba(14, 16, 40, .94), rgba(5, 6, 26, .94)); box-shadow: 7px 7px 0 rgba(0, 0, 0, .55); animation: none; }
+#view[data-ax-v] .px::before { content: ''; position: absolute; left: -4px; top: -4px; width: 14px; height: 14px; background: var(--sx); }
+#view[data-ax-v] .grid { gap: 20px; }
+#view[data-ax-v] .grid > .px { margin: 0; animation: none; }
+#view[data-ax-v] .px .px { box-shadow: none; background: rgba(77, 243, 255, .05); border-width: 3px; }
+#view[data-ax-v] .px .px::before { display: none; }
+#view[data-ax-v].enter .px, #view[data-ax-v].enter .pack, #view[data-ax-v].enter .qcard { animation: axin .36s steps(4) both; }
+@keyframes axin { from { opacity: 0; transform: translateY(14px); } }
+#view[data-ax-v] .pill { padding: 5px 8px; background: #05061A; border: 2px solid var(--ax-line); border-radius: 0; font-size: 11px; }
+
+/* ------------------------------ buttons ------------------------------- */
+#view[data-ax-v] .btn { margin: 4px 6px 6px 0; padding: 13px 16px; min-height: 44px; border: 0; border-radius: 0; font: 400 10px/1.4 var(--ax-px); letter-spacing: 0; text-transform: uppercase; text-shadow: none; animation: none;
+  color: #fff; background: #151a4a; box-shadow: inset 0 0 0 3px var(--ax-line), 0 5px 0 #000; transition: none; }
+#view[data-ax-v] .btn:hover:not(:disabled) { transform: translateY(-2px); filter: none; background: var(--ax-pink); color: #05061A; box-shadow: inset 0 0 0 3px #fff, 0 7px 0 #000; }
+#view[data-ax-v] .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 0 0 3px #fff, 0 1px 0 #000; }
+#view[data-ax-v] .btn:focus-visible { outline: 4px solid var(--ax-yel); outline-offset: 2px; }
+#view[data-ax-v] .btn.y { background: var(--ax-yel); color: #1a1300; box-shadow: inset 0 0 0 3px #fff3, 0 5px 0 #8a6d00; }
+#view[data-ax-v] .btn.c { background: var(--ax-cyan); color: #05061A; box-shadow: inset 0 0 0 3px #fff3, 0 5px 0 #168a96; }
+#view[data-ax-v] .btn.g { background: #5CFF9A; color: #03240f; box-shadow: inset 0 0 0 3px #fff3, 0 5px 0 #1b8a4c; }
+#view[data-ax-v] .btn.r { background: var(--ax-pink); color: #05061A; box-shadow: inset 0 0 0 3px #fff3, 0 5px 0 #96235f; }
+#view[data-ax-v] .btn.p { background: var(--ax-vio); color: #05061A; box-shadow: inset 0 0 0 3px #fff3, 0 5px 0 #4a5499; }
+#view[data-ax-v] .btn.y:hover:not(:disabled), #view[data-ax-v] .btn.c:hover:not(:disabled), #view[data-ax-v] .btn.g:hover:not(:disabled), #view[data-ax-v] .btn.p:hover:not(:disabled) { background: #fff; color: #05061A; }
+#view[data-ax-v] .btn.r:hover:not(:disabled) { background: #fff; }
+#view[data-ax-v] .btn.sm { padding: 10px 11px; min-height: 38px; font-size: 9px; }
+#view[data-ax-v] .btn:disabled { opacity: .42; filter: grayscale(.5); cursor: not-allowed; }
+#view[data-ax-v] .row { gap: 6px; }
+
+/* ----------------------------- form fields ---------------------------- */
+#view[data-ax-v] input, #view[data-ax-v] select, #view[data-ax-v] textarea { min-height: 42px; padding: 9px 12px; border-radius: 0; border: 3px solid var(--ax-line); background: #05061A; color: #fff; font: 600 15px/1.3 var(--ax-tx); box-shadow: none; transition: none; }
+#view[data-ax-v] input:focus, #view[data-ax-v] select:focus, #view[data-ax-v] textarea:focus { outline: none; border-color: var(--sx); box-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
+#view[data-ax-v] input::placeholder { color: #7F8AD0; }
+#view[data-ax-v] input[type=checkbox], #view[data-ax-v] input[type=radio] { min-height: 0; accent-color: var(--sx); }
+#view[data-ax-v] input[type=range] { min-height: 0; padding: 0; border: 0; accent-color: var(--sx); }
+#view[data-ax-v] label { margin: 12px 0 4px; font: 400 9px/1.6 var(--ax-px); text-transform: uppercase; color: #B9C2FF; }
+
+/* ------------------------------- tables ------------------------------- */
+#view[data-ax-v] table.list, #view[data-ax-v] table.lg { border-collapse: separate; border-spacing: 0; }
+#view[data-ax-v] table.list th, #view[data-ax-v] table.lg th { padding: 10px 8px; background: var(--sx); color: #05061A; font: 400 9px/1.4 var(--ax-px); text-transform: uppercase; }
+#view[data-ax-v] table.list td, #view[data-ax-v] table.lg td { padding: 10px 8px; border-bottom: 3px dashed #1b2257; font-size: 14px; }
+#view[data-ax-v] table.list tr:nth-child(even) td, #view[data-ax-v] table.lg tr:nth-child(even) td { background: rgba(255, 255, 255, .03); }
+#view[data-ax-v] table.list tr:hover td, #view[data-ax-v] table.lg tr:hover td { background: color-mix(in srgb, var(--sx) 16%, transparent); }
+#view[data-ax-v] table.lg tr.me td { color: var(--ax-yel); background: rgba(255, 228, 92, .12); }
+#view[data-ax-v] table.lg tr.up td { background: rgba(92, 255, 154, .12); }
+#view[data-ax-v] table.lg tr.dn td { background: rgba(255, 79, 163, .14); }
+
+/* ------------------------------- progress ----------------------------- */
+#view[data-ax-v] .qbar, #view[data-ax-v] .bar { height: 16px; padding: 3px; background: #05061A; border: 3px solid var(--ax-line); border-radius: 0; }
+#view[data-ax-v] .qbar > i { background: repeating-linear-gradient(90deg, var(--sx) 0 8px, transparent 8px 10px); }
+
+/* --------------------------- cards and tiles -------------------------- */
+#view[data-ax-v] .qcard { gap: 8px; padding: 14px; border: 4px solid var(--ax-line); border-radius: 0; background: linear-gradient(rgba(14, 16, 40, .94), rgba(5, 6, 26, .94)); box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); font-size: 14px; }
+#view[data-ax-v] .qcard.ready { border-color: var(--ax-yel); box-shadow: 6px 6px 0 rgba(0, 0, 0, .5), 0 0 0 3px rgba(255, 228, 92, .25); }
+#view[data-ax-v] .qcard b { font: 700 15px/1.3 var(--ax-tx); }
+#view[data-ax-v] .qdiff { padding: 3px 7px; border-radius: 0; font: 400 8px/1.3 var(--ax-px); }
+#view[data-ax-v] .pack { border-radius: 0; transition: none; font: 400 11px/1.6 var(--ax-px); }
+#view[data-ax-v] .pack:hover { transform: translateY(-8px); }
+#view[data-ax-v] .grid.cols-3 > .px:hover, #view[data-ax-v] .grid.cols-2 > .px:hover { border-color: var(--sx); }
+/* the small boxes that some screens draw inline (Moments, Evolutions, Battles ...) */
+#view[data-ax-v] [style*="border-radius:8px"][style*="border:1px solid"], #view[data-ax-v] [style*="border:1px solid #334"] { border: 4px solid var(--ax-line) !important; border-radius: 0 !important; background: rgba(77, 243, 255, .04) !important; box-shadow: inset 8px 0 0 var(--sx); padding: 12px 14px 12px 22px !important; }
+#view[data-ax-v] .cas-promo, #view[data-ax-v] .qm-hero { border-radius: 0; border: 4px solid var(--sx); }
+#view[data-ax-v] .mk-grid { gap: 20px; }
+#view[data-ax-v] .kbd { border-radius: 0; font: 400 9px var(--ax-px); }
+#view[data-ax-v] details { border: 3px solid var(--ax-line); padding: 8px 12px; margin: 8px 0; }
+#view[data-ax-v] summary { cursor: pointer; font: 400 10px/1.6 var(--ax-px); color: var(--sx); }
+
+/* --------------------------- the squad and tactics -------------------- */
+/* those two draw their own pitch; the cabinet only gives them a clean frame */
+#view[data-ax-v="squad"] .fut, #view[data-ax-v="tactics"] [class*="fc27"] { border-radius: 0; }
+
+/* ------------------------------ scroll bars --------------------------- */
+#view[data-ax-v] * { scrollbar-width: thin; scrollbar-color: var(--sx) #05061A; }
+
+/* ------------------------------ phones -------------------------------- */
+@media (max-width: 800px) {
+  html body main#view[data-ax-v] { margin: 10px 8px 96px; padding: 0 12px 22px; border-radius: 20px; box-shadow: 0 0 0 5px #15151F, 0 0 0 7px #2A2A3C, 0 0 30px color-mix(in srgb, var(--sx) 20%, transparent); }
+  @keyframes axOpen { from { clip-path: inset(46% 0 46% 0 round 20px); } to { clip-path: inset(0 round 20px); } }
+  #view[data-ax-v] .ax-sb { margin: 0 -12px 16px; padding: 14px 14px 16px; min-height: 0; border-radius: 16px 16px 0 0; }
+  .ax-sb-sc { display: none; }
+  .ax-sb-id { gap: 12px; }
+  .ax-sb-ic { width: 52px; height: 52px; box-shadow: 0 0 0 3px #05061A, 0 0 0 5px var(--sx), 5px 5px 0 5px rgba(0, 0, 0, .5); }
+  .ax-sb-ic .ax-ic { width: 28px; height: 28px; }
+  .ax-sb-t { font-size: 15px; text-shadow: 3px 3px 0 var(--sx); }
+  .ax-sb-d { margin-top: 8px; font-size: 14px; }
+  .ax-sb-back { height: 44px; }
+  #view[data-ax-v] .px { padding: 14px; }
+  #view[data-ax-v] .grid { gap: 14px; }
+  #view[data-ax-v] .grid, #view[data-ax-v] .grid.cols-2, #view[data-ax-v] .grid.cols-3, #view[data-ax-v] .grid.mk-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  #view[data-ax-v] .px { min-width: 0; max-width: 100%; overflow-x: auto; }
+}
+
+/* the Promo Shop lists every promo player: let the browser skip the ones off screen */
+#view[data-ax-v="promoshop"] .grid > .px { content-visibility: auto; contain-intrinsic-size: auto 210px; }
+
+/* --------------------------- motion off ------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ax-sp, .ax-sb-ic, #view[data-ax-v].enter, #view[data-ax-v].enter .px, #view[data-ax-v].enter .pack, #view[data-ax-v].enter .qcard { animation: none !important; }
+}
+html.ax-still .ax-sp, html.ax-still .ax-sb-ic, html.ax-still #view[data-ax-v].enter, html.ax-still #view[data-ax-v].enter .px, html.ax-still #view[data-ax-v].enter .pack, html.ax-still #view[data-ax-v].enter .qcard { animation: none !important; }
