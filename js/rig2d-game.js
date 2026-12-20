@@ -1,7 +1,7 @@
 /* =============================================================================
- * rig2d-game.js  (v402 test build)  —  bridge between the match renderer and the 2.5D rig (rig2d.js, rig2d-poses.js, rig2d-kit.js)
+ * rig2d-game.js  (v403)  —  bridge between the match renderer and the 2.5D rig (rig2d.js, rig2d-poses.js, rig2d-kit.js)
  * The rig re-poses the player's OWN supplied art as 13 bone-driven layers (no 3D mesh, no redrawn body) and bakes each frame to pixel art.
- * Only players listed in assets/rig/index.json have parts; everyone else keeps the existing sprites (sprite() returns null and engine.js falls back).
+ * Players listed in assets/rig/index.json (all 484 supplied models) use it; cards without supplied art (the generated reserve pool) keep the existing sprites (sprite() returns null and engine.js falls back).
  * Switch off: localStorage.rut_rig2d = '0' (or Settings > New 2.5D players).  Every failure path returns null, so the old renderer is always the safety net.
  * ========================================================================== */
 (function () {
@@ -15,19 +15,25 @@
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
   function loadIndex() {
     if (indexState) return; indexState = 1;
-    fetch(ROOT + 'index.json').then(r => r.json()).then(j => { index = j.players || {}; indexState = 2; }).catch(() => { indexState = 3; });
+    fetch(ROOT + 'index.json').then(r => r.json()).then(j => { index = j.players || {}; indexState = 2; setTimeout(repaint, 0); }).catch(() => { indexState = 3; });
   }
+  // v403: one file per player (assets/rig/<id>.rig = header JSON + the 13 layer PNGs), so a match needs about 22 requests instead of 290
   function loadModel(id) {
     const st = models[id] = { s: 1, m: null };
-    fetch(ROOT + id + '/model.json').then(r => r.json()).then(async meta => {
-      const imgs = {}; await Promise.all(meta.layers.map(async l => { imgs[l.name] = await loadImg(ROOT + id + '/' + l.file); }));
-      st.m = window.Rig2D.load(meta, imgs); st.s = 2; G.ready++;
+    fetch(ROOT + id + '.rig').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(async buf => {
+      const hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, imgs = {};
+      await Promise.all(Object.keys(head.parts).map(async n => {
+        const o = head.parts[n], url = URL.createObjectURL(new Blob([new Uint8Array(buf, base + o[0], o[1])], { type: 'image/png' }));
+        try { imgs[n] = await loadImg(url); } finally { URL.revokeObjectURL(url); }
+      }));
+      st.m = window.Rig2D.load(head.model, imgs); st.s = 2; G.ready++; repaint();
     }).catch(() => { st.s = 3; G.stats.fails++; });
   }
+  const HOLD = (() => { const c = document.createElement('canvas'); c.width = c.height = 2; c.ox = 1; c.oy = 1; c.rig = true; return c; })();   // drawn for the few frames while a player's parts are still arriving, so the old figure never flashes up
   // game animation name -> [rig pose, time scale, options]; anything not here falls back to the old sprite
   const MAP = { walk: 'walk', jog: 'run', sprint: 'sprint', dribble: 'dribble', slide: 'tackle', tackle: 'pass', tackle_m: 'pass', poke: 'pass', poke_m: 'pass', header: 'header',
     shot: 'shoot', shot_m: 'shoot', pass: 'pass', pass_m: 'pass', chip: 'lob', chip_m: 'lob', volley: 'shoot', volley_m: 'shoot', fk: 'shoot', heel: 'pass', clear: 'shoot', clear_m: 'shoot',
-    outside: 'pass', outside_m: 'pass', trap: 'first-touch', touch: 'first-touch', chest: 'first-touch', thigh: 'first-touch', stumble: 'stumble', up: 'celebrate', cross: 'celebrate',
+    outside: 'pass', outside_m: 'pass', trap: 'first-touch', touch: 'first-touch', chest: 'first-touch', thigh: 'first-touch', stumble: 'stumble', down: 'down', up: 'celebrate', cross: 'celebrate',
     idle: 'idle', idle_cb: 'idle', idle_fb: 'idle', idle_dm: 'idle', idle_cm: 'idle', idle_w: 'idle', idle_st: 'idle', gkready: 'gk-ready', save: 'gk-catch', dive_lo: 'gk-dive', dive_hi: 'gk-dive',
     roll: 'pass', roll_m: 'pass', step: 'walk', step_m: 'walk', feint: 'walk', feint_m: 'walk', shield: 'idle', jostle: 'idle', argue: 'idle', knock: 'stumble' };
   const PATTERN = { stripes: 'stripes', hoops: 'hoops', halves: 'halves', sash: 'sash', pin: 'pin' };
@@ -43,9 +49,9 @@
   G.sprite = function (p, L, anim, t, yaw, scale) {
     try {
       if (!G.on || !window.Rig2D || !window.Rig2DPoses || !L) return null;
-      const id = p.card && p.card.id; if (!id) return null;
+      const id = p.card && (p.card.baseId || p.card.id); if (!id) return null;           // promo cards share the art of their base player
       if (!indexState) loadIndex(); if (indexState !== 2 || !index[id]) return null;
-      const st = models[id] || (loadModel(id), models[id]); if (st.s !== 2) return null;
+      const st = models[id] || (loadModel(id), models[id]); if (st.s === 1) return HOLD; if (st.s !== 2) return null;
       const name = MAP[anim]; if (!name) return null;
       const gk = !!index[id].gk; if (gk !== !!p.isGK && /^gk-/.test(name)) return null;
       const ph = Math.round(((t % 1) + 1) % 1 * STEPS) % STEPS, ty = Math.round(yaw * 8 / Math.PI) , H = Math.max(18, Math.min(150, Math.round(scale * 56 / 2) * 2));
@@ -54,10 +60,52 @@
       const o = { speed: anim === 'jog' ? 0.6 : 0.5, foot: /_m$/.test(anim) ? 'left' : 'right' };
       const pose = window.Rig2DPoses.get(name, ph / STEPS, o);
       const tb = performance.now(); const f = window.Rig2D.bake(st.m, pose, { height: H, yaw: ty * Math.PI / 8, kit: kk, kitSpec: spec, isGK: gk });
-      const dt = performance.now() - tb; G.stats.ms += dt; if (dt > G.stats.maxMs) G.stats.maxMs = dt; c = f.canvas; c.ox = Math.round(f.ox); c.oy = Math.round(f.oy);
+      const dt = performance.now() - tb; G.stats.ms += dt; if (dt > G.stats.maxMs) G.stats.maxMs = dt; c = f.canvas; c.ox = Math.round(f.ox); c.oy = Math.round(f.oy); c.rig = true;
       cache.set(key, c); G.stats.bakes++; if (cache.size > CAP) cache.delete(cache.keys().next().value);
       return c;
     } catch (e) { G.stats.fails++; if (G.stats.fails > 20) G.on = false; return null; }                 // never take the match down: disable and fall back
   };
-  G.warm = function (cards) { try { if (!indexState) loadIndex(); (cards || []).forEach(c => { if (c && c.id && index && index[c.id] && !models[c.id]) loadModel(c.id); }); } catch (e) { /* optional */ } };
+  G.warm = function (cards) { try { if (!indexState) loadIndex(); (cards || []).forEach(c => { const k = c && (c.baseId || c.id); if (k && index && index[k] && !models[k]) loadModel(k); }); } catch (e) { /* optional */ } };
+
+  // ---- v403: card figures. The same supplied art and the same kit rules as the match, in a signature pose, so a card and the pitch agree.
+  // PixelArt.cardFigure() asks here first. While a player's parts are still arriving the <img> gets a transparent pixel tagged "#rig=id|pose";
+  // every load re-paints those images, so cards drawn before the parts arrive fill in by themselves.
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAIAACwAAAAAAQABAAACAkQBADs=';
+  const CARD_OUT = [['idle', 0.1], ['dribble', 0.3], ['run', 0.3], ['first-touch', 0.45], ['pass', 0.55], ['shoot', 0.42], ['idle', 0.6]], CARD_GK = [['gk-ready', 0.1], ['gk-catch', 0.5], ['gk-parry', 0.5]];
+  const figs = new Map();
+  function cardUrl(card, pose, st, id) {
+    const gk = card.position === 'GK'; let h = 7; for (let i = 0; i < card.name.length; i++) h = (h * 31 + card.name.charCodeAt(i)) >>> 0;
+    let pz = pose === 'up' || pose === 'cross' ? ['celebrate', 0.3] : (gk ? CARD_GK : CARD_OUT)[h % (gk ? CARD_GK : CARD_OUT).length];
+    const PA = RUT.PixelArt, L = PA.lookFor(card.name, RUT.DB.kitFor(card.club), gk, 0, { club: card.club, number: card.details && card.details.number, strength: card.sub && card.sub.strength });
+    const spec = kitOf(L), key = id + '|' + pz[0] + '|' + hash(JSON.stringify(spec));
+    let u = figs.get(key); if (u) return u;
+    const o = { speed: 0.5, foot: 'right' }, pose2 = window.Rig2DPoses.get(pz[0], pz[1], o);
+    const f = window.Rig2D.bake(st.m, pose2, { height: 96, yaw: 0.44, kit: 'c' + key, kitSpec: spec, isGK: gk }), c = document.createElement('canvas');
+    const SQ = 112; c.width = c.height = SQ * 2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;                  // the card frame is square: feet on the bottom line, figure centred
+    x.drawImage(f.canvas, Math.round(SQ / 2 - f.ox) * 2, Math.round(SQ - 5 - f.oy) * 2, f.canvas.width * 2, f.canvas.height * 2);
+    figs.set(key, u = c.toDataURL()); return u;
+  }
+  G.cardFigure = function (card, pose) {
+    try {
+      if (!G.on || !window.Rig2D || !window.Rig2DPoses || !card) return null;
+      const id = card.baseId || card.id; if (!indexState) loadIndex(); if (indexState === 3) return null;
+      if (indexState === 2 && !index[id]) return null;                 // no supplied art for this card: the old figure stays
+      const st = models[id] || (indexState === 2 ? (loadModel(id), models[id]) : null);
+      if (st && st.s === 2) return cardUrl(card, pose, st, id);
+      if (st && st.s === 3) return null;
+      return BLANK + '#rig=' + encodeURIComponent(JSON.stringify([id, pose || '', card.name, card.club, card.position, card.id]));
+    } catch (e) { return null; }
+  };
+  function repaint() {
+    try {
+      document.querySelectorAll('img[src*="#rig="]').forEach(im => {
+        const a = JSON.parse(decodeURIComponent(im.getAttribute('src').split('#rig=')[1])), id = a[0], st = models[id];
+        if (indexState === 2 && !index[id]) { im.src = BLANK; return; }
+        if (!st) { if (indexState === 2) loadModel(id); return; }
+        if (st.s === 2) { const card = (RUT.DB && RUT.DB.byId && RUT.DB.byId[a[5]]) || { name: a[2], club: a[3], position: a[4], baseId: id }; im.src = cardUrl(card, a[1], st, id); }
+      });
+    } catch (e) { /* cards keep their blank until the next load */ }
+  }
+  G.repaintCards = repaint;
+  loadIndex();                                                      // fetch the roster list at boot so the first match already knows who has parts
 })();

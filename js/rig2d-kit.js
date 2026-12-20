@@ -55,7 +55,10 @@
     const w = src.width, h = src.height, im = pixels(src), d = im.data; let y0 = h, y1 = -1, x0 = w, x1 = -1, sx = 0, sn = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0 + (y1 - y0) * 0.5) { sx += x; sn++; } }
     const H = y1 - y0 + 1, R = [], G = [], B = [], SR = [], SG = [], SB = [];
-    for (let y = y0; y < y0 + Math.max(3, Math.round(H * 0.16)); y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l > 38) { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); } } }
+    { const hp = []; // hair colour: the darker half of the crown rows (a short head layer's top rows also hold forehead skin), outline pixels excluded
+      for (let y = y0; y < y0 + Math.max(4, Math.round(H * 0.2)); y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l > 14) hp.push([l, d[i], d[i + 1], d[i + 2]]); } }
+      hp.sort((p, q) => p[0] - q[0]); const keep = hp.slice(Math.min(hp.length - 1, Math.floor(hp.length * 0.12)), Math.max(1, Math.ceil(hp.length * 0.6)));   // drop the darkest tail (outline) and the lightest 40% (skin, highlights)
+      for (const q of keep) { R.push(q[1]); G.push(q[2]); B.push(q[3]); } }
     // skin tone: warm, mid-bright, saturated pixels from the lower face
     for (let y = y0 + Math.round(H * 0.45); y < y1; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 240) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (d[i] > d[i + 2] + 18 && mx > 110 && (mx - mn) / mx > 0.16) { SR.push(d[i]); SG.push(d[i + 1]); SB.push(d[i + 2]); } } }
     const hc = R.length ? [median(R), median(G), median(B)] : [60, 45, 35], sk = SR.length ? [median(SR), median(SG), median(SB)] : [200, 150, 120];

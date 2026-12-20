@@ -4758,8 +4758,8 @@ void main(){
     const big = PLAYER_BIG * this._sizeOf(p);
     if ((anim === 'shot' || anim === 'pass' || anim === 'chip') && this.leftFoot(p)) anim += '_m';
     const ayaw = anim === 'up' || anim === 'cross' || anim.startsWith('celeb_') ? 0 : yaw, ascale = s.k / ZOOM / 12.5 * big * SC;
-    const R2 = RUT.Rig2DGame, spr = (R2 && anim !== 'down' && R2.sprite(p, p._look, anim, t, ayaw, ascale)) || PA.sprite(p._look, anim, t, ayaw, ascale);   // v402: new 2.5D rig for players that have parts, old sprite for everyone else
-    const flip = anim === 'down' && p.fx < 0;
+    const R2 = RUT.Rig2DGame, spr = (R2 && R2.sprite(p, p._look, anim, t, ayaw, ascale)) || PA.sprite(p._look, anim, t, ayaw, ascale);   // v403: the supplied 2.5D players (all 484 models); the old sprite is only the fallback for cards without supplied art
+    const flip = anim === 'down' && p.fx < 0 && !spr.rig;
     const dxd = Math.round(s.x * SC - spr.ox), dyd = Math.round(s.y * SC - spr.oy);   // device pixels
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
     if (flip) { ctx.translate(Math.round(s.x * SC) * 2, 0); ctx.scale(-1, 1); }

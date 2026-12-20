@@ -124,6 +124,11 @@
         p.abd = { leftUpperArm: 0.9 * k, rightUpperArm: 0.9 * k }; r.leftForearm = -0.4; r.rightForearm = -0.4;
         p.plant = 'body'; p.dx = 22 * k; return flatten(p);
       }
+      case 'down': { // v403: knocked down, lying on the back with the limbs loose (replaces the old flat 'down' sprite)
+        const p = base(), r = p.rot, b = Math.sin(t * TAU) * 0.03; r.pelvis = -1.5; r.torso = -0.12; r.head = 0.5;
+        r.leftThigh = 0.35 + b; r.rightThigh = 0.12 - b; r.leftShin = 0.95; r.rightShin = 0.4; p.abd = { leftUpperArm: 1.05, rightUpperArm: 0.7 }; r.leftForearm = -0.3; r.rightForearm = -0.55;
+        p.plant = 'body'; p.dx = 0; return flatten(p);
+      }
       case 'stumble': { const p = gait(0.2, WALK); const k = Math.sin(t * Math.PI); p.rot.torso = 0.55 * k; p.rot.head = 0.15 * k; p.abd = { leftUpperArm: 0.8 * k, rightUpperArm: 0.75 * k }; p.rot.rightThigh = -0.7 * k; p.rot.rightShin = 0.6 * k; return flatten(p); }
       case 'celebrate': {
         const p = base(), r = p.rot, b = Math.abs(Math.sin(t * TAU * 2)); const up = sstep(0, 0.15, t);

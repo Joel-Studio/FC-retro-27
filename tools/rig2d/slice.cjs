@@ -101,15 +101,61 @@ function fitAnchors(d, W, H) {
   let sl = [], sr = [];
   for (let f = 0.38; f <= 0.52; f += 0.01) { const r = runs(yy(f)); if (r.length === 3) { sl.push(r[1][0]); sr.push(r[1][1]); } }
   const med = (v) => v.sort((p, c) => p - c)[v.length >> 1];
-  const seamL = sl.length >= 2 ? med(sl) : mid - 0.27 * W, seamR = sr.length >= 2 ? med(sr) : mid + 0.27 * W;
+  let seamL = sl.length >= 2 ? med(sl) : mid - 0.27 * W, seamR = sr.length >= 2 ? med(sr) : mid + 0.27 * W;
+  // ---- skin-based arm fit (v403): the forearm/hand skin gives the real arm axis; shoulder sits under the sleeve cap ----
+  const skin = (x, y) => { const i = (y * W + x) * 4; if (d[i + 3] < 120) return false; const r = d[i], g = d[i + 1], b = d[i + 2]; return r >= g - 4 && (r - b) >= 18 && (Math.max(r, g, b) - Math.min(r, g, b)) >= 20; };
+  const skinRuns = (y, xa, xb) => { const o = []; let s0 = -1; for (let x = xa; x <= xb; x++) { if (skin(x, y)) { if (s0 < 0) s0 = x; } else if (s0 >= 0) { if (x - s0 >= 3) o.push([s0, x - 1]); s0 = -1; } } if (s0 >= 0 && xb - s0 >= 2) o.push([s0, xb]); return o; };
+  const armFit = (side) => {
+    const sgn = side === 'L' ? -1 : 1, ex = side === 'L' ? xmin : xmax;
+    const xa = side === 'L' ? 0 : Math.round(mid + 0.10 * W), xb = side === 'L' ? Math.round(mid - 0.10 * W) : W - 1;
+    const pts = []; let lastX = null, gapRows = 0, top = -1, bot = -1;
+    for (let y = yy(0.34); y <= yy(0.66); y++) {
+      let rr = skinRuns(y, xa, xb); if (!rr.length) { if (top >= 0 && ++gapRows > 2) break; continue; }
+      let q = side === 'L' ? rr[0] : rr[rr.length - 1];             // outermost skin run
+      const cx = (q[0] + q[1]) / 2;
+      if (lastX !== null && Math.abs(cx - lastX) > 0.09 * W) { if (++gapRows > 2) break; continue; }
+      gapRows = 0; lastX = cx; if (top < 0) top = y; bot = y; pts.push([cx, y, q[1] - q[0] + 1]);
+    }
+    if (pts.length < 0.07 * H || bot - top < 0.07 * H) {
+      // no visible skin (long sleeves + gloves, i.e. goalkeepers): follow the outer silhouette edge, inset by half a typical arm width
+      const w0 = 0.16 * W, e = []; for (let y = yy(0.38); y <= yy(0.56); y++) e.push([ex(y) - sgn * -w0 / 2 * -1 * -1, y]);
+      let sx = 0, sy = 0, sxx = 0, sxy = 0; for (const q of e) { const xc = ex(q[1]) - sgn * w0 / 2; sx += q[1]; sy += xc; sxx += q[1] * q[1]; sxy += q[1] * xc; }
+      const m = e.length, den = m * sxx - sx * sx, bb = den ? (m * sxy - sx * sy) / den : 0;
+      const slope = Math.max(-0.12, Math.min(0.12, bb)), a0 = sy / m - slope * sx / m, xAt = (y) => a0 + slope * y;
+      const shY = 0.27 * H, tipY = 0.64 * H, total = tipY - shY, elbY = shY + 0.43 * total, wrY = shY + 0.76 * total;
+      const edge = ex(yy(0.30)), inner = side === 'L' ? edge + 0.34 * W : edge - 0.34 * W;
+      let shX = xAt(shY); const lo = Math.min(edge + sgn * -0.08 * W, inner), hi = Math.max(edge + sgn * -0.08 * W, inner);
+      shX = Math.max(lo, Math.min(hi, shX));
+      return { sh: [shX, shY], el: [xAt(elbY), elbY], wr: [xAt(wrY), wrY], w: w0 / 1.0, tipY, sil: true };
+    }
+    // the hand is the bottom ~30% of the run; the forearm rows give the axis and the arm thickness
+    const n = pts.length, fa = pts.slice(0, Math.max(5, Math.round(n * 0.7)));
+    let sx = 0, sy = 0, sxx = 0, sxy = 0; for (const p of fa) { sx += p[1]; sy += p[0]; sxx += p[1] * p[1]; sxy += p[1] * p[0]; }
+    const m = fa.length, den = m * sxx - sx * sx, bb = den ? (m * sxy - sx * sy) / den : 0, aa = (sy - bb * sx) / m;
+    const lim = 0.12;  // keep the axis nearly vertical
+    const slope = Math.max(-lim, Math.min(lim, bb)), a0 = sy / m - slope * sx / m;
+    const xAt = (y) => a0 + slope * y;
+    const ws = fa.map(p => p[2]).sort((p, c) => p - c), w = ws[ws.length >> 1];
+    const shY = 0.27 * H, tipY = bot + 1, total = tipY - shY;
+    const elbY = shY + 0.43 * total, wrY = shY + 0.76 * total;
+    // shoulder x: axis extrapolated up to the cap, clamped between the outer edge and the torso seam
+    const edge = ex(yy(0.30)), inner = side === 'L' ? edge + 0.34 * W : edge - 0.34 * W;
+    let shX = xAt(shY); const lo = Math.min(edge + sgn * -0.08 * W, inner), hi = Math.max(edge + sgn * -0.08 * W, inner);
+    shX = Math.max(lo, Math.min(hi, shX));
+    return { sh: [shX, shY], el: [xAt(elbY), elbY], wr: [xAt(wrY), wrY], w, tipY };
+  };
+  const fL = armFit('L'), fR = armFit('R');
+  // the torso/arm seam must never cut the sleeve: use the more permissive of the measured armpit seam and the arm axis +- sleeve half-width
+  if (fL) seamL = Math.max(seamL, fL.sh[0] + 0.9 * fL.w); if (fR) seamR = Math.min(seamR, fR.sh[0] - 0.9 * fR.w);
   const a = {
     head: [neckX, 0.09 * H], neck: [neckX, 0.19 * H], waist: [mid, 0.52 * H], pelvis: [mid, 0.575 * H],
-    leftShoulder: [xmin(yy(0.27)) + Math.max(0.085 * W, 0.62 * awL), 0.27 * H], rightShoulder: [xmax(yy(0.27)) - Math.max(0.085 * W, 0.62 * awR), 0.27 * H],
-    leftElbow: [xmin(yy(0.44)) + 0.5 * awL, 0.44 * H], rightElbow: [xmax(yy(0.44)) - 0.5 * awR, 0.44 * H],
-    leftWrist: [xmin(yy(0.55)) + 0.5 * awL, 0.545 * H], rightWrist: [xmax(yy(0.55)) - 0.5 * awR, 0.545 * H],
+    leftShoulder: fL ? fL.sh : [xmin(yy(0.27)) + Math.max(0.085 * W, 0.62 * awL), 0.27 * H], rightShoulder: fR ? fR.sh : [xmax(yy(0.27)) - Math.max(0.085 * W, 0.62 * awR), 0.27 * H],
+    leftElbow: fL ? fL.el : [xmin(yy(0.44)) + 0.5 * awL, 0.44 * H], rightElbow: fR ? fR.el : [xmax(yy(0.44)) - 0.5 * awR, 0.44 * H],
+    leftWrist: fL ? fL.wr : [xmin(yy(0.55)) + 0.5 * awL, 0.545 * H], rightWrist: fR ? fR.wr : [xmax(yy(0.55)) - 0.5 * awR, 0.545 * H],
     leftHip: L.hip, leftKnee: L.knee, leftAnkle: L.ankle, rightHip: R.hip, rightKnee: R.knee, rightAnkle: R.ankle,
   };
-  return { seam: [seamL, seamR], anchors: a, armWidth: { left: awL, right: awR }, waistY, neckCutY: 0.19 * H, hipCutY: 0.60 * H, bootTop: { left: bl.top, right: br.top }, sole: { left: bl.foot, right: br.foot } };
+  const armW2 = { left: fL ? Math.max(fL.w * 1.35, 0.10 * W) : awL, right: fR ? Math.max(fR.w * 1.35, 0.10 * W) : awR };
+  return { seam: [seamL, seamR], anchors: a, armWidth: armW2, armOk: [!!fL && !fL.sil, !!fR && !fR.sil], armSkinW: [fL ? fL.w : 0, fR ? fR.w : 0], waistY, neckCutY: 0.19 * H, hipCutY: 0.60 * H, bootTop: { left: bl.top, right: br.top }, sole: { left: bl.foot, right: br.foot } };
 }
 
 function segDist(px, py, a, b) {
@@ -127,6 +173,8 @@ function partition(d, W, H, fit) {
     right: [a.rightShoulder, a.rightElbow, a.rightWrist, handEnd(a.rightWrist, a.rightElbow)],
   };
   const rad = { left: [Math.max(0.095 * W, 0.62 * fit.armWidth.left), Math.max(0.075 * W, 0.55 * fit.armWidth.left)], right: [Math.max(0.095 * W, 0.62 * fit.armWidth.right), Math.max(0.075 * W, 0.55 * fit.armWidth.right)] };
+  // dark neutral-grey pixels (the supplied art's shorts) must stay with the pelvis even when a hand hangs in front of them
+  const isShorts = (x, y) => { const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b; return l > 40 && l < 125 && (Math.max(r, g, b) - Math.min(r, g, b)) < 24; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (d[(y * W + x) * 4 + 3] === 0) continue;
     let L;
@@ -142,7 +190,10 @@ function partition(d, W, H, fit) {
         }
       }
       const seamOk = y >= fit.waistY || (best && best.startsWith('left') ? x < fit.seam[0] : x > fit.seam[1]);
-      if (bd <= 0 && y > 0.2 * H && seamOk) L = best;
+      // anything lateral to the torso seam belongs to an arm (no torso strips left behind when the arm lifts)
+      const lateral = y > 0.2 * H && y < fit.hipCutY && (x < fit.seam[0] || x > fit.seam[1]);
+      if (lateral) { const sd = x < fit.seam[0] ? 'left' : 'right'; let b2 = 1e9, l2 = null; const P = arms[sd]; for (let sg = 0; sg < 3; sg++) { const dd = segDist(x, y, P[sg], P[sg + 1])[0] - (sg === 0 ? rad[sd][0] : rad[sd][1]); if (dd < b2) { b2 = dd; l2 = sd + (sg === 0 ? 'UpperArm' : 'Forearm'); } } L = l2; }
+      else if (bd <= 0 && y > 0.2 * H && seamOk && !(y >= 0.46 * H && isShorts(x, y))) L = best;
       else if (y < fit.waistY) L = 'torso';
       else if (y < fit.hipCutY) L = 'pelvis';
       else {
@@ -207,7 +258,7 @@ async function run(inFile, outDir, id) {
   }
   // also let the child hide the parent pivot: parent pixels near the joint are mirrored into the child? (not needed: parent draws first)
 
-  const meta = { id: id || path.basename(inFile, '.png'), width: W, height: H, source: 'rig2d-slice-fallback', anchors: {}, order: ORDER, parent: PARENT, pivot: PIVOT, layers: [], sole: fit.sole, clean: { islands: cl.islands, removedPixels: cl.removedPixels, sourceHeight: cl.origH } };
+  const meta = { id: id || path.basename(inFile, '.png'), width: W, height: H, source: 'rig2d-slice-fallback', anchors: {}, order: ORDER, parent: PARENT, pivot: PIVOT, layers: [], sole: fit.sole, armFit: { ok: fit.armOk, w: fit.armSkinW }, clean: { islands: cl.islands, removedPixels: cl.removedPixels, sourceHeight: cl.origH } };
   for (const [k, v] of Object.entries(fit.anchors)) meta.anchors[k] = [+v[0].toFixed(2), +v[1].toFixed(2)];
   for (let li = 0; li < ORDER.length; li++) {
     let x0 = W, y0 = H, x1 = -1, y1 = -1;

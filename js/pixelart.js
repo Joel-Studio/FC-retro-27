@@ -1409,6 +1409,7 @@ window.RUT = window.RUT || {};
   const figCache = {};
   /** PNG data URL of a card's figure (used by main.js on cards): a three-quarter view, idle or a signature pose. 77 px, shown at 2x. */
   function cardFigure(card, pose) {
+    const R2 = RUT.Rig2DGame, rf = R2 && R2.cardFigure(card, pose); if (rf) return rf;   // v403: the supplied 2.5D player, same art and kit as the match
     const kit = RUT.DB.kitFor(card.club);
     const key = card.name + '|' + card.club + '|' + card.position + '|' + (pose || 'idle');
     if (figCache[key]) return figCache[key];
