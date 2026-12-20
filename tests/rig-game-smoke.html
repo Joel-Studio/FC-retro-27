@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>rig smoke</title><style>html,body{margin:0;background:#111}canvas{width:100vw;height:100vh;display:block}#r{position:fixed;left:4px;top:4px;color:#0f0;font:12px monospace;background:#000a;padding:3px;z-index:9}</style></head><body>
+<div id="r">starting</div><canvas id="pitch" width="1280" height="720"></canvas>
+<script src="../js/potw_data.js"></script><script src="../js/nl_data.js"></script><script src="../js/season_data.js"></script><script src="../js/futurestar_data.js"></script>
+<script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
+<script src="../js/traits.js"></script><script src="../js/roles.js"></script><script src="../js/version.js"></script><script src="../js/three.min.js"></script><script src="../js/render3d.js"></script>
+<script>window.RUT_RIG_ROOT='../assets/rig/';</script><script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script src="../js/rig2d-game.js"></script><script src="../js/engine.js"></script>
+<script>
+const errs = []; window.addEventListener('error', e => errs.push(String(e.message)));
+const q = new URLSearchParams(location.search), off = q.get('off') === '1', gfx = q.get('gfx') || 'low';
+if (off) RUT.Rig2DGame.on = false;
+const want = ['p001', 'p002', 'p008', 'p010', 'p273'], by = id => RUT.DB.players.find(c => c.id === id);
+const pos = ['GK','LB','CB','CB','RB','CDM','CM','CAM','LW','ST','RW'], squad = (club, first) => { const used = new Set(); return pos.map((p, i) => { let c = (i === 0 && first) ? by('p008') : (i === 9 && first) ? by('p001') : (i === 8 && first) ? by('p002') : (i === 6 && first) ? by('p010') : (i === 10 && first) ? by('p273') : null; if (!c) c = RUT.DB.players.find(x => x.position === p && !used.has(x.id) && x.club === club) || RUT.DB.players.find(x => x.position === p && !used.has(x.id)); used.add(c.id); return c; }); };
+const home = squad('Barcelona', true), away = squad('Bayern', false);
+const m = new RUT.Engine.Match({ home: { name: 'Test', cards: home }, away: { name: 'CPU', cards: away }, humans: [], seed: 7, pitch: 'standard' });
+m.start(document.getElementById('pitch')); try { m.setGfx(gfx); m.camMode = 'tv'; } catch (e) { errs.push('gfx ' + e.message); }
+let f = 0, t0 = performance.now(), maxMs = 0, last = performance.now(); function tick(now) { f++; maxMs = Math.max(maxMs, now - last); last = now; requestAnimationFrame(tick); } requestAnimationFrame(tick);
+setTimeout(() => { const S = RUT.Rig2DGame.stats; document.getElementById('r').textContent = 'RIG ' + (RUT.Rig2DGame.on ? 'on' : 'off') + ' ready=' + RUT.Rig2DGame.ready + ' bakes=' + S.bakes + ' hits=' + S.hits + ' fails=' + S.fails + ' frames=' + f + ' errors=' + errs.length + ' ' + errs.slice(0, 3).join(' | '); document.title = 'DONE'; }, 9000);
+</script></body></html>

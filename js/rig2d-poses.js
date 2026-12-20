@@ -115,7 +115,7 @@
       case 'header': {
         const p = base(), r = p.rot; const crouch = key([[0, 0], [0.25, 1], [0.45, 0]], t), jump = key([[0.2, 0], [0.5, 1], [0.85, 0]], t), snap = key([[0, 0], [0.35, -0.3], [0.55, 0.5], [0.8, 0.15], [1, 0]], t);
         r.leftThigh = -0.5 * crouch + 0.25 * jump; r.leftShin = 0.9 * crouch + 0.7 * jump; r.rightThigh = -0.4 * crouch - 0.15 * jump; r.rightShin = 0.8 * crouch + 0.5 * jump;
-        r.torso = snap; r.head = snap * 0.6; r.leftUpperArm = 0.4 * jump; r.rightUpperArm = 0.4 * jump; p.abd = { leftUpperArm: 0.3 + 0.9 * jump, rightUpperArm: 0.3 + 0.9 * jump }; r.leftForearm = -0.5; r.rightForearm = -0.5;
+        r.torso = snap; r.head = snap * 0.6; r.leftUpperArm = 0.4 * jump; r.rightUpperArm = 0.4 * jump; p.abd = { leftUpperArm: 0.3 + 0.5 * jump, rightUpperArm: 0.3 + 0.5 * jump }; r.leftForearm = -0.5; r.rightForearm = -0.5;
         p.air = 52 * jump; p.plant = jump > 0.02 ? 'none' : 'both'; return flatten(p);
       }
       case 'tackle': { // sliding tackle: body rotates back to the ground, lead leg extended along it
@@ -124,7 +124,7 @@
         p.abd = { leftUpperArm: 0.9 * k, rightUpperArm: 0.9 * k }; r.leftForearm = -0.4; r.rightForearm = -0.4;
         p.plant = 'body'; p.dx = 22 * k; return flatten(p);
       }
-      case 'stumble': { const p = gait(0.2, WALK); const k = Math.sin(t * Math.PI); p.rot.torso = 0.55 * k; p.rot.head = 0.15 * k; p.abd = { leftUpperArm: 1.3 * k, rightUpperArm: 1.2 * k }; p.rot.rightThigh = -0.7 * k; p.rot.rightShin = 0.6 * k; return flatten(p); }
+      case 'stumble': { const p = gait(0.2, WALK); const k = Math.sin(t * Math.PI); p.rot.torso = 0.55 * k; p.rot.head = 0.15 * k; p.abd = { leftUpperArm: 0.8 * k, rightUpperArm: 0.75 * k }; p.rot.rightThigh = -0.7 * k; p.rot.rightShin = 0.6 * k; return flatten(p); }
       case 'celebrate': {
         const p = base(), r = p.rot, b = Math.abs(Math.sin(t * TAU * 2)); const up = sstep(0, 0.15, t);
         p.abd = { leftUpperArm: 2.6 * up + 0.15 * Math.sin(t * TAU * 4), rightUpperArm: 2.6 * up - 0.15 * Math.sin(t * TAU * 4) }; r.leftForearm = -0.2; r.rightForearm = -0.2; r.torso = -0.08 * up; r.head = -0.1 * up;

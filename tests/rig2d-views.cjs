@@ -1,6 +1,6 @@
 // node tests/rig2d-views.cjs <partsRoot> <out.png> <id> <anim> [frames] [height]
 const { createCanvas } = require('@napi-rs/canvas'); const fs = require('fs');
-const Rig = require('../js/rig2d.js'), Poses = require('../js/rig2d-poses.js'), { loadModel } = require('./rig2d-sheet.cjs');
+const Rig = require('../js/rig2d.js'); global.Rig2D = Rig; const Poses = require('../js/rig2d-poses.js'); require('../js/rig2d-kit.js'); const { loadModel } = require('./rig2d-sheet.cjs');
 (async () => {
   const [root, out, id, anim, fr, hh] = process.argv.slice(2); const H = +hh || 62, N = +fr || 6, Z = 3, d2r = Math.PI / 180;
   const VIEWS = [['front', 0], ['front-right', 45], ['right', 90], ['rear-right', 135], ['back', 180], ['rear-left', -135], ['left', -90], ['front-left', -45]];

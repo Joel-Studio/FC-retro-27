@@ -159,7 +159,8 @@
         else if (c === 4 && col.b) { rgb = col.b; ref = 78; }
         else if (c === 5 && col.g) { rgb = col.g; }
         if (!rgb) continue;
-        const sh = Math.max(0, Math.min(1.12, lum / ref));
+        let sh = Math.max(0, Math.min(1.12, lum / ref));
+        if ((rgb[0] + rgb[1] + rgb[2]) < 150) { sh = Math.max(0, Math.min(1.25, 1 + (sh - 1) * 1.45)); const lift = 150 - (rgb[0] + rgb[1] + rgb[2]); rgb = [rgb[0] + lift / 9, rgb[1] + lift / 9, rgb[2] + lift / 8]; }   // very dark kits keep visible folds
         d[i] = Math.min(255, rgb[0] * sh); d[i + 1] = Math.min(255, rgb[1] * sh); d[i + 2] = Math.min(255, rgb[2] * sh);
       }
       const c2 = root.Rig2D.createCanvas(w, h); c2.getContext('2d').putImageData(im, 0, 0); return c2;

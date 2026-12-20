@@ -4757,7 +4757,8 @@ void main(){
     // rendered at exactly its on-screen size (about 4.2 px per unit of k), so the pixels stay crisp near and far
     const big = PLAYER_BIG * this._sizeOf(p);
     if ((anim === 'shot' || anim === 'pass' || anim === 'chip') && this.leftFoot(p)) anim += '_m';
-    const spr = PA.sprite(p._look, anim, t, anim === 'up' || anim === 'cross' || anim.startsWith('celeb_') ? 0 : yaw, s.k / ZOOM / 12.5 * big * SC);   // rendered at its true device size
+    const ayaw = anim === 'up' || anim === 'cross' || anim.startsWith('celeb_') ? 0 : yaw, ascale = s.k / ZOOM / 12.5 * big * SC;
+    const R2 = RUT.Rig2DGame, spr = (R2 && anim !== 'down' && R2.sprite(p, p._look, anim, t, ayaw, ascale)) || PA.sprite(p._look, anim, t, ayaw, ascale);   // v402: new 2.5D rig for players that have parts, old sprite for everyone else
     const flip = anim === 'down' && p.fx < 0;
     const dxd = Math.round(s.x * SC - spr.ox), dyd = Math.round(s.y * SC - spr.oy);   // device pixels
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;

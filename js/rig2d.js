@@ -144,7 +144,9 @@
       Z[n] = (proj(P[n])[2] + proj(E[n])[2]) * 0.5;
     }
     // far-to-near draw order: camera depth of the bone midpoint, ties keep the rig's own order
-    const draw = order.slice().sort((x, y) => (Z[x] - Z[y]) || (order.indexOf(x) - order.indexOf(y)));
+    const eps = model.H * 0.022, Zq = {}; for (const n of order) Zq[n] = Math.round(Z[n] / eps);   // layers within ~2% of the body height in depth are ties: they keep the rig's own order (thigh under shin, upper arm under forearm)
+    const draw = order.slice().sort((x, y) => (Zq[x] - Zq[y]) || (order.indexOf(x) - order.indexOf(y)));
+    { const hi = draw.indexOf('head'), ti = draw.indexOf('torso'); if (hi >= 0 && ti >= 0 && hi < ti) { draw.splice(hi, 1); draw.splice(draw.indexOf('torso') + 1, 0, 'head'); } }   // the head always sits on the collar: the torso's neckline must never paint over the nape or hair
     // body plant (slides, dives): lowest screen corner of any layer
     let dyScr = 0;
     if (plant === 'body') { let low = -1e9; for (const n of order) { const l = model.layers[n]; for (const c of [[l.x, l.y + l.h], [l.x + l.w, l.y + l.h]]) { const q = apply(M[n], c); if (q[1] > low) low = q[1]; } } dyScr = groundRest - low; for (const n of order) M[n][5] += dyScr; }
