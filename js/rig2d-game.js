@@ -20,7 +20,9 @@
   // v403: one file per player (assets/rig/<id>.rig = header JSON + the 13 layer PNGs), so a match needs about 22 requests instead of 290
   function loadModel(id) {
     const st = models[id] = { s: 1, m: null };
-    fetch(ROOT + id + '.rig').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(async buf => {
+    // hosts that cannot serve .rig (the artifact page) publish each pack as base64 text: window.RUT_RIG_B64 = true -> <id>.rig.txt
+    const B64 = !!window.RUT_RIG_B64;
+    fetch(ROOT + id + (B64 ? '.rig.txt' : '.rig')).then(r => { if (!r.ok) throw new Error(r.status); return B64 ? r.text().then(t => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }) : r.arrayBuffer(); }).then(async buf => {
       const hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, imgs = {};
       await Promise.all(Object.keys(head.parts).map(async n => {
         const o = head.parts[n], url = URL.createObjectURL(new Blob([new Uint8Array(buf, base + o[0], o[1])], { type: 'image/png' }));
