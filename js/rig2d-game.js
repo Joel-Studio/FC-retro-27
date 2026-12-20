@@ -7,6 +7,7 @@
 (function () {
   'use strict';
   const RUT = window.RUT = window.RUT || {};
+  const pairCache = {};
   const ROOT = window.RUT_RIG_ROOT || 'assets/rig/', STEPS = 24, CAP = (window.RUT_LITE ? 700 : 1600);
   const G = RUT.Rig2DGame = { on: true, ready: 0, stats: { bakes: 0, hits: 0, fails: 0, ms: 0, maxMs: 0 } };
   try { G.on = localStorage.getItem('rut_rig2d') !== '0'; } catch (e) { /* storage blocked: keep on */ }
@@ -20,9 +21,15 @@
   // v403: one file per player (assets/rig/<id>.rig = header JSON + the 13 layer PNGs), so a match needs about 22 requests instead of 290
   function loadModel(id) {
     const st = models[id] = { s: 1, m: null };
-    // hosts that cannot serve .rig (the artifact page) publish each pack as base64 text: window.RUT_RIG_B64 = true -> <id>.rig.txt
-    const B64 = !!window.RUT_RIG_B64;
-    fetch(ROOT + id + (B64 ? '.rig.txt' : '.rig')).then(r => { if (!r.ok) throw new Error(r.status); return B64 ? r.text().then(t => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }) : r.arrayBuffer(); }).then(async buf => {
+    // hosts that cannot serve .rig (the artifact page) publish packs as base64 text: window.RUT_RIG_B64 = true.
+    // Players up to window.RUT_RIG_B64_SPLIT have their own <id>.rig.txt; later ones ride in pair bundles (<root>pair/<k>.txt, lines "id base64") to stay under a host's file-count limit.
+    const B64 = !!window.RUT_RIG_B64, SPLIT = window.RUT_RIG_B64_SPLIT || 1e9, num = +id.slice(1);
+    const dec = (t) => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+    const pairUrl = ROOT + 'pair/' + ((num - SPLIT - 1) >> 1) + '.txt';
+    (B64 ? (num <= SPLIT ? fetch(ROOT + id + '.rig.txt').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(dec)
+      : (pairCache[pairUrl] = pairCache[pairUrl] || fetch(pairUrl).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => { const m = {}; for (const ln of t.split('\n')) { const k = ln.indexOf(' '); if (k > 0) m[ln.slice(0, k)] = ln.slice(k + 1); } return m; })).then(m => { if (!m[id]) throw new Error('missing'); return dec(m[id]); }))
+      : fetch(ROOT + id + '.rig').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }))
+    .then(async buf => {
       const hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, imgs = {};
       await Promise.all(Object.keys(head.parts).map(async n => {
         const o = head.parts[n], url = URL.createObjectURL(new Blob([new Uint8Array(buf, base + o[0], o[1])], { type: 'image/png' }));
