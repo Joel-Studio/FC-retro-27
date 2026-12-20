@@ -67,11 +67,96 @@
     return { M, sole: solePts, dyPlant: dyPlant - (pose.air || 0), groundRest, maxY };
   };
 
-  Rig.drawLayers = function (ctx, model, sol, T) {
-    for (const n of model.order) {
+
+  /* ---------- skeleton-driven billboards (no 3D mesh, no new pixels) ----------
+   * The pose is solved as a 3D joint chain (sagittal swing, abduction, twist) and projected with a camera yaw/pitch.
+   * Each layer stays the ORIGINAL art; it is only moved, rotated and stretched along its projected bone.
+   * view: { yaw: facing angle in radians (0 = toward camera, PI/2 = screen-right, PI = away; negative = mirrored),
+   *          pitch: camera tilt (default 0.35) } */
+  const NATIVE_YAW = 25 * Math.PI / 180;
+  const BONES = { // name: [parent, pivotJoint, childJoint, lateralSign, widthDepthRatio]
+    pelvis: [null, 'pelvis', 'waist', 0, 0.62], torso: ['pelvis', 'waist', 'neck', 0, 0.55], head: ['torso', 'neck', 'head', 0, 1.0],
+    leftUpperArm: ['torso', 'leftShoulder', 'leftElbow', -1, 1], leftForearm: ['leftUpperArm', 'leftElbow', 'leftWrist', -1, 1],
+    rightUpperArm: ['torso', 'rightShoulder', 'rightElbow', 1, 1], rightForearm: ['rightUpperArm', 'rightElbow', 'rightWrist', 1, 1],
+    leftThigh: ['pelvis', 'leftHip', 'leftKnee', -1, 1], leftShin: ['leftThigh', 'leftKnee', 'leftAnkle', -1, 1], leftBoot: ['leftShin', 'leftAnkle', null, -1, 1],
+    rightThigh: ['pelvis', 'rightHip', 'rightKnee', 1, 1], rightShin: ['rightThigh', 'rightKnee', 'rightAnkle', 1, 1], rightBoot: ['rightShin', 'rightAnkle', null, 1, 1],
+  };
+  const m3 = (a, b) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; };
+  const rx = (t) => { const c = Math.cos(t), s = Math.sin(t); return [1, 0, 0, 0, c, s, 0, -s, c]; };          // y' = y c + z s ; z' = -y s + z c
+  const ry = (t) => { const c = Math.cos(t), s = Math.sin(t); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+  const rz = (t, o) => { const c = Math.cos(t), s = Math.sin(t) * o; return [c, s, 0, -s, c, 0, 0, 0, 1]; };    // outward abduction, o = lateral sign
+  const mv = (R, v) => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]];
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+  Rig.solve3 = function (model, pose, view) {
+    view = view || {}; const A = model.meta.anchors, cx = A.pelvis[0], cosN = Math.cos(NATIVE_YAW);
+    const yawIn = view.yaw === undefined ? NATIVE_YAW : view.yaw, flip = yawIn < 0, Phi = Math.abs(yawIn), pitch = view.pitch === undefined ? 0.35 : view.pitch;
+    const rot = pose.rot || {}, abd = pose.abd || {}, sy = pose.sy || {};
+    const rest = (n) => [(A[n][0] - cx) / cosN, A[n][1], 0];
+    const R = {}, P = {}, E = {}, order = model.order;
+    const cP = Math.cos(Phi), sP = Math.sin(Phi), sPt = Math.sin(pitch);
+    const out = {}; let ground = 0;
+    const planeY = (v) => v; // body-frame y is kept for planting
+    // pass 1: joint chain in body space
+    for (const n of order) {
+      const [par, pj, cj, o] = BONES[n];
+      let loc = I3;
+      let th = rot[n] || 0;
+      if (n === 'pelvis') loc = ry(pose.pelvisTwist || 0);
+      else if (n === 'torso') loc = m3(ry(pose.twist || 0), rx(th));
+      else if (n === 'head') loc = m3(ry(pose.headYaw || 0), rx(th));
+      else if (/Boot$/.test(n)) loc = rx(th);
+      else loc = m3(rx(th), rz(abd[n] || 0, o));
+      const Rl = par ? m3(R[par], loc) : loc; R[n] = Rl;
+      if (!par) P[n] = [rest(pj)[0] + (pose.dx || 0), rest(pj)[1] + (pose.dy || 0), 0];
+      else { const pp = BONES[par][1], d = rest(pj), d0 = rest(pp), v = mv(R[par], [d[0] - d0[0], d[1] - d0[1], d[2] - d0[2]]); P[n] = [P[par][0] + v[0], P[par][1] + v[1], P[par][2] + v[2]]; }
+    }
+    for (const n of order) { const [par, pj, cj] = BONES[n]; const d = rest(pj), c = cj ? rest(cj) : [d[0], d[1] + 14, 0]; const k = sy[n] === undefined ? 1 : sy[n]; const v = mv(R[n], [(c[0] - d[0]), (c[1] - d[1]) * k, c[2] - d[2]]); E[n] = [P[n][0] + v[0], P[n][1] + v[1], P[n][2] + v[2]]; }
+    // plant: lowest planted sole (body-frame y) on the ground line
+    const solePts = {}; let maxY = -1e9; const plant = pose.plant || 'both';
+    for (const b of ['leftBoot', 'rightBoot']) {
+      const d = rest(BONES[b][1]); solePts[b] = model.sole[b].map(q => { const v = mv(R[b], [(q[0] - cx) / cosN - d[0], q[1] - d[1], 0]); return [P[b][0] + v[0], P[b][1] + v[1], P[b][2] + v[2]]; });
+      if (plant === 'both' || plant === b) for (const q of solePts[b]) if (q[1] > maxY) maxY = q[1];
+    }
+    const groundRest = Math.max(model.meta.sole.left, model.meta.sole.right);
+    let dyPlant = (plant === 'none' || plant === 'body') ? 0 : groundRest - maxY;
+    dyPlant -= (pose.air || 0);
+    // pass 2: project, roll, billboard matrices
+    const proj = (v) => { const xc = v[0] * cP + v[2] * sP, zc = -v[0] * sP + v[2] * cP; return [xc + cx, v[1] + dyPlant + zc * sPt, zc]; };
+    const roll = rot.pelvis || 0, rc = Math.cos(roll), rs = Math.sin(roll), O = proj(P.pelvis);
+    const rl = (p) => { const x = p[0] - O[0], y = p[1] - O[1]; return [O[0] + x * rc - y * rs, O[1] + x * rs + y * rc, p[2]]; };
+    const M = {}, Z = {}; const gpix = {};
+    const wf = (d, extra) => { const ph = Phi + (extra || 0); return Math.sqrt(Math.cos(ph) ** 2 + (d * Math.sin(ph)) ** 2) / Math.sqrt(cosN ** 2 + (d * Math.sin(NATIVE_YAW)) ** 2); };
+    const HEADCAP = [0.9, 1.12]; // faces are never squashed harder than this
+    for (const n of order) {
+      const [par, pj, cj, o, dr] = BONES[n];
+      const a = A[pj], c = cj ? A[cj] : [a[0], a[1] + 14];
+      const ur = [c[0] - a[0], c[1] - a[1]], lr = Math.hypot(ur[0], ur[1]) || 1, ar = [ur[0] / lr, ur[1] / lr], pr = [-ar[1], ar[0]];
+      const p0 = rl(proj(P[n])), p1 = rl(proj(E[n])); let vp = [p1[0] - p0[0], p1[1] - p0[1]]; let lp = Math.hypot(vp[0], vp[1]);
+      let ap = lp > 1e-3 ? [vp[0] / lp, vp[1] / lp] : ar; const pp = [-ap[1], ap[0]];
+      if (lp > 1e-3 && (ar[0] * ap[0] + ar[1] * ap[1]) < -0.2 && /Thigh|Shin|UpperArm|Forearm|Boot/.test(n) === false) { /* keep */ }
+      let sl = Math.max(0.3, Math.min(1.25, lp / lr)), sw = 1;
+      if (n === 'torso' || n === 'pelvis') sw = wf(dr, n === 'torso' ? (pose.twist || 0) : (pose.pelvisTwist || 0));
+      if (n === 'head') sw = Math.max(HEADCAP[0], Math.min(HEADCAP[1], wf(0.9, (pose.twist || 0) + (pose.headYaw || 0))));
+      // 2x2: A = sw*pp*pr^T + sl*ap*ar^T
+      const a00 = sw * pp[0] * pr[0] + sl * ap[0] * ar[0], a01 = sw * pp[0] * pr[1] + sl * ap[0] * ar[1], a10 = sw * pp[1] * pr[0] + sl * ap[1] * ar[0], a11 = sw * pp[1] * pr[1] + sl * ap[1] * ar[1];
+      M[n] = [a00, a10, a01, a11, p0[0] - (a00 * a[0] + a01 * a[1]), p0[1] - (a10 * a[0] + a11 * a[1])];
+      Z[n] = (proj(P[n])[2] + proj(E[n])[2]) * 0.5;
+    }
+    // far-to-near draw order: camera depth of the bone midpoint, ties keep the rig's own order
+    const draw = order.slice().sort((x, y) => (Z[x] - Z[y]) || (order.indexOf(x) - order.indexOf(y)));
+    // body plant (slides, dives): lowest screen corner of any layer
+    let dyScr = 0;
+    if (plant === 'body') { let low = -1e9; for (const n of order) { const l = model.layers[n]; for (const c of [[l.x, l.y + l.h], [l.x + l.w, l.y + l.h]]) { const q = apply(M[n], c); if (q[1] > low) low = q[1]; } } dyScr = groundRest - low; for (const n of order) M[n][5] += dyScr; }
+    const solesScr = {}; for (const b in solePts) solesScr[b] = solePts[b].map(q => { const r = rl(proj(q)); return [r[0], r[1] + dyScr]; });
+    return { M, draw, Phi, flip, sole: solesScr, groundRest, dyPlant: 0, back: Phi > 1.75, swapHead: Phi > 1.75 };
+  };
+
+  Rig.drawLayers = function (ctx, model, sol, T, variant) {
+    for (const n of (sol.draw || model.order)) {
       const l = model.layers[n], M = mul(T, sol.M[n]);
       ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
-      ctx.drawImage(l.img, l.x, l.y);
+      ctx.drawImage((variant && variant[n]) || l.img, l.x, l.y);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
@@ -81,7 +166,7 @@
   Rig.bake = function (model, pose, opts) {
     opts = opts || {};
     const H = opts.height || 62, ss = opts.ss || 3, sc = H / model.H, hs = sc * ss;
-    const sol = Rig.solve(model, pose, opts.view);
+    const use3 = opts.rig3 !== false; const sol = use3 ? Rig.solve3(model, pose, { yaw: opts.yaw, pitch: opts.pitch }) : Rig.solve(model, pose, opts.view); const mirror = use3 ? sol.flip : false;
     const padX = model.W * 1.5, padTop = model.H * 0.34, padBot = model.H * 0.06;
     const cx = model.meta.anchors.pelvis[0];
     const rx0 = cx - padX, rw = padX * 2, ry0 = -padTop, rh = model.H + padTop + padBot;
@@ -93,7 +178,8 @@
     hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high';
     // rest->hi-res: translate by plant shift, then scale
     const T = [hs, 0, 0, hs, -rx0 * hs, (-ry0 + sol.dyPlant) * hs];
-    Rig.drawLayers(hg, model, sol, T);
+    const kname = opts.kit || 'default'; let kitv = model.kits && model.kits[kname]; if (!kitv && root.RigKit && (opts.kitSpec || sol.back)) kitv = root.RigKit.ensure(model, kname, opts.kitSpec, { isGK: opts.isGK }); const variant = kitv ? (sol.back ? Object.assign({}, kitv.front, kitv.back) : kitv.front) : null;
+    Rig.drawLayers(hg, model, sol, T, variant);
     const lg = S.lo.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, fw, fh);
     lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = 'high';
     lg.drawImage(S.hi, 0, 0, fw, fh);
@@ -120,8 +206,8 @@
     S.full = S.full || Rig.createCanvas(fw, fh); const fcv = S.full, fgx = fcv.getContext('2d'); fgx.clearRect(0, 0, fw, fh); fgx.putImageData(id, 0, 0);
     let out = Rig.createCanvas(cw, chh), og = out.getContext('2d');
     og.drawImage(fcv, x0, y0, cw, chh, 0, 0, cw, chh);
-    if (opts.flip) { const f = Rig.createCanvas(cw, chh), fg = f.getContext('2d'); fg.translate(cw, 0); fg.scale(-1, 1); fg.drawImage(out, 0, 0); out = f; }
-    const gx = (cx - rx0) * sc - x0, ox = opts.flip ? cw - gx : gx;
+    if (opts.flip !== undefined ? opts.flip : mirror) { const f = Rig.createCanvas(cw, chh), fg = f.getContext('2d'); fg.translate(cw, 0); fg.scale(-1, 1); fg.drawImage(out, 0, 0); out = f; }
+    const doFlip = opts.flip !== undefined ? opts.flip : mirror; const gx = (cx - rx0) * sc - x0, ox = doFlip ? cw - gx : gx;
     const oy = (Math.max(model.meta.sole.left, model.meta.sole.right) - ry0) * sc - y0;
     return { canvas: out, ox, oy, w: cw, h: chh, scale: sc, sol, bytes: cw * chh * 4 };
   };
