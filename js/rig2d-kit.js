@@ -100,8 +100,33 @@
     const c = root.Rig2D.createCanvas(w, h), g = c.getContext('2d'); const idd = g.createImageData(w, h); idd.data.set(fin); g.putImageData(idd, 0, 0); return c;
   }
 
+
+  /** Shorts as one piece. The slicer cuts the shorts hem across both thigh layers, so when a leg swings a dark flap leaves the hips and a hole opens
+   *  in the shorts. Per column, every low-saturation pixel above the first skin pixel of a thigh layer (the hem) moves onto the pelvis layer.
+   *  Idempotent; runs once per model before any kit is built. */
+  K.absorbShorts = function (model) {
+    if (model._absorbed) return; model._absorbed = true;
+    const P = model.layers.pelvis; if (!P) return;
+    const moved = []; let bx0 = P.x, by0 = P.y, bx1 = P.x + P.w, by1 = P.y + P.h;
+    for (const n of ['leftThigh', 'rightThigh']) {
+      const l = model.layers[n]; if (!l) continue; const c = toCanvas(l.img, l.w, l.h), im = pixels(c), d = im.data, w = l.w, h = l.h, list = [];
+      for (let x = 0; x < w; x++) {
+        let hem = -1; for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; if (d[i + 3] < 200) continue; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx && (mx - mn) / mx > 0.24 && 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] > 70) { hem = y; break; } }
+        if (hem < 0) hem = Math.round(h * 0.5);                       // no skin in this column (all shorts): take the upper half only
+        for (let y = 0; y < hem; y++) { const i = (y * w + x) * 4; if (d[i + 3] < 8) continue; list.push([x + l.x, y + l.y, d[i], d[i + 1], d[i + 2], d[i + 3]]); d[i + 3] = 0; }
+      }
+      c.getContext('2d').putImageData(im, 0, 0); l.img = c;
+      for (const q of list) { moved.push(q); bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0] + 1); by1 = Math.max(by1, q[1] + 1); }
+    }
+    if (!moved.length) return;
+    const nw = bx1 - bx0, nh = by1 - by0, c = root.Rig2D.createCanvas(nw, nh), g = c.getContext('2d'); g.drawImage(P.img, P.x - bx0, P.y - by0);
+    const im = g.getImageData(0, 0, nw, nh), d = im.data;
+    for (const q of moved) { const i = ((q[1] - by0) * nw + (q[0] - bx0)) * 4; if (d[i + 3] < q[5]) { d[i] = q[2]; d[i + 1] = q[3]; d[i + 2] = q[4]; d[i + 3] = q[5]; } }
+    g.putImageData(im, 0, 0); P.img = c; P.x = bx0; P.y = by0; P.w = nw; P.h = nh;
+  };
+
   K.ensure = function (model, key, spec, opts) {
-    model.kits = model.kits || {}; if (model.kits[key]) return model.kits[key];
+    K.absorbShorts(model); model.kits = model.kits || {}; if (model.kits[key]) return model.kits[key];
     spec = spec || {}; opts = opts || {};
     const A = model.meta.anchors, H = model.H, W = model.W, isGK = !!opts.isGK;
     const tl = model.layers.torso, nx = A.neck[0];

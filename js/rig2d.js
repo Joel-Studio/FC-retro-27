@@ -163,8 +163,41 @@
 
   /* bake one pixel-art frame. opts: height (px of the standing figure), ss (supersample, default 3),
    * flip (mirror about the body centre), view, outline (default true), levels (colour levels per channel) */
+
+  /** Void healer, run on the downscaled RGBA before the alpha cut.
+   *  1. SEAM: a pixel with partial alpha (24..111) whose left+right or top+bottom neighbours are solid is a layer seam that the hard cut would
+   *     open into a 1px crack (and the outline pass would then draw a dark line through the body). It becomes solid, coloured from its solid neighbours.
+   *     A real gap (alpha ~0, e.g. between the legs) is untouched, because nothing covers it.
+   *  2. HOLE: a fully transparent pocket of <= maxHole pixels not connected to the frame border is a pinhole: filled with the mean of its border.
+   *  Scratch arrays live on S so a bake allocates nothing per frame (after the first of a size). */
+  Rig.healVoids = function (d, w, h, S, stat, maxHole) {
+    maxHole = maxHole || 10; const n = w * h;
+    if (!S.hv || S.hv.n !== n) S.hv = { n, solid: new Uint8Array(n), seen: new Uint8Array(n), q: new Int32Array(n), comp: new Int32Array(Math.max(64, maxHole + 2)) };
+    const V = S.hv, sol = V.solid, seen = V.seen, q = V.q; seen.fill(0);
+    for (let i = 0; i < n; i++) sol[i] = d[i * 4 + 3] >= 112 ? 1 : 0;
+    const paint = (i, nbr) => { let r = 0, g = 0, b = 0, c = 0; for (const j of nbr) { if (j >= 0 && sol[j]) { r += d[j * 4]; g += d[j * 4 + 1]; b += d[j * 4 + 2]; c++; } } if (!c) return false; d[i * 4] = r / c; d[i * 4 + 1] = g / c; d[i * 4 + 2] = b / c; d[i * 4 + 3] = 255; return true; };
+    const nb4 = (x, y, i) => [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+    // 1) seams (decide from the original solid map so a healed pixel does not cascade into its neighbours)
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, a = d[i * 4 + 3]; if (sol[i] || a < 24) continue;
+      if ((sol[i - 1] && sol[i + 1]) || (sol[i - w] && sol[i + w])) { if (paint(i, nb4(x, y, i))) { d[i * 4 + 3] = 255; stat.seam++; } }
+    }
+    for (let i = 0; i < n; i++) sol[i] = d[i * 4 + 3] >= 112 ? 1 : 0;
+    // 2) pinholes: flood the empty area from the border; any other empty pocket that is small gets filled
+    let qh = 0, qt = 0;
+    for (let x = 0; x < w; x++) for (const i of [x, (h - 1) * w + x]) if (!sol[i] && !seen[i]) { seen[i] = 1; q[qt++] = i; }
+    for (let y = 0; y < h; y++) for (const i of [y * w, y * w + w - 1]) if (!sol[i] && !seen[i]) { seen[i] = 1; q[qt++] = i; }
+    while (qh < qt) { const i = q[qh++], x = i % w, y = (i / w) | 0; for (const j of nb4(x, y, i)) if (j >= 0 && !sol[j] && !seen[j]) { seen[j] = 1; q[qt++] = j; } }
+    for (let s0 = 0; s0 < n; s0++) {
+      if (sol[s0] || seen[s0]) continue;
+      let c = 0; qh = qt = 0; q[qt++] = s0; seen[s0] = 1;
+      while (qh < qt) { const i = q[qh++]; if (c < V.comp.length) V.comp[c] = i; c++; const x = i % w, y = (i / w) | 0; for (const j of nb4(x, y, i)) if (j >= 0 && !sol[j] && !seen[j]) { seen[j] = 1; q[qt++] = j; } }
+      if (c <= maxHole) { for (let k = 0; k < c; k++) { const i = V.comp[k], x = i % w, y = (i / w) | 0; let r = 0, g = 0, b = 0, m = 0; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1, x > 1 ? i - 2 : -1, x < w - 2 ? i + 2 : -1, y > 1 ? i - 2 * w : -1, y < h - 2 ? i + 2 * w : -1]) if (j >= 0 && sol[j]) { r += d[j * 4]; g += d[j * 4 + 1]; b += d[j * 4 + 2]; m++; } if (m) { d[i * 4] = r / m; d[i * 4 + 1] = g / m; d[i * 4 + 2] = b / m; d[i * 4 + 3] = 255; stat.hole++; } } }
+    }
+  };
+
   Rig.bake = function (model, pose, opts) {
-    opts = opts || {};
+    opts = opts || {}; if (root.RigKit && root.RigKit.absorbShorts) root.RigKit.absorbShorts(model);
     const H = opts.height || 62, ss = opts.ss || 3, sc = H / model.H, hs = sc * ss;
     const use3 = opts.rig3 !== false; const sol = use3 ? Rig.solve3(model, pose, { yaw: opts.yaw, pitch: opts.pitch }) : Rig.solve(model, pose, opts.view); const mirror = use3 ? sol.flip : false;
     const padX = model.W * 1.5, padTop = model.H * 0.34, padBot = model.H * 0.06;
@@ -185,6 +218,8 @@
     lg.drawImage(S.hi, 0, 0, fw, fh);
     const id = lg.getImageData(0, 0, fw, fh), d = id.data, lv = opts.levels || 28;
     const q = 255 / (lv - 1);
+    const heal = opts.heal !== false, hs0 = { seam: 0, hole: 0 };
+    if (heal) Rig.healVoids(d, fw, fh, S, hs0);
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 112) { d[i + 3] = 0; continue; }
       d[i + 3] = 255;
@@ -209,7 +244,7 @@
     if (opts.flip !== undefined ? opts.flip : mirror) { const f = Rig.createCanvas(cw, chh), fg = f.getContext('2d'); fg.translate(cw, 0); fg.scale(-1, 1); fg.drawImage(out, 0, 0); out = f; }
     const doFlip = opts.flip !== undefined ? opts.flip : mirror; const gx = (cx - rx0) * sc - x0, ox = doFlip ? cw - gx : gx;
     const oy = (Math.max(model.meta.sole.left, model.meta.sole.right) - ry0) * sc - y0;
-    return { canvas: out, ox, oy, w: cw, h: chh, scale: sc, sol, bytes: cw * chh * 4 };
+    return { canvas: out, ox, oy, w: cw, h: chh, scale: sc, sol, bytes: cw * chh * 4, healed: hs0 };
   };
 
   root.Rig2D = Rig;
