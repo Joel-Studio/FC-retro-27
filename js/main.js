@@ -2299,11 +2299,7 @@
         <span>${o.live ? "" : hint}</span>
         <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"></div><div class="tc-stick"><i></i></div>
-        <div class="tc-act">
-          <button class="tb tb-thru p" data-pad="through"><b>THRU</b><small>switch</small></button><button class="tb tb-lob y" data-pad="lob"><b>LOB</b><small>call</small></button>
-          <button class="tb tb-pass c" data-pad="pass"><b>PASS</b><small>tackle</small></button><button class="tb tb-shoot r" data-pad="shoot"><b>SHOOT</b><small>slide</small></button>
-          <div class="tc-skill"><button class="tb sk" data-pad="sig">SKILL</button><button class="tb sk" data-pad="step">STEP</button><button class="tb sk" data-pad="feint">FEINT</button><button class="tb sk" data-pad="knock">RUN</button></div>
-        </div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
+        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
       : touch ? tcHTML
       : `<div class="match-bar mb-bot"><div class="pad">${['left', 'up', 'down', 'right'].map(d => `<button class="btn sm" data-pad="${d}">${{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}</button>`).join('')}<button class="btn sm" data-pad="sprint">SPR</button></div>
@@ -2407,7 +2403,8 @@
    */
   function bindTouch(wrap, m) {
     const zone = wrap.querySelector('.tc-zone'), base = wrap.querySelector('.tc-stick'), knob = base.firstElementChild;
-    let id = null, ox = 0, oy = 0;
+    let id = null, ox = 0, oy = 0, dash = false, sx = 0, sy = 0, rim = false;
+    const send = () => m.setStick(sx, sy, dash || rim);
     const R = () => Math.max(38, Math.min(innerWidth, innerHeight) * 0.12);
     const drive = (x, y) => {
       const r = R(); let dx = x - ox, dy = y - oy; const L = Math.hypot(dx, dy);
@@ -2415,10 +2412,11 @@
       knob.style.transform = `translate(${dx}px,${dy}px)`;
       let nx = dx / r, ny = dy / r; const mag = Math.hypot(nx, ny);
       if (mag < 0.16) { nx = 0; ny = 0; } else { const k = (mag - 0.16) / (0.84 * mag); nx *= k; ny *= k; }
-      m.setStick(nx, ny, mag > 0.96);
-      base.classList.toggle('rim', mag > 0.96);
+      sx = nx; sy = ny; rim = Math.hypot(x - ox, y - oy) > r * 1.45; send();                              // pushing well past the edge also sprints
+      if (Math.hypot(x - ox, y - oy) > r * 1.7) { const q = Math.hypot(x - ox, y - oy), k = (q - r * 1.7) / q, rc = wrap.getBoundingClientRect(); ox += (x - ox) * k; oy += (y - oy) * k; base.style.left = (ox - rc.left) + 'px'; base.style.top = (oy - rc.top) + 'px'; }   // the stick follows a thumb that drifts
+      base.classList.toggle('rim', rim || dash);
     };
-    const end = e => { if (e.pointerId !== id) return; id = null; base.classList.remove('on', 'rim'); knob.style.transform = ''; m.setStick(0, 0, false); };
+    const end = e => { if (e.pointerId !== id) return; id = null; base.classList.remove('on', 'rim'); knob.style.transform = ''; sx = sy = 0; rim = false; send(); };
     zone.addEventListener('pointerdown', e => {
       if (id !== null) return; id = e.pointerId; try { zone.setPointerCapture(id); } catch (err) { /* ignore */ }
       const rc = wrap.getBoundingClientRect(); ox = e.clientX; oy = e.clientY;
@@ -2431,15 +2429,46 @@
     let fs = false;
     wrap.addEventListener('pointerdown', () => { if (fs) return; fs = true; try { if (!document.fullscreenElement && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); } catch (e) { /* ignore */ } }, { once: false });
     const rot = wrap.querySelector('.tc-rot'); if (rot) { rot.addEventListener('pointerdown', () => rot.remove()); setTimeout(() => rot.remove(), 7000); }
-    // labels: on the ball PASS/SHOOT/THRU/LOB; without it tackle/slide/switch/call
-    const lab = { pass: ['PASS', 'TACKLE'], shoot: ['SHOOT', 'SLIDE'], through: ['THRU', 'SWITCH'], lob: ['LOB', 'PRESS'] };
+    // v414: four big buttons that change with possession, and flicks on them (the layout people know from mobile football games).
+    //   ball:     DASH hold = sprint, tap = sharp touch, flick = skill | PASS tap / hold, flick up or down = lofted | THROUGH, flick = lofted | SHOOT hold = power, flick up = chip, flick sideways = curler
+    //   no ball:  DASH hold = sprint | PRESSURE hold = close him down, tap = tackle | SWITCH | SLIDE
+    // Everything goes through m.press, so online matches and recordings see ordinary button presses.
+    const act = wrap.querySelector('.ef-act'), tip = act.querySelector('.ef-tip'), btn = k => act.querySelector('.ef-' + k), held = {};
+    const LAB = { att: { dash: ['DASH', 'flick = skill'], pass: ['PASS', 'flick ↕ lofted'], thru: ['THROUGH', 'flick ↕ lofted'], shot: ['SHOOT', '↑ chip · ↔ curl'] }, def: { dash: ['DASH', 'hold to run'], pass: ['PRESSURE', 'tap = tackle'], thru: ['SWITCH', 'next man'], shot: ['SLIDE', 'last resort'] } };
+    const onBall = () => { const c = m.ctls && m.ctls[m.human]; return !!(c && c.controlled && m.ball.owner === c.controlled); };
+    const buzz = n => { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) { /* no motor */ } };
+    let tipT = 0; const say = t => { tip.textContent = t; tip.classList.remove('go'); void tip.offsetWidth; tip.classList.add('go'); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove('go'), 700); };
+    const tap = a => { m.press(a, true); setTimeout(() => m.press(a, false), 40); };
+    const flick = (h, dir) => {
+      h.fl = dir; buzz(14);
+      if (h.k === 'dash') { if (h.on) { const mv = { up: ['sig', 'SIGNATURE'], right: ['step', 'STEPOVER'], left: ['feint', 'FEINT'], down: ['knock', 'KNOCK ON'] }[dir]; tap(mv[0]); say(mv[1]); } return; }
+      if (!h.on) return;
+      if (h.k === 'shot') { const chip = dir === 'up'; tap(chip ? 'lob' : 'through'); say(chip ? 'CHIP' : 'CURLER'); return; }
+      if (dir === 'up' || dir === 'down') { m.press('lob', true); h.a = 'lob'; say('LOFTED'); }
+    };
+    act.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-ef]'); if (!b) return; e.preventDefault(); const k = b.dataset.ef; if (held[k]) return;
+      try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const on = onBall(), h = held[k] = { k, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, on, a: null, fl: null }; b.classList.add('down'); buzz(6);
+      if (k === 'dash') { dash = true; send(); } else { h.a = k === 'pass' ? (on ? 'pass' : 'lob') : k === 'thru' ? 'through' : 'shoot'; m.press(h.a, true); }
+    });
+    act.addEventListener('pointermove', e => { const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId || h.fl) return; const dx = e.clientX - h.x, dy = e.clientY - h.y; if (Math.hypot(dx, dy) > 24) flick(h, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); });
+    const up = e => {
+      const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId) return; delete held[h.k]; b.classList.remove('down'); const quick = e.timeStamp - h.t < 230;
+      if (h.k === 'dash') { dash = false; send(); if (quick && !h.fl && h.on && onBall()) { tap('knock'); say('SHARP TOUCH'); } return; }
+      m.press(h.a, false); if (h.k === 'pass' && !h.on && quick) { tap('pass'); say('TACKLE'); }
+    };
+    act.addEventListener('pointerup', up); act.addEventListener('pointercancel', up);
     let last = null;
-    const iv = setInterval(() => {
-      if (!wrap.isConnected) { clearInterval(iv); m.setStick(0, 0, false); return; }
-      const c = m.ctls && m.ctls[m.human], on = !!(c && c.controlled && m.ball.owner === c.controlled);
-      if (on === last) return; last = on;
-      wrap.querySelectorAll('.tb[data-pad]').forEach(b => { const l = lab[b.dataset.pad]; if (!l) return; const t = b.querySelector('b'), sm = b.querySelector('small'); if (t) t.textContent = l[on ? 0 : 1]; if (sm) sm.textContent = l[on ? 1 : 0].toLowerCase(); });
-    }, 200);
+    const paintUI = () => {
+      if (!wrap.isConnected) { m.setStick(0, 0, false); return; }
+      requestAnimationFrame(paintUI);
+      const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
+      if (md !== last) { last = md; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
+      const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.thru ? 'thru' : 'pass' }[c.hold] : null;
+      ['pass', 'thru', 'shot'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
+    };
+    requestAnimationFrame(paintUI);
   }
 
   /* --------------------------- TESTING GROUND --------------------------- */

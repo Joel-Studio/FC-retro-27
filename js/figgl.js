@@ -76,9 +76,10 @@ void main(){
   vec3 O = P;
   float cr = cos(q.x), sr = sin(q.x); P.xy = vec2(P.x * cr - P.y * sr, P.x * sr + P.y * cr) + q.yz; N.xy = vec2(N.x * cr - N.y * sr, N.x * sr + N.y * cr);
   float ct = cos(uTilt), st = sin(uTilt); if (uMode != 2. && i3.w < 8.5) { P.yz = vec2(P.y * ct - P.z * st, P.z * ct + P.y * st); N.yz = vec2(N.y * ct - N.z * st, N.z * ct + N.y * st); }   // looked down on from the match camera: shoulders, chest and head tops show as he turns
-  if (uMode == 1.) P.z -= 3.4;
+  if (uMode == 1.) P.z -= i3.w > 8.5 ? 1.2 : 3.4;
   float z = (p.w + .5 - clamp(P.z, -44., 44.) / 90.) / uN;
   if (uMode == 2.) { float h = max(P.y, 0.); P.xy = vec2(P.x + h * .34 + .8, -P.z * .34 + h * .13); z = .9999; }   // flattened on the turf, falling away from the floodlights
+  if (uMode == 2. && i3.w > 8.5) P.xy = vec2(1e5);      // the ball's shadow is drawn by engine.js
   vec2 sc = p.xy + vec2(P.x, -P.y) * p.z;
   gl_Position = vec4(sc.x / uSize.x * 2. - 1., 1. - sc.y / uSize.y * 2., z * 2. - 1., 1.);
   vN = N; vCol = i5.z < -.5 ? vec3(.12) : i3.rgb; vTile = i4; vM = vec4(i3.w, i5.x, i5.z, i0.w); vD = vec3(p.z, i2.x, q.w); 
@@ -93,16 +94,17 @@ float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); r
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
 vec3 grade(vec3 c){ c = c / (1. + .09 * c * c); c = (c - .5) * 1.08 + .5; float g = dot(c, vec3(.299, .587, .114)); return clamp(mix(vec3(g), c, 1.16), 0., 1.); }
 vec3 ball(vec3 n){
-  vec3 q = transpose(uBall) * vec3(n.x, n.z, -n.y); float m1 = -9., m2 = -9., pent = 0.;     // the nearest and second nearest panel of a 32-panel ball
+  vec3 q = transpose(uBall) * vec3(n.x, n.z, -n.y); float m1 = -9., m2 = -9., pent = 0.; vec3 pc = q;     // the nearest and second nearest panel of a 32-panel ball
   const float G = 1.618034;
-  for (int i = 0; i < 12; i++) { float s1 = (i & 1) == 0 ? 1. : -1., s2 = (i & 2) == 0 ? 1. : -1.; int g = i / 4; vec3 v = vec3(0., s1, s2 * G); v = g == 0 ? v : g == 1 ? v.zxy : v.yzx; float d = dot(q, v) / 1.902113 / 2.3274; if (d > m1) { m2 = m1; m1 = d; pent = 1.; } else if (d > m2) m2 = d; }
+  for (int i = 0; i < 12; i++) { float s1 = (i & 1) == 0 ? 1. : -1., s2 = (i & 2) == 0 ? 1. : -1.; int g = i / 4; vec3 v = vec3(0., s1, s2 * G); v = g == 0 ? v : g == 1 ? v.zxy : v.yzx; float d = dot(q, v) / 1.902113 / 2.3274; if (d > m1) { m2 = m1; m1 = d; pent = 1.; pc = v / 1.902113; } else if (d > m2) m2 = d; }
   for (int i = 0; i < 20; i++) { vec3 v; if (i < 8) v = vec3((i & 1) == 0 ? 1. : -1., (i & 2) == 0 ? 1. : -1., (i & 4) == 0 ? 1. : -1.);
     else { int j = i - 8; float s1 = (j & 1) == 0 ? 1. : -1., s2 = (j & 2) == 0 ? 1. : -1.; int g = j / 4; v = vec3(0., s1 * G, s2 / G); v = g == 0 ? v : g == 1 ? v.zxy : v.yzx; }
-    float d = dot(q, v) / 1.7320508 / 2.2673; if (d > m1) { m2 = m1; m1 = d; pent = 0.; } else if (d > m2) m2 = d; }
+    float d = dot(q, v) / 1.7320508 / 2.2673; if (d > m1) { m2 = m1; m1 = d; pent = 0.; pc = v / 1.7320508; } else if (d > m2) m2 = d; }
   float gap = (m1 - m2) * 2.3, seam = 1. - smoothstep(.0, .035, gap), trim = pent * (1. - smoothstep(.06, .1, gap));
   vec3 c = mix(vec3(.985, .985, 1.), vec3(.09, .17, .5), pent); c = mix(c, vec3(.95, .72, .2), trim);
-  c *= .97 + .05 * ns(q.xy * 40. + q.z * 31.); c = mix(c, vec3(.12, .13, .2), seam * .8);
-  float d = dot(n, LD), rim = pow(1. - max(n.z, 0.), 3.), sp = pow(max(dot(reflect(-LD, n), vec3(0., 0., 1.)), 0.), 34.);
+  c *= .97 + .05 * ns(q.xy * 40. + q.z * 31.); c = mix(c, vec3(.12, .13, .2), seam * .85); c *= 1. - .1 * (1. - smoothstep(.03, .16, gap));
+  vec3 w = uBall * normalize(q + (q - pc) * (.35 + .9 * seam)); n = normalize(vec3(w.x, -w.z, w.y));     // every panel is slightly domed and dips into its seam
+  float d = dot(n, LD), rim = pow(1. - max(n.z, 0.), 3.), sp = pow(max(dot(reflect(-LD, n), vec3(0., 0., 1.)), 0.), 40.);
   c *= .5 + .62 * smoothstep(-.35, .8, d); c += vec3(.05, .12, .02) * max(-n.y, 0.); c += sp * .75 * (1. - seam); c *= 1. - .3 * rim;
   return c;
 }
@@ -273,7 +275,7 @@ void main(){
       } }, null, 0, yaw, pose);
       return true;
     },
-    ball(x, y, r, depth, M) { const pi = slot(x, y, r, depth, 0, 0, 0, 0), O = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 9; i++) S.ballM[i] = M[i]; push(S.B[1], O, O, 0, pi, 1, 1, 0, 0, [1, 1, 1], 9, [0, 0, 0, 0], 0, 0, 0); },
+    ball(x, y, r, depth, M, z) { const pi = slot(x, y, r, depth, 0, 0, 0, 0), O = { x: 0, y: 0, z: z || 0 }; for (let i = 0; i < 9; i++) S.ballM[i] = M[i]; push(S.B[1], O, O, 0, pi, 1, 1, 0, 0, [1, 1, 1], 9, [0, 0, 0, 0], 0, 0, 0); },
     /** Draw everything handed in since begin(): shadows, outlines, bodies. Returns the canvas. */
     end(n, tilt) {
       const { gl, U, B, cv } = S;

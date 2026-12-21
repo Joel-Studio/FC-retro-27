@@ -4336,10 +4336,10 @@ window.RUT = window.RUT || {};
       if (!G3) this.players.forEach(p => { const ro = this.runOff(p), s = proj(p.x + (ro ? ro.x : 0) + 0.25 / ZOOM, p.y + (ro ? ro.y : 0), 0), a = s.k / ZOOM * PLAYER_BIG * this._sizeOf(p); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(s.x + 0.4 * a, s.y, 0.62 * a, 0.2 * a, 0, 0, Math.PI * 2); ctx.fill(); });
       { const kOf = (x, y) => proj(x, y, 0).k;   // v185: sorted by distance to the camera (the set-piece camera looks down the pitch, not across it)
         const items = this.players.map(p => { const ro = this.runOff(p); return { y: kOf(p.x + (ro ? ro.x : 0), p.y + (ro ? ro.y : 0)), draw: d => this.drawPlayer3D(ctx, p, proj, G3, d) }; });   // v177: the ball joins the depth sort so a player never hides it
-        { const bp = this.ballDrawPos(); items.push({ y: kOf(bp.x, bp.y) * 1.002, draw: d => this.drawBall3D(ctx, this.ball, proj, G3, d) }); }
+        { const bp = this.ballDrawPos(); items.push({ y: kOf(bp.x, bp.y) * 1.002, ball: 1, draw: d => this.drawBall3D(ctx, this.ball, proj, G3, d) }); }
         this.trWallItems(ctx, proj, kOf, G3).forEach(it => items.push(it)); items.sort((a, c) => a.y - c.y);
         if (!G3) items.forEach(it => it.draw());
-        else { const n = items.length, hud = []; items.forEach((it, i) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n, 0.4); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
+        else { const n = items.length, hud = []; items.map((it, i) => [it, i]).sort((a, c) => (a[0].ball || 0) - (c[0].ball || 0)).forEach(([it, i]) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n, 0.4); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
       const b = this.ball, tc = { shot: '#ffffff' }[b.trailType];
       if (tc) b.trail.forEach((q, i) => { const s = proj(q.x, q.y, q.z + 0.11); ctx.globalAlpha = i / b.trail.length * 0.8; ctx.fillStyle = tc; const w = Math.max(2, Math.round(0.25 * s.k / ZOOM)); ctx.fillRect(Math.round(s.x - w / 2), Math.round(s.y - w / 2), w, w); });
       ctx.globalAlpha = 1;
@@ -4826,12 +4826,17 @@ void main(){
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
-    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; }
+    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble)$/.test(anim) && /^(walk|jog|sprint|dribble)$/.test(m.anim) ? 0 : /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; if (!m.T) m.k = 1; }
     if (!L.run) L.run = PA.runFor(p.card); const run = L.run, gaitA = /^(walk|jog|sprint)$/.test(anim);
-    { const g = p.gait || 0; let dg = m.g0 == null ? 0 : g - m.g0; dg -= Math.round(dg); m.g0 = g; m.ph = gaitA ? (((m.ph == null ? g : m.ph) + dg * (1 + (run.cad - 1) * (anim === 'sprint' ? 1 : 0.5))) % 1 + 1) % 1 : g; if (gaitA) t = m.ph; }   // his own cadence (with the ball the stride stays tied to his touches)
-    let pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t);
+    { const g = p.gait || 0; let dg = m.g0 == null ? 0 : g - m.g0; dg -= Math.round(dg); m.g0 = g; m.ph = gaitA ? (((m.ph == null ? g : m.ph) + dg * (1 + (run.cad - 1) * (anim === 'sprint' ? 1 : 0.5))) % 1 + 1) % 1 : m.ph == null ? g : (() => { let e = g - (m.ph + dg); e -= Math.round(e); return ((m.ph + dg + e * (1 - Math.exp(-dt / 0.12))) % 1 + 1) % 1; })(); if (gaitA || anim === 'dribble') t = m.ph; }   // his own cadence (with the ball the stride stays tied to his touches)
+    let pose;
+    if (gaitA || anim === 'dribble') {                                       // v414: walk, jog, sprint and dribble are one movement: their weights glide, so he grows into a sprint and settles out of it on the same stride
+      const W = m.W || (m.W = { walk: 0, jog: 0, sprint: 0, dribble: 0, [anim]: 1 }), k = 1 - Math.exp(-dt / 0.17); let sum = 0;
+      for (const n in W) { W[n] += ((n === anim ? 1 : 0) - W[n]) * k; if (W[n] < 0.03 && n !== anim) W[n] = 0; if (W[n]) { sum += W[n]; pose = pose ? PA.mixPose(pose, PA.poseAt(L, n, t), W[n] / sum) : PA.poseAt(L, n, t); } }
+    } else { m.W = null; pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t); }
     if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 5; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
+    if (m.pose && dt > 0 && (gaitA || anim === 'dribble')) pose = PA.mixPose(m.pose, pose, 1 - Math.exp(-dt / 0.024));   // rounds off the corners in the foot and arm paths
     m.pose = pose;
     // v413: moments that deserve their own body shape, layered on top of the animation (the pose stays continuous, so they flow in and out)
     { const c = p.cool, b = this.ball, sm = q => q * q * (3 - 2 * q), kick = /^(shot|fk|volley)/.test(anim);
@@ -4851,8 +4856,12 @@ void main(){
       if (/^(walk|jog|sprint|dribble|idle)/.test(anim)) { const fl = len(p.fx, p.fy) || 1, fx = p.fx / fl, fy = p.fy / fl, fwd = clamp((m.ax * fx + m.ay * fy) * 0.022, -0.2, 0.2), lat = clamp((m.ax * fy - m.ay * fx) * 0.026, -0.26, 0.26);
         pose = Object.assign({}, pose, { lean: (pose.lean || 0) + fwd, roll: (pose.roll || 0) + lat, twist: (pose.twist || 0) * 1.35, pelvis: Object.assign({}, pose.pelvis, { x: pose.pelvis.x - lat * 5, y: pose.pelvis.y - Math.abs(lat) * 3 }) }); } }
     const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
-    if (m.yaw == null) m.yaw = yaw; { const d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yaw += d * (1 - Math.exp(-dt / 0.06)); }
+    if (m.yaw == null) { m.yaw = yaw; m.yv = 0; }
+    { const ag = clamp((p.card.sub.agility || 65) / 100, 0.3, 1), vmax = (200 + 560 * ag * ag) * Math.PI / 180, d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)), w0 = 9 + 11 * ag;      // v414: agility 95 turns at about 700 degrees a second, 60 at about 400; he swings into the turn and out of it
+      let left = dt; while (left > 1e-5) { const h = Math.min(left, 1 / 120); left -= h; const e = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yv += (w0 * w0 * e - 2 * w0 * m.yv) * h; m.yv = clamp(m.yv, -vmax, vmax); m.yaw += m.yv * h; }
+      if (/^(walk|jog|sprint|dribble)$/.test(anim)) { const b = clamp(m.yv * 0.028, -0.2, 0.2); pose = Object.assign({}, pose, { roll: (pose.roll || 0) + b, twist: (pose.twist || 0) + clamp(d * 0.35, -0.4, 0.4), head: Object.assign({}, pose.head) }); } }      // shoulders lead, the body banks
     m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
+    m.dep = depth; m.sx = s.x * SC; m.sy = s.y * SC; m.sc = scale; m.fr = this._u3frame;
     const f = Math.abs(m.roll) / (Math.PI / 2), hl = p.hlUntil > this.t && this.ball.owner !== p ? Math.min(1, (p.hlUntil - this.t) / 0.5) : 0;
     return G3.figure(L, pose, m.yaw, s.x * SC, s.y * SC, scale, depth, { roll: m.roll, ox: Math.sign(m.roll) * 24 * f, oy: 4.5 * f, hl, open: anim === 'up' || anim === 'cross' || anim.startsWith('celeb') });
   };
@@ -4934,11 +4943,22 @@ void main(){
     }
     if (b.spin) M = rotM(M, 0, 0, 1, b.spin * 0.05);
     this._ballM = M;
-    if (G3) {                                                          // v413: a real sphere in the same scene as the players, with a soft shadow that spreads as it climbs
-      const g0 = proj(bx, by, 0), hgt = Math.max(0, b.z), w = n / SC * 0.33 * (1 + Math.min(1.6, hgt * 0.16)), al = 0.42 / (1 + hgt * 0.35), hx = hgt * 0.34 * g0.k * 0.5, hy = hgt * 0.13 * g0.k * 0.5;
-      ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.55).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.25, g0.y - hy, w * 1.25, w * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.2, g0.y - hy, w * 0.8, w * 0.32, 0, 0, Math.PI * 2); ctx.fill();
-      G3.ball(s.x * SC, s.y * SC, n * 0.315, depth, M); return;
+    if (G3) {   // v414: the ball is its own solid at his feet. It shares the depth of the player it is next to, so legs pass in front of it and behind it, and a dribbler pushes it along the ground ahead of him
+      const R = n * 0.4725, g0 = proj(b.x, b.y, 0), g1 = proj(b.x, b.y, b.z), dt = this._rdt || 0.0167, T = 0.4, o = b.owner, B = this._bv || (this._bv = { x: 0, y: 0, z: 0 });
+      let q = null, bd = 2.6; for (const p of this.players) { const m = p._mo; if (!m || m.fr !== this._u3frame) continue; const d = p === o ? 0 : len(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; q = p; } }
+      const m = q && q._mo; let tx = 0, ty = 0, z = 0, slab = depth;
+      if (m) {
+        slab = m.dep; const rr = R / m.sc, um = Math.max(1, g0.k * SC / m.sc); z = (b.y - q.y) * um;
+        if (q === o && !o.skill && !(o.cool.kick > 0) && !q.isGK) {
+          const v = len(o.vx, o.vy), u = ((o.gait || 0) - 0.47 + 1) % 1, e1 = a => a * a * (3 - 2 * a), f = v > 0.6 ? (u < 0.24 ? Math.sin(u / 0.24 * Math.PI / 2) : 1 - e1((u - 0.24) / 0.76)) : 0, fw = 7.6 + rr + f * Math.min(13, 2 + v * 1.35), sd = -2.4 * (1 - f * 0.5), c = Math.cos(m.yaw), sn = Math.sin(m.yaw);
+          const lx = sd * c + fw * sn, lz = -sd * sn + fw * c; z = lz; tx = m.sx + lx * m.sc - g1.x * SC; ty = m.sy + lz * Math.sin(T) * m.sc - g1.y * SC;
+        }
+      }
+      const k = 1 - Math.exp(-dt / (tx || ty ? 0.05 : 0.09)); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.z += (z - B.z) * (1 - Math.exp(-dt / 0.04));
+      const X = g1.x * SC + B.x, Y = g1.y * SC + B.y - R * 0.93, hgt = Math.max(0, b.z), w = R / SC, sX = g0.x + B.x / SC + hgt * 0.17 * g0.k + w * 0.3, sY = g0.y + B.y / SC - hgt * 0.065 * g0.k, al = 0.5 / (1 + hgt * 0.35), gw = 1 + Math.min(1.4, hgt * 0.16);
+      ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.5).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX, sY, w * 1.25 * gw, w * 0.5 * gw, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX - w * 0.1, sY, w * 0.8 * gw, w * 0.3 * gw, 0, 0, Math.PI * 2); ctx.fill();
+      G3.ball(X, Y, R, slab, M, clamp(B.z, -40, 40)); return;
     }
     const N = n + 2;                                                  // 1 px margin for the soft edge
     if (ballCanvas.n !== N) { ballCanvas.c = document.createElement('canvas'); ballCanvas.c.width = ballCanvas.c.height = N; ballCanvas.g = ballCanvas.c.getContext('2d'); ballCanvas.n = N; }
