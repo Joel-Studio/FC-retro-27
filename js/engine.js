@@ -57,7 +57,7 @@ window.RUT = window.RUT || {};
   const OUT_W = 1440, OUT_H = 1080;   // default size; the real canvas matches the window's aspect at 1080 lines
   let SC = OUT_H / VIEW_H;            // device pixels per logical pixel; drops automatically on slow machines
   const ACTOR_BIG = 1.4;               // players and ball are drawn this much larger than true scale for readability
-  const PLAYER_BIG = ACTOR_BIG * 0.9, BALL_BIG = 2.4;   // v176 (JODIO, from a real TV frame): players 10% smaller, ball 2x, so the ball is about a fifth of a player's height
+  const PLAYER_BIG = ACTOR_BIG * 1.0, BALL_BIG = 2.4;   // v407: players back to full size (were 0.9): more visible   // v176 (JODIO, from a real TV frame): players 10% smaller, ball 2x, so the ball is about a fifth of a player's height
   const FORMATION_433 = [              // home side, attacking → (+x)
     [4, 34], [22, 10], [19, 26], [19, 42], [22, 58], [35, 34], [43, 22], [47, 45], [62, 11], [66, 34], [62, 57],
   ];

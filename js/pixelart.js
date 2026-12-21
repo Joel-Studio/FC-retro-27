@@ -25,8 +25,10 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
 
-  const SS = 1.4;                    // v127 'HD' sprites: drawn at 1.4x the device size with extra parts, then filtered down
+  const SS = 1.9;                    // v127 'HD' sprites: drawn at 1.4x the device size with extra parts, then filtered down. v407: 1.9x - finer detail survives the filter, the figures read sharper
   let HD = true;
+  let POP = true;                    // v407 'pop': a solid dark contour, a lit top-left rim and punchier colour so the players stand out from the grass. localStorage rut_pop='0' turns it off
+  try { POP = localStorage.getItem('rut_pop') !== '0'; } catch (e) { /* keep on */ }
   const BASE = 64, FEET = 61 / 64;   // sprite canvas at scale 1 (cards) and where the feet sit in it; matches render at their own scale
 
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -1341,12 +1343,28 @@ window.RUT = window.RUT || {};
     return c;
   }
 
+
+  /** v407 'pop': make the outline solid and dark, light the top-left rim of every part of the silhouette. In place; ox/oy are kept. */
+  function pop(c) {
+    if (!POP || c.width < 6 || c.height < 6) return c;
+    const w = c.width, h = c.height, g = c.getContext('2d'), im = g.getImageData(0, 0, w, h), d = im.data, N = w * h;
+    const solid = new Uint8Array(N), ink = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const o = i * 4, a = d[o + 3]; if (a < 40) continue; solid[i] = 1; if (a < 255 && 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] < 90) { d[o + 3] = 255; d[o] *= 0.75; d[o + 1] *= 0.75; d[o + 2] *= 0.8; } if (d[o + 3] === 255 && 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] < 70) ink[i] = 1; }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x; if (!solid[i] || ink[i]) continue; const o = i * 4;
+      const l = solid[i - 1] && !ink[i - 1], u = solid[i - w] && !ink[i - w];
+      if (!l || !u) { d[o] = Math.min(255, d[o] * 1.13 + 7); d[o + 1] = Math.min(255, d[o + 1] * 1.13 + 7); d[o + 2] = Math.min(255, d[o + 2] * 1.1 + 7); }                        // lit rim
+      else if (ink[i + 1] || ink[i + w]) { d[o] *= 0.9; d[o + 1] *= 0.9; d[o + 2] *= 0.92; }                                                                              // a touch of shade before the contour
+    }
+    g.putImageData(im, 0, 0); return c;
+  }
+
   /** HD sprites: filter the 1.4x canvas down to device size (smooth edges, fine detail survives). ox/oy follow. */
   function downsample(src) {
     const w = Math.max(1, Math.round(src.width / SS)), h = Math.max(1, Math.round(src.height / SS));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    try { g.filter = 'contrast(1.14) saturate(1.08)'; } catch (e) { /* no canvas filters: stays as filtered */ }
+    try { g.filter = POP ? 'contrast(1.2) saturate(1.2) brightness(1.04)' : 'contrast(1.14) saturate(1.08)'; } catch (e) { /* no canvas filters: stays as filtered */ }
     g.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
     c.ox = Math.round(src.ox / SS); c.oy = Math.round(src.oy / SS);
     return c;
@@ -1387,7 +1405,7 @@ window.RUT = window.RUT || {};
       c.ox = Math.round(src.oy - 24 * s); c.oy = src.width - 1;                                      // anchor under the hips
     } else if (HD && s >= 0.6) c = downsample(toCanvas(renderFigure(L, anim, tq, yaw, !!L.gloves, s * SS)));
     else c = toCanvas(renderFigure(L, anim, tq, yaw, !!L.gloves, s));
-    cache.set(key, c);
+    pop(c); cache.set(key, c);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
     return c;
   }
@@ -1421,5 +1439,5 @@ window.RUT = window.RUT || {};
     return (figCache[key] = sprite(L, anim, t, yaw, 77 * 2.5 / BASE).toDataURL());   // v164: drawn at 2.5x so the card shows a smooth figure, not big pixels
   }
 
-  RUT.PixelArt = { setHD: v => { HD = !!v; }, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
+  RUT.PixelArt = { setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
 })();

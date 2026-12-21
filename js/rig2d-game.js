@@ -9,8 +9,8 @@
   const RUT = window.RUT = window.RUT || {};
   const pairCache = {};
   const ROOT = window.RUT_RIG_ROOT || 'assets/rig/', STEPS = 36, CAP = (window.RUT_LITE ? 700 : 1600);
-  const G = RUT.Rig2DGame = { on: true, ready: 0, stats: { bakes: 0, hits: 0, fails: 0, ms: 0, maxMs: 0 } };
-  try { G.on = localStorage.getItem('rut_rig2d') !== '0'; } catch (e) { /* storage blocked: keep on */ }
+  const G = RUT.Rig2DGame = { on: false, ready: 0, stats: { bakes: 0, hits: 0, fails: 0, ms: 0, maxMs: 0 } };
+  try { G.on = localStorage.getItem('rut_rig2d') === '1'; } catch (e) { /* storage blocked: stay off */ }   // v407: OFF by default - the cartoon pixel players are the game's look; opt in with localStorage.rut_rig2d='1'
   let index = null, indexState = 0;                                   // 0 not asked, 1 loading, 2 ready, 3 failed
   const models = {}, cache = new Map(); G.models = models;
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });

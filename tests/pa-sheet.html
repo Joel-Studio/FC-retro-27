@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#3f7d3a">
+<canvas id="c"></canvas>
+<script src="../js/potw_data.js"></script><script src="../js/nl_data.js"></script><script src="../js/season_data.js"></script><script src="../js/futurestar_data.js"></script>
+<script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
+<script>
+// v407 contact sheet of the cartoon pixel players (the game's default look). ?ids=p001,p043&anims=idle,jog,sprint,shot,tackle&yaws=0,0.8,1.57&scale=1.3&s=3&pop=1&hd=1
+const q = new URLSearchParams(location.search), PA = RUT.PixelArt; PA.setPop(q.get('pop') !== '0'); PA.setHD(q.get('hd') !== '0');
+const ids = (q.get('ids') || 'p001,p043,p045').split(','), anims = (q.get('anims') || 'idle,jog,sprint,shot,tackle,dribble').split(','), yaws = (q.get('yaws') || '0.8').split(',').map(Number);
+const sc = +(q.get('scale') || 1.3), S = +(q.get('s') || 3), cw = 78, ch = 96, cols = anims.length * yaws.length;
+const cv = document.getElementById('c'); cv.width = cols * cw * S; cv.height = ids.length * ch * S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+const t0 = performance.now(); let n = 0;
+ids.forEach((id, r) => { const card = RUT.DB.players.find(c => c.id === id) || RUT.DB.byId[id]; const gk = card.position === 'GK';
+  const L = PA.lookFor(card.name, RUT.DB.kitFor(card.club), gk, 0, { club: card.club, number: card.details && card.details.number, strength: card.sub && card.sub.strength }); let c = 0;
+  for (const a of anims) for (const y of yaws) { const f = PA.sprite(L, gk && a === 'idle' ? 'gkready' : a, 0.3, y, sc); n++; g.drawImage(f, Math.round((c * cw + cw / 2 - f.ox) * S), Math.round((r * ch + ch - 14 - f.oy) * S), f.width * S, f.height * S); c++; } });
+document.title = 'done ' + n + ' sprites ' + ((performance.now() - t0) / n).toFixed(1) + 'ms each';
+</script>
