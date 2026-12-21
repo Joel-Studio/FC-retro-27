@@ -4825,12 +4825,12 @@ void main(){
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
-    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.16 : 0.07; m.anim = anim; }
+    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; }
     let pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t);
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     m.pose = pose;
     const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
-    if (m.yaw == null) m.yaw = yaw; { const d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yaw += d * (1 - Math.exp(-dt / 0.045)); }
+    if (m.yaw == null) m.yaw = yaw; { const d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yaw += d * (1 - Math.exp(-dt / 0.06)); }
     m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
     const f = Math.abs(m.roll) / (Math.PI / 2), hl = p.hlUntil > this.t && this.ball.owner !== p ? Math.min(1, (p.hlUntil - this.t) / 0.5) : 0;
     return G3.figure(L, pose, m.yaw, s.x * SC, s.y * SC, scale, depth, { roll: m.roll, ox: Math.sign(m.roll) * 24 * f, oy: 4.5 * f, hl, open: anim === 'up' || anim === 'cross' || anim.startsWith('celeb') });
@@ -4914,10 +4914,10 @@ void main(){
     if (b.spin) M = rotM(M, 0, 0, 1, b.spin * 0.05);
     this._ballM = M;
     if (G3) {                                                          // v413: a real sphere in the same scene as the players, with a soft shadow that spreads as it climbs
-      const g0 = proj(bx, by, 0), hgt = Math.max(0, b.z), w = n / SC * 0.55 * (1 + Math.min(1.6, hgt * 0.16)), al = 0.42 / (1 + hgt * 0.35), hx = hgt * 0.34 * g0.k * 0.5, hy = hgt * 0.13 * g0.k * 0.5;
+      const g0 = proj(bx, by, 0), hgt = Math.max(0, b.z), w = n / SC * 0.33 * (1 + Math.min(1.6, hgt * 0.16)), al = 0.42 / (1 + hgt * 0.35), hx = hgt * 0.34 * g0.k * 0.5, hy = hgt * 0.13 * g0.k * 0.5;
       ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.55).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.25, g0.y - hy, w * 1.25, w * 0.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.2, g0.y - hy, w * 0.8, w * 0.32, 0, 0, Math.PI * 2); ctx.fill();
-      G3.ball(s.x * SC, s.y * SC, n / 2, depth, M); return;
+      G3.ball(s.x * SC, s.y * SC, n * 0.3, depth, M); return;
     }
     const N = n + 2;                                                  // 1 px margin for the soft edge
     if (ballCanvas.n !== N) { ballCanvas.c = document.createElement('canvas'); ballCanvas.c.width = ballCanvas.c.height = N; ballCanvas.g = ballCanvas.c.getContext('2d'); ballCanvas.n = N; }

@@ -55,6 +55,9 @@ void main(){
       vec3 l = vL, H = b; float hl = l.z > 0. ? mix(H.y, H.z, l.z) : mix(H.y, H.x, -l.z), h = l.y - hl; vec4 k = i3;
       float t = .12 + k.x * smoothstep(0., .55, h) * mix(k.y, 1., smoothstep(.1, .95, l.y)) + k.z * smoothstep(.2, .75, l.z) * smoothstep(.35, .7, l.y) + i2.z * smoothstep(.2, .8, -l.z) * smoothstep(-.5, .2, h);
       P = a + aP.xyz * (r + t + grow); }
+    if (i5.w > .5) {                                                             // block head: the ball pushed out towards a cube with soft edges, turned with the face
+      vec3 l = vL, l2 = l * l; float f = .95 * pow(dot(l2 * l2, vec3(1.)), -.25); P = a + (P - a) * f;
+      vec3 g = normalize(l * l2 / vec3(1.)), u = vec3(g.x, g.y * cp - g.z * sp, g.y * sp + g.z * cp); N = vec3(u.x * ch + u.z * sh, u.y, -u.x * sh + u.z * ch); }
   } else if (i0.w < 1.5) {
     vec3 ax = b - a; float l = length(ax); ax = l > 1e-3 ? ax / l : vec3(0., 1., 0.);
     vec3 up = abs(ax.y) > .985 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), sd = normalize(cross(ax, up)), u2 = cross(sd, ax);
@@ -64,7 +67,7 @@ void main(){
     float c = cos(i2.w), s = sin(i2.w); vec3 X = vec3(c, 0., -s), Z = vec3(s, 0., c), X2 = X - ax * dot(X, ax), Z2 = Z - ax * dot(Z, ax);
     if (dot(Z2, Z2) > dot(X2, X2)) { Z2 = normalize(Z2); X2 = cross(ax, Z2); if (dot(X2, X) < 0.) X2 = -X2; }
     else { X2 = normalize(X2); Z2 = cross(X2, ax); if (dot(Z2, Z) < 0.) Z2 = -Z2; }
-    float rr = min(i2.x, i2.y) * .42, e = aQ.y * i2.z, k = i2.z > 0. ? 1. - aQ.y : 0., f = sqrt(1. - k * k * .6) * (1. - aQ.z);
+    float rr = min(i2.x, i2.y) * .14, e = aQ.y * i2.z, k = i2.z > 0. ? 1. - aQ.y : 0., f = sqrt(1. - k * k * .6) * (1. - aQ.z);
     vec2 cs = (aP.xy * (i2.xy - rr) + aP.zw * rr) * f; float t = aQ.x < .5 ? e / l : 1. - e / l;
     float en = (aQ.x < .5 ? -1. : 1.) * (aQ.z > .5 ? 1. : k * .8);
     N = normalize((X2 * aP.z + Z2 * aP.w) * (1. - aQ.z) + ax * en);
@@ -184,7 +187,7 @@ void main(){
       for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(2 + k); gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, F * 4, k * 16); gl.vertexAttribDivisor(2 + k, 1); }
       return { vao, ib, n: m.ix.length, data: new Float32Array(1024 * F), c: 0 };
     };
-    const B = [mesh(sphere(8, 3)), mesh(sphere(22, 9)), mesh(box(2)), mesh(sphere(6, 2)), mesh(sphere(6, 2))];   // near limbs, close-ups and heads, boxes, far limbs, and small details (locks, fingers) that need no outline or shadow of their own
+    const B = [mesh(sphere(10, 4)), mesh(sphere(24, 10)), mesh(box(1)), mesh(sphere(6, 2)), mesh(sphere(6, 2)), mesh(box(1))];   // near limbs, close-ups and heads, boxes, far limbs, and small details (locks, fingers) that need no outline or shadow of their own
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 4, gl.RGBA8, PW, PH, LAYERS);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -211,7 +214,7 @@ void main(){
         : k === 1 ? (u, v) => { const ph = (u - 0.5) * Math.PI * 2; return col(v, { x: Math.cos(ph), y: Math.sin(ph), z: 0 }); }
           : (u, v) => { const p = perim(u); return col(p[0] * a.r1 * 0.985, p[1] * a.r2 * 0.985, v); };
       let first = null, flat = true; for (let i = 0; i < 24 && flat; i++) for (let j = 0; j < 24; j++) { const c = at((i + 0.5) / 24, (j + 0.5) / 24); if (first === null) first = c; else if (c !== first) { flat = false; break; } }
-      const hairy = id === 8 && first !== L.band, mat = hairy ? (HAIRMAT[L.style] || 3) : id === 7 ? (HAIRMAT[L.style] || 3) : boots.has(first) || (k === 1 && (id === 3 || id === 4)) ? 2 : 1;
+      const hairy = id === 8 && first !== L.band, mat = hairy ? (HAIRMAT[L.style] || 3) : id === 7 ? (HAIRMAT[L.style] || 3) : boots.has(first) || false ? 2 : 1;
       const head = a.head === 1, q = { c: rgb(first || L.hair).map(v => v / 255), mat, skin: skins.has(first) ? 1 : 0, t: [0, 0, 0, 0], t2: null };
       if (flat && !head) return q;
       const torso = k === 2 && id === 1, slot = head || torso ? big.shift() : a.shell ? shellAt : small.shift(), w = head || torso ? 256 : a.shell ? 128 : 64, h = head || torso ? 128 : a.shell ? 64 : 32;
@@ -241,11 +244,11 @@ void main(){
   }
 
   // ---- a frame ------------------------------------------------------------------------------------
-  const push = (m, a, b, kind, pi, r1, r2, r3, yaw, c, mat, t, layer, pitch, skin) => {
+  const push = (m, a, b, kind, pi, r1, r2, r3, yaw, c, mat, t, layer, pitch, skin, sq) => {
     if ((m.c + 1) * F > m.data.length) { if (m.c >= MAXI) return; const d = new Float32Array(m.data.length * 2); d.set(m.data); m.data = d; }
     const d = m.data; let o = m.c++ * F;
     d[o++] = a.x; d[o++] = a.y; d[o++] = a.z; d[o++] = kind; d[o++] = b.x; d[o++] = b.y; d[o++] = b.z; d[o++] = pi; d[o++] = r1; d[o++] = r2; d[o++] = r3; d[o++] = yaw;
-    d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = mat; d[o++] = t[0]; d[o++] = t[1]; d[o++] = t[2]; d[o++] = t[3]; d[o++] = layer; d[o++] = pitch; d[o++] = skin; d[o++] = 0;
+    d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = mat; d[o++] = t[0]; d[o++] = t[1]; d[o++] = t[2]; d[o++] = t[3]; d[o++] = layer; d[o++] = pitch; d[o++] = skin; d[o++] = sq || 0;
   };
   const slot = (x, y, s, slab, roll, ox, oy, hl) => { const i = S.np++, P = S.P, Q = S.Q; P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = s; P[i * 4 + 3] = slab; Q[i * 4] = roll; Q[i * 4 + 1] = ox; Q[i * 4 + 2] = oy; Q[i * 4 + 3] = hl; return i; };
 
@@ -263,9 +266,9 @@ void main(){
       const g = pageFor(L); if (!g) return false;
       const pi = slot(x, y, s, depth, o && o.roll || 0, o && o.ox || 0, o && o.oy || 0, o && o.hl || 0), pr = g.prims, open = !!(o && o.open); let i = 0;
       RUT.PixelArt.trace(L, { bake: false, prim: (k, a) => {
-        const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1); return; }
+        const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1, 1); return; }
         const R = Math.max(a.r1, a.r2) * s; const small = Math.max(a.r1, a.r2) < 1.7; if (R < (small ? 1.05 : 0.6)) return;     // what would be smaller than a pixel is skipped
-        push(k === 2 ? S.B[2] : small && s < 5 ? S.B[4] : S.B[R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin);
+        push(k === 2 ? (small && s < 5 ? S.B[5] : S.B[2]) : small && s < 5 ? S.B[4] : S.B[a.head && s > 1.4 || R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin, a.head ? 1 : 0);
       } }, null, 0, yaw, pose);
       return true;
     },
@@ -277,7 +280,7 @@ void main(){
       gl.useProgram(S.pr); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.tex); gl.uniform1i(U.uTex, 0);
       gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
       B.forEach(b => { if (!b.c) return; gl.bindBuffer(gl.ARRAY_BUFFER, b.ib); gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.c * F), gl.DYNAMIC_DRAW); });
-      [2, 0, 1].forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i === 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
+      [2, 0, 1].forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i >= 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
       gl.bindVertexArray(null); return cv;
     },
     ready: () => !dead, software, off: () => { dead = true; }, on: () => { dead = false; }, stats: () => S && { figures: S.np, solids: S.B.map(b => b.c), pages: S.looks.size },
