@@ -1829,11 +1829,3 @@ html, body, button, input, select, textarea { font-size-adjust: none; }   /* v21
 .pm3-ko { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: italic 800 34px "Barlow Condensed", Arial, sans-serif; text-transform: uppercase; letter-spacing: 3px; text-shadow: 0 0 18px var(--ac), 0 3px 0 rgba(0,0,0,.6); }
 .pm3-ko b { display: block; font-size: 84px; color: var(--ac); margin: 6px 0; letter-spacing: 10px; animation: pm3-pop .6s cubic-bezier(.2,1.5,.4,1) both; }
 @keyframes pm3-pop { from { transform: scale(.2); opacity: 0; } }
-
-/* Keep foil on the card edge, clear of portraits and ratings. */
-.card.pxc:not(.fst3)::before {
-  background: radial-gradient(circle at var(--mx,30%) var(--my,20%),#ffffff47,transparent 45%),url('../assets/foil.png') center/cover;
-  mask-image:linear-gradient(120deg,black,transparent 25%,transparent 76%,black);
-  box-shadow:inset 1px 1px 1px #fff9,inset -2px -2px 2px #0009;
-  mix-blend-mode:screen;
-}
