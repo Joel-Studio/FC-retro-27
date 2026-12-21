@@ -3,7 +3,7 @@
 <script src="../js/potw_data.js"></script><script src="../js/nl_data.js"></script><script src="../js/season_data.js"></script><script src="../js/futurestar_data.js"></script>
 <script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
 <script src="../js/traits.js"></script><script src="../js/roles.js"></script><script src="../js/version.js"></script><script src="../js/three.min.js"></script><script src="../js/render3d.js"></script>
-<script>window.RUT_RIG_ROOT='../assets/rig/';</script><script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script src="../js/rig2d-game.js"></script><script src="../js/engine.js"></script>
+<script>window.RUT_RIG_ROOT='../assets/rig/';</script><script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script src="../js/rig2d-view.js"></script><script src="../js/rig2d-game.js"></script><script src="../js/engine.js"></script>
 <script>
 const errs = []; window.addEventListener('error', e => errs.push(String(e.message)));
 const q = new URLSearchParams(location.search), off = q.get('off') === '1', gfx = q.get('gfx') || 'low';
@@ -14,7 +14,7 @@ const pick = (n, gk) => { const out = [], used = new Set(); while (out.length < 
 const squad = () => pick(1, true).concat(pick(10, false));
 const home = squad(), away = squad();
 const m = new RUT.Engine.Match({ home: { name: 'Test', cards: home }, away: { name: 'CPU', cards: away }, humans: [], seed: seedN, pitch: 'standard' });
-let fallbacks = 0; const PAs = RUT.PixelArt.sprite; RUT.PixelArt.sprite = function () { fallbacks++; return PAs.apply(this, arguments); };
+let fallbacks = 0; window.FB = {}; const PAs = RUT.PixelArt.sprite; RUT.PixelArt.sprite = function (l, a) { fallbacks++; window.FB[a] = (window.FB[a] || 0) + 1; return PAs.apply(this, arguments); };
 m.start(document.getElementById('pitch')); try { m.setGfx(gfx); m.camMode = 'tv'; } catch (e) { errs.push('gfx ' + e.message); }
 let f = 0, maxMs = 0, last = performance.now(); function tick(now) { f++; maxMs = Math.max(maxMs, now - last); last = now; requestAnimationFrame(tick); } requestAnimationFrame(tick);
 setTimeout(() => { const S = RUT.Rig2DGame.stats; document.getElementById('r').textContent = 'ALL22 on=' + RUT.Rig2DGame.on + ' ready=' + RUT.Rig2DGame.ready + ' bakes=' + S.bakes + ' hits=' + S.hits + ' fails=' + S.fails + ' oldSpriteCalls=' + fallbacks + ' avgBake=' + (S.ms / Math.max(1, S.bakes)).toFixed(2) + 'ms maxBake=' + S.maxMs.toFixed(1) + ' frames=' + f + ' maxFrame=' + maxMs.toFixed(0) + 'ms errs=' + errs.length + ' ' + errs.slice(0, 3).join('|'); }, +(q.get('ms') || 9000));

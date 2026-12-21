@@ -1,5 +1,5 @@
 /* =============================================================================
- * rig2d-game.js  (v403)  —  bridge between the match renderer and the 2.5D rig (rig2d.js, rig2d-poses.js, rig2d-kit.js)
+ * rig2d-game.js  (v404)  —  bridge between the match renderer and the 2.5D rig (rig2d.js, rig2d-poses.js, rig2d-kit.js)
  * The rig re-poses the player's OWN supplied art as 13 bone-driven layers (no 3D mesh, no redrawn body) and bakes each frame to pixel art.
  * Players listed in assets/rig/index.json (all 484 supplied models) use it; cards without supplied art (the generated reserve pool) keep the existing sprites (sprite() returns null and engine.js falls back).
  * Switch off: localStorage.rut_rig2d = '0' (or Settings > New 2.5D players).  Every failure path returns null, so the old renderer is always the safety net.
@@ -60,19 +60,23 @@
       if (!G.on || !window.Rig2D || !window.Rig2DPoses || !L) return null;
       const id = p.card && (p.card.baseId || p.card.id); if (!id) return null;           // promo cards share the art of their base player
       if (!indexState) loadIndex(); if (indexState !== 2 || !index[id]) return null;
-      const st = models[id] || (loadModel(id), models[id]); if (st.s === 1) return HOLD; if (st.s !== 2) return null;
       const name = MAP[anim]; if (!name) return null;
-      const gk = !!index[id].gk; if (gk !== !!p.isGK && /^gk-/.test(name)) return null;
-      const ph = Math.round(((t % 1) + 1) % 1 * STEPS) % STEPS, ty = Math.round(yaw * 8 / Math.PI) , H = Math.max(18, Math.min(150, Math.round(scale * 56 / 2) * 2));
-      const spec = kitOf(L), kk = 'k' + hash(JSON.stringify(spec)), key = id + '|' + anim + '|' + ph + '|' + ty + '|' + H + '|' + kk;
+      // v404: the multi-view rig (real drawn side / rear / 3-4 bodies). Not ready -> hold; unavailable -> the v403 front-art rig below.
+      const RV = RUT.RigView; let vm = null, gk = !!index[id].gk;
+      if (RV && RV.on) { const vs = RV.state(id); if (vs === 1) return HOLD; if (vs === 2) { vm = RV.model(id, yaw, !!p.isGK); gk = !!p.isGK; } }
+      let st = null;
+      if (!vm) { st = models[id] || (loadModel(id), models[id]); if (st.s === 1) return HOLD; if (st.s !== 2) return null; if (gk !== !!p.isGK && /^gk-/.test(name)) return null; }
+      const steps = vm ? 16 : 8, ph = Math.round(((t % 1) + 1) % 1 * STEPS) % STEPS, ty = Math.round(yaw * steps / Math.PI), H = Math.max(18, Math.min(150, Math.round(scale * 56 / 2) * 2));
+      const spec = kitOf(L); if (vm && yaw < 0) spec._m = true;                          // mirrored sprites carry a mirrored number so it reads correctly
+      const kk = 'k' + hash(JSON.stringify(spec)), key = id + '|' + (vm ? 'v|' : '') + anim + '|' + ph + '|' + ty + '|' + H + '|' + kk;
       let c = cache.get(key); if (c) { cache.delete(key); cache.set(key, c); G.stats.hits++; return c; }
-      const o = { speed: anim === 'jog' ? 0.6 : 0.5, foot: /_m$/.test(anim) ? 'left' : 'right' };
+      const o = { speed: anim === 'jog' ? 0.6 : 0.5, foot: /_m$/.test(anim) ? 'left' : 'right', seed: id };
       const pose = window.Rig2DPoses.get(name, ph / STEPS, o);
-      const tb = performance.now(); const f = window.Rig2D.bake(st.m, pose, { height: H, yaw: ty * Math.PI / 8, kit: kk, kitSpec: spec, isGK: gk });
+      const tb = performance.now(); const f = window.Rig2D.bake(vm || st.m, pose, { height: H, yaw: ty * Math.PI / steps, kit: kk, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 });
       const dt = performance.now() - tb; G.stats.ms += dt; if (dt > G.stats.maxMs) G.stats.maxMs = dt; c = f.canvas; c.ox = Math.round(f.ox); c.oy = Math.round(f.oy); c.rig = true;
       cache.set(key, c); G.stats.bakes++; if (cache.size > CAP) cache.delete(cache.keys().next().value);
       return c;
-    } catch (e) { G.stats.fails++; if (G.stats.fails > 20) G.on = false; return null; }                 // never take the match down: disable and fall back
+    } catch (e) { G.stats.fails++; G.lastError = e && e.stack || String(e); if (G.stats.fails > 20) G.on = false; return null; }                 // never take the match down: disable and fall back
   };
   G.warm = function (cards) { try { if (!indexState) loadIndex(); (cards || []).forEach(c => { const k = c && (c.baseId || c.id); if (k && index && index[k] && !models[k]) loadModel(k); }); } catch (e) { /* optional */ } };
 
@@ -83,13 +87,14 @@
   const CARD_OUT = [['idle', 0.1], ['dribble', 0.3], ['run', 0.3], ['first-touch', 0.45], ['pass', 0.55], ['shoot', 0.42], ['idle', 0.6]], CARD_GK = [['gk-ready', 0.1], ['gk-catch', 0.5], ['gk-parry', 0.5]];
   const figs = new Map();
   function cardUrl(card, pose, st, id) {
+    const RV = RUT.RigView, vm = (RV && RV.on && RV.state(id) === 2) ? RV.model(id, 0.7, card.position === 'GK') : null; if (!vm && !st) return null;
     const gk = card.position === 'GK'; let h = 7; for (let i = 0; i < card.name.length; i++) h = (h * 31 + card.name.charCodeAt(i)) >>> 0;
     let pz = pose === 'up' || pose === 'cross' ? ['celebrate', 0.3] : (gk ? CARD_GK : CARD_OUT)[h % (gk ? CARD_GK : CARD_OUT).length];
     const PA = RUT.PixelArt, L = PA.lookFor(card.name, RUT.DB.kitFor(card.club), gk, 0, { club: card.club, number: card.details && card.details.number, strength: card.sub && card.sub.strength });
-    const spec = kitOf(L), key = id + '|' + pz[0] + '|' + hash(JSON.stringify(spec));
+    const spec = kitOf(L), key = id + '|' + (vm ? 'v|' : '') + pz[0] + '|' + hash(JSON.stringify(spec));
     let u = figs.get(key); if (u) return u;
     const o = { speed: 0.5, foot: 'right' }, pose2 = window.Rig2DPoses.get(pz[0], pz[1], o);
-    const f = window.Rig2D.bake(st.m, pose2, { height: 96, yaw: 0.44, kit: 'c' + key, kitSpec: spec, isGK: gk }), c = document.createElement('canvas');
+    const f = window.Rig2D.bake(vm || st.m, pose2, { height: pz[0] === 'celebrate' ? 78 : 96, yaw: vm ? 0.7 : 0.44, kit: 'c' + key, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 }), c = document.createElement('canvas');
     const SQ = 112; c.width = c.height = SQ * 2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;                  // the card frame is square: feet on the bottom line, figure centred
     x.drawImage(f.canvas, Math.round(SQ / 2 - f.ox) * 2, Math.round(SQ - 5 - f.oy) * 2, f.canvas.width * 2, f.canvas.height * 2);
     figs.set(key, u = c.toDataURL()); return u;
@@ -99,6 +104,7 @@
       if (!G.on || !window.Rig2D || !window.Rig2DPoses || !card) return null;
       const id = card.baseId || card.id; if (!indexState) loadIndex(); if (indexState === 3) return null;
       if (indexState === 2 && !index[id]) return null;                 // no supplied art for this card: the old figure stays
+      { const RV = RUT.RigView; if (RV && RV.on && indexState === 2) { const vs = RV.state(id); if (vs === 2) return cardUrl(card, pose, null, id); if (vs === 1) return BLANK + '#rig=' + encodeURIComponent(JSON.stringify([id, pose || '', card.name, card.club, card.position, card.id])); } }
       const st = models[id] || (indexState === 2 ? (loadModel(id), models[id]) : null);
       if (st && st.s === 2) return cardUrl(card, pose, st, id);
       if (st && st.s === 3) return null;
@@ -110,6 +116,7 @@
       document.querySelectorAll('img[src*="#rig="]').forEach(im => {
         const a = JSON.parse(decodeURIComponent(im.getAttribute('src').split('#rig=')[1])), id = a[0], st = models[id];
         if (indexState === 2 && !index[id]) { im.src = BLANK; return; }
+        { const RV = RUT.RigView; if (RV && RV.on) { const vs = RV.state(id); if (vs === 2) { const card = (RUT.DB && RUT.DB.byId && RUT.DB.byId[a[5]]) || { name: a[2], club: a[3], position: a[4], baseId: id }; im.src = cardUrl(card, a[1], null, id); return; } if (vs === 1) return; } }
         if (!st) { if (indexState === 2) loadModel(id); return; }
         if (st.s === 2) { const card = (RUT.DB && RUT.DB.byId && RUT.DB.byId[a[5]]) || { name: a[2], club: a[3], position: a[4], baseId: id }; im.src = cardUrl(card, a[1], st, id); }
       });

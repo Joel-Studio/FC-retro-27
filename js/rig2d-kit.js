@@ -142,8 +142,8 @@
       const over = new Uint8Array(w * h); // 1 crest, 2 number, 3 armband
       if (name === 'torso' && spec.crest && !isBack) { const cxp = nx + 0.17 * W - l.x, cyp = 0.29 * H - l.y, rr = 0.032 * H; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dd = Math.hypot(x - cxp, y - cyp); if (dd < rr) over[y * w + x] = dd < rr * 0.55 ? 1 : 4; } }
       if (name === 'torso' && isBack && spec.number !== undefined && spec.number !== null) {
-        const s = String(spec.number).slice(0, 2), sc = 0.0175 * H, gw = 5 * sc, gap = sc, tw = s.length * gw + (s.length - 1) * gap, x0 = nx - l.x - tw / 2, y0 = 0.255 * H - l.y;
-        for (let k = 0; k < s.length; k++) { const rows = FONT[s[k]].split(' '); for (let ry = 0; ry < 7; ry++) for (let rx = 0; rx < 5; rx++) if (rows[ry][rx] === '1') for (let yy = 0; yy < sc; yy++) for (let xx = 0; xx < sc; xx++) { const px = Math.floor(x0 + k * (gw + gap) + rx * sc + xx), py = Math.floor(y0 + ry * sc + yy); if (px >= 0 && py >= 0 && px < w && py < h) over[py * w + px] = 2; } }
+        const kp = model.kitp, s0 = String(spec.number).slice(0, 2), s = spec._m ? s0.split('').reverse().join('') : s0, sc = kp ? kp.numSc : 0.0175 * H, gw = 5 * sc, gap = sc, tw = s.length * gw + (s.length - 1) * gap, x0 = nx - l.x - tw / 2, y0 = (kp ? kp.numY : 0.255 * H) - l.y;
+        for (let k = 0; k < s.length; k++) { const rows = FONT[s[k]].split(' ').map(r => spec._m ? r.split('').reverse().join('') : r); for (let ry = 0; ry < 7; ry++) for (let rx = 0; rx < 5; rx++) if (rows[ry][rx] === '1') for (let yy = 0; yy < sc; yy++) for (let xx = 0; xx < sc; xx++) { const px = Math.floor(x0 + k * (gw + gap) + rx * sc + xx), py = Math.floor(y0 + ry * sc + yy); if (px >= 0 && py >= 0 && px < w && py < h) over[py * w + px] = 2; } }
       }
       if (spec.captain && name === 'rightUpperArm') { const sh = A.rightShoulder, el = A.rightElbow, by = sh[1] + 0.5 * (el[1] - sh[1]) - l.y; for (let y = Math.round(by) - 3; y <= Math.round(by) + 3; y++) for (let x = 0; x < w; x++) if (y >= 0 && y < h) over[y * w + x] = 3; }
       const needRecolour = customJersey || spec.shorts || spec.socks || spec.boots || spec.gloves || spec.crest || spec.captain || (isBack && spec.number !== undefined);
@@ -169,7 +169,8 @@
       const c2 = root.Rig2D.createCanvas(w, h); c2.getContext('2d').putImageData(im, 0, 0); return c2;
     };
     const baseCanvas = (n) => toCanvas(model.layers[n].img, model.layers[n].w, model.layers[n].h);
-    for (const n of model.order) { const c0 = baseCanvas(n); kit.front[n] = n === 'head' ? model.layers[n].img : build(n, c0, false); }
+    for (const n of model.order) { const c0 = baseCanvas(n); kit.front[n] = n === 'head' ? model.layers[n].img : build(n, c0, !!(model.view && model.view.back && n === 'torso')); }
+    if (model.view) { model.kits[key] = kit; return kit; }                 // v404 view models are drawn from the real rear art: no synthesised back pieces
     // back pieces: torso without the neckline (+ number), head as hair
     const t0 = baseCanvas('torso'); { // fill the collar/neck skin with jersey tone
       const tl = model.layers.torso, w = t0.width, h = t0.height, im = pixels(t0), d = im.data, R = [], G = [], B = [];

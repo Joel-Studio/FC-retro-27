@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#2f6b35">
+<canvas id="c"></canvas>
+<script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script>window.RUT_RIG_ROOT='../assets/rig/'</script><script src="../js/rig2d-view.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const ids = (q.get('ids') || 'p001,p043,p045').split(','), yaws = (q.get('yaws') || '0,22.5,45,67.5,90,112.5,135,157.5,180,-45,-90,-135').split(',').map(Number);
+const anim = q.get('anim') || 'idle', ts = (q.get('t') || '0').split(',').map(Number), H = +(q.get('h') || 72), S = +(q.get('s') || 3), gkIds = (q.get('gk') || '').split(',');
+const spec = { jersey: q.get('jersey') ? '#' + q.get('jersey') : '#c8102e', jersey2: '#ffffff', pattern: 'solid', shorts: '#ffffff', socks: '#c8102e', boots: '#111111', number: 9, numberColor: '#ffffff', crest: false };
+const RV = window.RigView; window.RUT = window.RUT || {};
+const cols = yaws.length * ts.length, cw = (H * 0.9 | 0) + 6, ch = H + 14;
+const cv = document.getElementById('c'); cv.width = cols * cw * S; cv.height = ids.length * ch * S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+let tries = 0;
+(function go() {
+  if (ids.some(i => RV.state(i) === 1) && tries++ < 200) return setTimeout(go, 50);
+  const t0 = performance.now(); let n = 0;
+  ids.forEach((id, r) => { let c = 0; for (const t of ts) for (const y of yaws) {
+    const gk = gkIds.includes(id), yaw = y * Math.PI / 180, m = RV.model(id, yaw, gk); if (!m) { c++; continue; }
+    const sp = Object.assign({}, spec); if (yaw < 0) sp._m = true; if (gk) { sp.jersey = '#2a8a3a'; sp.gloves = '#7cff00'; }
+    const pose = Rig2DPoses.get(anim, t, { speed: 0.5, foot: 'right', seed: id });
+    const ty = Math.round(yaw * 16 / Math.PI), f = Rig2D.bake(m, pose, { height: H, yaw: ty * Math.PI / 16, kit: 'k' + JSON.stringify(sp).length + (yaw < 0 ? 'm' : '') + (gk ? 'g' : ''), kitSpec: sp, isGK: gk, rim: 0.12 }); n++;
+    g.drawImage(f.canvas, Math.round((c * cw + cw / 2 - f.ox) * S), Math.round((r * ch + H + 6 - f.oy) * S), f.canvas.width * S, f.canvas.height * S); c++;
+  } });
+  document.title = 'done ' + n + ' bakes ' + (performance.now() - t0).toFixed(0) + 'ms';
+})();
+</script>

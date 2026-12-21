@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>rig smoke</title><style>html,body{margin:0;background:#111}canvas{width:100vw;height:100vh;display:block}#r{position:fixed;left:4px;top:4px;color:#0f0;font:12px monospace;background:#000a;padding:3px;z-index:9}</style></head><body>
+<canvas id="c" width="1344" height="560"></canvas>
+<script src="../js/potw_data.js"></script><script src="../js/nl_data.js"></script><script src="../js/season_data.js"></script><script src="../js/futurestar_data.js"></script>
+<script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
+<script src="../js/traits.js"></script><script src="../js/roles.js"></script><script src="../js/version.js"></script><script src="../js/three.min.js"></script><script src="../js/render3d.js"></script>
+<script>window.RUT_RIG_ROOT='../assets/rig/';</script><script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script src="../js/rig2d-view.js"></script><script src="../js/rig2d-game.js"></script><script src="../js/engine.js"></script>
+<script>
+const real = RUT.DB.players.filter(c => !c.generated); const names = (new URLSearchParams(location.search).get('n') || '0,1,2,3,4,5,6,7,8,9,10,11').split(',').map(Number);
+const cards = names.map(i => real[i * 7 % real.length]); const cv = document.getElementById('c'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#243'; g.fillRect(0, 0, cv.width, cv.height);
+let tries = 0; (function go() {
+  const urls = cards.map((c, i) => RUT.Rig2DGame.cardFigure(c, i % 3 === 2 ? 'up' : ''));
+  if (urls.some(u => String(u).length < 400) && tries++ < 150) return setTimeout(go, 100);
+  let k = 0; urls.forEach((u, i) => { const im = new Image(); im.onload = () => { g.drawImage(im, (i % 6) * 224, ((i / 6) | 0) * 280, 224, 224); g.fillStyle = '#fff'; g.font = '14px monospace'; g.fillText(cards[i].name.slice(0, 26) + ' ' + cards[i].position, (i % 6) * 224 + 4, ((i / 6) | 0) * 280 + 250); if (++k === urls.length) document.title = 'cards ' + k; }; im.src = u; });
+})();
+</script></body></html>

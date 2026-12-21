@@ -51,7 +51,7 @@
   };
   const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
   const per = (arr, p) => { const n = arr.length, x = ((p % 1) + 1) % 1 * n, i = Math.floor(x), t = x - i; return cr(arr[(i - 1 + n) % n], arr[i % n], arr[(i + 1) % n], arr[(i + 2) % n], t); };
-  const L1 = 40, L2 = 45;   // reference thigh/shin lengths in rest px (art 256 px tall); scaled by the rig for other sizes
+  const L1 = 39, L2 = 58;   // reference thigh/shin lengths in rest px (art 256 px tall); scaled by the rig for other sizes
   const footZ = (hip, knee) => L1 * Math.sin(hip) - L2 * Math.sin(-hip + knee);   // forward position of the ankle relative to the hip (body frame)
   P.table = T;
   /** Speed contract: distance the body travels per gait cycle, in standing-heights (so the engine can set phase rate = speed / strideLen). */
@@ -84,12 +84,29 @@
     p.air = air; p.dz = dz; return p;
   }
 
+  const hashSeed = (x) => { if (x === undefined || x === null) return 0; x = String(x); let h = 2166136261; for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 100000; };
   P.contact = { shoot: 0.5, pass: 0.46, 'through-pass': 0.46, lob: 0.5, header: 0.55, tackle: 0.4, 'first-touch': 0.35, dribble: 0.25 };
 
   P.get = function (name, t, o) {
     o = o || {}; const sp = clamp(o.speed === undefined ? 0.5 : o.speed, 0, 1);
     switch (name) {
-      case 'idle': { const p = base(), b = Math.sin(t * TAU); p.rot.torso = 0.012 * b; p.rot.head = -0.012 * b; p.abd = { leftUpperArm: 0.08 + 0.02 * b, rightUpperArm: 0.08 + 0.02 * b }; p.rot.leftForearm = -0.10; p.rot.rightForearm = -0.10; p.sy = {}; return flatten(p); }
+      case 'idle': { // v404: breathing, weight shift, a head look, a foot adjust and a relaxed arm sway; the variant and phase come from the player's id so a team does not move in unison
+        const sd = hashSeed(o.seed), v = sd % 3, tt = (t + ((sd >> 3) % 100) / 100) % 1, p = base(), r = p.rot, TW = TAU;
+        const br = Math.sin(tt * TW * 2), sh = Math.sin(tt * TW), shS = sstep(0, 1, 0.5 + 0.5 * sh);           // br: 2 breaths per cycle, sh: one weight shift left <-> right
+        const look = key([[0, 0], [0.18, 0.0], [0.30, 0.55], [0.50, 0.55], [0.62, -0.05], [0.74, -0.5], [0.90, -0.5], [1, 0]], tt);   // look one way, back, the other way, back
+        const tap = key([[0, 0], [0.56, 0], [0.62, 1], [0.68, 0.15], [0.74, 0.85], [0.80, 0], [1, 0]], tt);       // small foot-tap / adjust with the free foot
+        p.dy = 1.6 * br - 1.2 * Math.abs(sh) * 0.0; p.dx = 2.2 * sh;
+        r.pelvis = 0.032 * sh; r.torso = 0.014 * br + 0.02 * v - 0.012 * sh; r.head = -0.014 * br - 0.02 * v + 0.01 * sh; p.headYaw = 0.42 * look; p.twist = -0.05 * sh + 0.06 * look; p.pelvisTwist = 0.03 * sh;
+        const sag = [0.05, 0.12, 0.02][v];                                                                      // variant 1 is a slightly more crouched, ready stance, 2 stands tall
+        r.leftThigh = -0.05 * shS - sag * 0.3 * (1 - shS); r.rightThigh = -0.05 * (1 - shS) - sag * 0.3 * shS;
+        r.leftShin = 0.05 + sag + 0.06 * (1 - shS); r.rightShin = 0.05 + sag + 0.06 * shS;
+        r.rightThigh -= 0.22 * tap; r.rightShin += 0.35 * tap; r.rightBoot = -0.35 * tap; r.leftBoot = undefined;
+        const sw = 0.05 * sh, ar = [0.1, 0.5, 0.0][v];
+        r.leftUpperArm = -0.04 + ar * 0.5 + sw + 0.02 * br; r.rightUpperArm = -0.04 + ar * 0.5 - sw + 0.02 * br;
+        p.abd = { leftUpperArm: 0.10 + 0.03 * br + (v === 1 ? 0.18 : 0), rightUpperArm: 0.10 + 0.03 * br + (v === 1 ? 0.18 : 0) };
+        r.leftForearm = -(0.14 + 0.55 * ar + 0.03 * br); r.rightForearm = -(0.14 + 0.55 * ar + 0.03 * br);
+        p.plant = tap > 0.05 ? 'leftBoot' : 'both'; return flatten(p);
+      }
       case 'walk': return gaitT('walk', t, o);
       case 'run': return gaitT('run', t, o);
       case 'sprint': return gaitT('sprint', t, o);
@@ -136,7 +153,7 @@
         r.leftThigh = 0.1 * b; r.rightThigh = -0.1 * b; r.leftShin = 0.5 * b; r.rightShin = 0.5 * b; p.air = 26 * b; p.plant = b > 0.1 ? 'none' : 'both'; return flatten(p);
       }
       case 'gk-ready': {
-        const p = base(), r = p.rot, b = Math.sin(t * TAU) * 0.04;
+        const p = base(), r = p.rot, b = Math.sin(t * TAU * 2) * 0.04; p.dy = 1.2 * Math.sin(t * TAU * 2); p.dx = 1.6 * Math.sin(t * TAU); p.headYaw = 0.25 * Math.sin(t * TAU + 1);
         r.leftThigh = -0.42; r.rightThigh = 0.34; r.leftShin = 0.95 + b; r.rightShin = 0.85 - b; r.torso = 0.32; r.head = -0.2; r.leftUpperArm = -0.35; r.rightUpperArm = -0.35; p.abd = { leftUpperArm: 0.85, rightUpperArm: 0.85 }; r.leftForearm = -0.7; r.rightForearm = -0.7; return flatten(p);
       }
       case 'gk-dive': {

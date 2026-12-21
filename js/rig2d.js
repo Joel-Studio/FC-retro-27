@@ -201,10 +201,10 @@
   Rig.bake = function (model, pose, opts) {
     opts = opts || {}; if (root.RigKit && root.RigKit.absorbShorts) root.RigKit.absorbShorts(model);
     const H = opts.height || 62, ss = opts.ss || 3, sc = H / model.H, hs = sc * ss;
-    const use3 = opts.rig3 !== false; const sol = use3 ? Rig.solve3(model, pose, { yaw: opts.yaw, pitch: opts.pitch }) : Rig.solve(model, pose, opts.view); const mirror = use3 ? sol.flip : false;
+    const use3 = opts.rig3 !== false; const sol = use3 ? (model.solve3 || Rig.solve3)(model, pose, { yaw: opts.yaw, pitch: opts.pitch }) : Rig.solve(model, pose, opts.view); const mirror = use3 ? sol.flip : false;
     const padX = model.W * 1.5, padTop = model.H * 0.34, padBot = model.H * 0.06;
     const cx = model.meta.anchors.pelvis[0];
-    const rx0 = cx - padX, rw = padX * 2, ry0 = -padTop, rh = model.H + padTop + padBot;
+    const rx0 = cx - padX, rw = padX * 2, ry0 = (model.y0 || 0) - padTop, rh = model.H + padTop + padBot;
     const fw = Math.ceil(rw * sc), fh = Math.ceil(rh * sc);
     const key = fw + 'x' + fh + 's' + ss;
     let S = model.scratch[key];
@@ -226,6 +226,24 @@
       if (d[i + 3] < 112) { d[i + 3] = 0; continue; }
       d[i + 3] = 255;
       d[i] = Math.round(d[i] / q) * q; d[i + 1] = Math.round(d[i + 1] / q) * q; d[i + 2] = Math.round(d[i + 2] / q) * q;
+    }
+    if (opts.specks !== false && model.view) { // v404: drop isolated blobs (< 7 px) that no layer connects to the figure (tiny scraps of a far hand seen edge-on)
+      const n = fw * fh, seen = new Uint8Array(n), st = new Int32Array(n);
+      for (let s0 = 0; s0 < n; s0++) {
+        if (seen[s0] || !d[s0 * 4 + 3]) continue; let sp = 0, c = 0; st[sp++] = s0; seen[s0] = 1; const comp = [];
+        while (sp) { const i = st[--sp]; c++; if (c <= 7) comp.push(i); const x = i % fw, y = (i / fw) | 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fw || yy >= fh) continue; const j = yy * fw + xx; if (!seen[j] && d[j * 4 + 3]) { seen[j] = 1; st[sp++] = j; } } }
+        if (c < 7) for (const i of comp) d[i * 4 + 3] = 0;
+      }
+    }
+    if (opts.rim) { // v404 form light: a lighter pixel where the top-left edge meets air, a darker one at the bottom-right (flipped sprites light from the other side)
+      const a0 = new Uint8Array(fw * fh); for (let i = 0; i < a0.length; i++) a0[i] = d[i * 4 + 3] ? 1 : 0;
+      const lx = (opts.flip !== undefined ? opts.flip : mirror) ? 1 : -1, hi = 1 + opts.rim, lo = 1 - opts.rim * 1.1;
+      for (let y = 1; y < fh - 1; y++) for (let x = 1; x < fw - 1; x++) {
+        const i = y * fw + x; if (!a0[i]) continue; let k = 1;
+        if (!a0[i + lx] || !a0[i - fw]) k = hi; else if (!a0[i - lx] || !a0[i + fw]) k = lo;
+        if (k !== 1) { d[i * 4] = Math.min(255, d[i * 4] * k); d[i * 4 + 1] = Math.min(255, d[i * 4 + 1] * k); d[i * 4 + 2] = Math.min(255, d[i * 4 + 2] * k); }
+      }
     }
     if (opts.outline !== false) { // 1px dark outline on empty neighbours of the silhouette
       const a = new Uint8Array(fw * fh); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] ? 1 : 0;
