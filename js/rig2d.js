@@ -267,6 +267,27 @@
     const cx = model.meta.anchors.pelvis[0];
     const rx0 = cx - padX, rw = padX * 2, ry0 = (model.y0 || 0) - padTop, rh = model.H + padTop + padBot;
     const fw = Math.ceil(rw * sc), fh = Math.ceil(rh * sc);
+    // Match sprites only. Bound the projected layers instead of reading and
+    // scanning transparent pixels on every cache miss. Cards keep the full bake.
+    if (opts.direct && model.solve3) {
+      let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
+      for (const n of sol.draw) {
+        const [a,b,c,d,e,f]=sol.M[n], l=model.layers[n];
+        const x=a*l.x+c*l.y+e, y=b*l.x+d*l.y+f;
+        left=Math.min(left,x+Math.min(0,a*l.w)+Math.min(0,c*l.h));
+        right=Math.max(right,x+Math.max(0,a*l.w)+Math.max(0,c*l.h));
+        top=Math.min(top,y+Math.min(0,b*l.w)+Math.min(0,d*l.h));
+        bottom=Math.max(bottom,y+Math.max(0,b*l.w)+Math.max(0,d*l.h));
+      }
+      const x=Math.floor(left*sc)-1, y=Math.floor(top*sc)-1;
+      const w=Math.ceil(right*sc)-x+1, h=Math.ceil(bottom*sc)-y+1;
+      const canvas=Rig.createCanvas(w,h), ctx=canvas.getContext('2d');
+      const kit=model.kits?.[opts.kit] || root.RigKit?.ensure(model,opts.kit,opts.kitSpec,{isGK:opts.isGK});
+      const sign=mirror?-1:1, offset=mirror?w+x:-x;
+      ctx.imageSmoothingEnabled=true;
+      Rig.drawLayers(ctx,model,sol,[sign*sc,0,0,sc,offset,-y],kit?.front);
+      return {canvas,ox:offset+sign*cx*sc,oy:Math.max(model.meta.sole.left,model.meta.sole.right)*sc-y,w,h,sol,scale:sc,bytes:w*h*4};
+    }
     const key = fw + 'x' + fh + 's' + ss;
     let S = model.scratch[key];
     if (!S) { S = model.scratch[key] = { hi: Rig.createCanvas(fw * ss, fh * ss), lo: Rig.createCanvas(fw, fh) }; }
