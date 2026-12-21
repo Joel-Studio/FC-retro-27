@@ -76,3 +76,24 @@ window.RUT = window.RUT || {};
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.ax-kick, .ax-mi, .ax-btn, .ax-it, .ax-nav button, .ax-hkick, .ax-dk, #mnav button'); if (b) play(b.matches('.ax-kick, .ax-hkick') ? 'uiBig' : 'ui'); }, { passive: true, capture: true });
   RUT.MatchFX = { tick, end: () => { hush(); S = null; }, moments: m => (S && S.m === m ? S.moments : 0), COIN, on: () => on, toggle() { on = !on; try { localStorage.setItem('rut_snd', on ? '1' : '0'); } catch (e) { /* this visit only */ } if (!on) hush(); return on; } };
 })();
+
+/* v415: choose your own keys (one player on a keyboard). Kept in this browser; Settings > Keyboard buttons, or "Buttons" during a match. */
+(function () {
+  'use strict';
+  const ACTS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['sprint', 'Sprint'], ['pass', 'Pass / tackle'], ['shoot', 'Shoot / slide'], ['through', 'Through / switch'], ['lob', 'Lob / press'], ['sig', 'Signature skill'], ['step', 'Stepover'], ['feint', 'Feint']];
+  const DEF = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', pass: 'KeyZ', shoot: 'KeyX', through: 'KeyC', lob: 'KeyV', sig: 'KeyQ', step: 'KeyE', feint: 'KeyR' }, TAKEN = { Escape: 1, KeyP: 1, KeyM: 1 };
+  let cur = Object.assign({}, DEF), base = null, box = null, wait = null, match = null, was = false; try { Object.assign(cur, JSON.parse(localStorage.getItem('rut_keys') || '{}')); } catch (e) { /* defaults */ }
+  const nice = c => ({ Space: 'SPACE', ShiftLeft: 'L SHIFT', ShiftRight: 'R SHIFT', ControlLeft: 'L CTRL', ControlRight: 'R CTRL', AltLeft: 'L ALT', AltRight: 'R ALT', Enter: 'ENTER', Tab: 'TAB', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192', Comma: ',', Period: '.', Slash: '/', Semicolon: ';' }[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'NUM ').toUpperCase());
+  function apply() { const K = RUT.Engine && RUT.Engine.KEYS; if (!K) return; if (!base) base = Object.assign({}, K.all); const same = Object.keys(DEF).every(a => cur[a] === DEF[a]), o = same ? Object.assign({}, base) : { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }; if (!same) for (const a in cur) { o[cur[a]] = a; } K.all = o; }
+  const save = () => { try { localStorage.setItem('rut_keys', JSON.stringify(cur)); } catch (e) { /* this visit only */ } apply(); draw(); };
+  function draw() { if (!box) return; box.querySelector('.kb-g').innerHTML = ACTS.map(([a, n]) => `<button class="kb-r${wait === a ? ' on' : ''}" data-a="${a}"><span>${n}</span><kbd>${wait === a ? 'PRESS A KEY' : nice(cur[a])}</kbd></button>`).join(''); }
+  function close() { if (!box) return; box.remove(); box = null; wait = null; if (match && !match.net) match.paused = was; match = null; }
+  function onKey(e) { if (!box) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.type !== 'keydown') return; if (!wait) { if (e.code === 'Escape') close(); return; } if (e.code === 'Escape') { wait = null; draw(); return; } const msg = box.querySelector('.kb-m'); if (TAKEN[e.code]) { msg.textContent = nice(e.code) + ' is used by the game (pause or camera). Pick another key.'; return; }
+    const other = Object.keys(cur).find(a => a !== wait && cur[a] === e.code); if (other) { cur[other] = cur[wait]; msg.textContent = 'Swapped with ' + ACTS.find(q => q[0] === other)[1] + '.'; } else msg.textContent = 'Saved.'; cur[wait] = e.code; wait = null; save(); }
+  addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
+  RUT.Keys = {
+    open(m) { if (box) return; match = m || null; if (match) { was = match.paused; if (!match.net) match.paused = true; } box = document.createElement('div'); box.className = 'kb'; box.innerHTML = '<div class="kb-w" role="dialog" aria-label="Keyboard buttons"><h2>Keyboard buttons</h2><p class="kb-m">Click a move, then press the key you want.</p><div class="kb-g"></div><div class="kb-f"><button class="kb-d">Reset to default</button><button class="kb-x">Done</button></div></div>'; (document.fullscreenElement || document.body).append(box); draw();
+      box.addEventListener('click', e => { e.stopPropagation(); const r = e.target.closest('.kb-r'); if (r) { wait = r.dataset.a; r.blur(); draw(); } else if (e.target.closest('.kb-d')) { cur = Object.assign({}, DEF); wait = null; save(); box.querySelector('.kb-m').textContent = 'Back to the default keys.'; } else if (e.target === box || e.target.closest('.kb-x')) close(); }); },
+    hint: () => ['pass', 'shoot', 'through', 'lob', 'sprint', 'sig'].map(a => `<span class="kbd">${nice(cur[a])}</span>${{ through: 'thru', sig: 'skill' }[a] || a}`).join(' ') + ' \u00b7 hold = power', apply, cur: () => cur };
+  if (document.readyState === 'complete') apply(); else addEventListener('load', apply);
+})();

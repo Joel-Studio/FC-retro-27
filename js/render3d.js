@@ -287,15 +287,15 @@
         net.panels.forEach(pl => {
           const n = (pl.nu + 1) * (pl.nv + 1), idx = [];
           for (let v = 0; v <= pl.nv; v++) for (let u = 0; u <= pl.nu; u++) idx.push(pl.at(u, v));
-          const geoP = new T.BufferGeometry(), pos = new Float32Array(n * 3), tri = [], ln = [];
-          for (let v = 0; v < pl.nv; v++) for (let u = 0; u < pl.nu; u++) { const a0 = v * (pl.nu + 1) + u, a1 = a0 + 1, a2 = a0 + pl.nu + 1, a3 = a2 + 1; tri.push(a0, a1, a3, a0, a3, a2); }
-          for (let v = 0; v <= pl.nv; v++) for (let u = 0; u <= pl.nu; u++) { const a0 = v * (pl.nu + 1) + u; if (u < pl.nu) ln.push(a0, a0 + 1); if (v < pl.nv) ln.push(a0, a0 + pl.nu + 1); }
+          const Z = 2, NU = pl.nu * Z, NV = pl.nv * Z, nf = (NU + 1) * (NV + 1), geoP = new T.BufferGeometry(), pos = new Float32Array(nf * 3), tri = [], ln = [];   // v415: twice as fine as the cloth, so the mesh bends in curves
+          for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) { const a0 = v * (NU + 1) + u, a1 = a0 + 1, a2 = a0 + NU + 1, a3 = a2 + 1; tri.push(a0, a1, a3, a0, a3, a2); }
+          for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++) { const a0 = v * (NU + 1) + u; if (u < NU) ln.push(a0, a0 + 1); if (v < NV) ln.push(a0, a0 + NU + 1); }
           geoP.setAttribute('position', new T.BufferAttribute(pos, 3)); geoP.setIndex(tri);
           const sheet = new T.Mesh(geoP, new T.MeshBasicMaterial({ color: 0xdfe3ff, transparent: true, opacity: pl.name === 'back' ? 0.2 : 0.1, side: T.DoubleSide, depthWrite: false })); sheet.renderOrder = 1; sheet.frustumCulled = false;
           const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(pos, 3)); lg.setIndex(ln);
-          const mesh = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xf2f4ff, transparent: true, opacity: 0.8, depthWrite: false })); mesh.renderOrder = 2; mesh.frustumCulled = false;
+          const mesh = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xf2f4ff, transparent: true, opacity: 0.62, depthWrite: false })); mesh.renderOrder = 2; mesh.frustumCulled = false;
           scene.add(sheet); scene.add(mesh);
-          cloth.push({ net, idx, pos, geoP, lg, normal: pl.normal });
+          cloth.push({ net, idx, pos, geoP, lg, normal: pl.normal, Z, NU, NV, nu: pl.nu, nv: pl.nv, still: false });
         });
       });
       return true;
@@ -306,6 +306,17 @@
       if (!cloth.length && !buildCloth(m)) return;
       cloth.forEach(c => {
         const q = c.net.pos, o = c.pos;
+        if (RUT.netWave) {
+          const H = m.netHit && m.netHit.side === c.net.side && m.netHit.t < 2.6 ? m.netHit : null, moving = H || c.net.awake > 0; if (!moving && c.still) return; c.still = !moving;
+          const p0 = c.net.p0, W = c.nu + 1, N = c.normal; let e = 0;
+          for (let v = 0; v <= c.NV; v++) for (let u = 0; u <= c.NU; u++, e += 3) {
+            const fu = u / c.Z, fv = v / c.Z, iu = Math.min(c.nu - 1, fu | 0), iv = Math.min(c.nv - 1, fv | 0), tu = fu - iu, tv = fv - iv, a = c.idx[iv * W + iu] * 3, b = c.idx[iv * W + iu + 1] * 3, d = c.idx[(iv + 1) * W + iu] * 3, g = c.idx[(iv + 1) * W + iu + 1] * 3, wa = (1 - tu) * (1 - tv), wb = tu * (1 - tv), wd = (1 - tu) * tv, wg = tu * tv;
+            const x = q[a] * wa + q[b] * wb + q[d] * wd + q[g] * wg, y = q[a + 1] * wa + q[b + 1] * wb + q[d + 1] * wd + q[g + 1] * wg, z = q[a + 2] * wa + q[b + 2] * wb + q[d + 2] * wd + q[g + 2] * wg; let s = 0;
+            if (H) s = RUT.netWave(p0[a] * wa + p0[b] * wb + p0[d] * wd + p0[g] * wg, p0[a + 1] * wa + p0[b + 1] * wb + p0[d + 1] * wd + p0[g + 1] * wg, p0[a + 2] * wa + p0[b + 2] * wb + p0[d + 2] * wd + p0[g + 2] * wg, N, H, Math.sin(Math.PI * u / c.NU) * Math.sin(Math.PI * v / c.NV));
+            o[e] = x - PW2 + N[0] * s; o[e + 1] = Math.max(0.02, z + N[2] * s); o[e + 2] = y - PH2 + N[1] * s;
+          }
+          c.geoP.attributes.position.needsUpdate = true; c.lg.attributes.position.needsUpdate = true; return;
+        }
         for (let i = 0; i < c.idx.length; i++) {
           const index = c.idx[i], k = index * 3, stretch = netStretch(c.net, index, c.normal, m.netHit);
           o[i * 3] = q[k] - PW2 + c.normal[0] * stretch;

@@ -458,7 +458,7 @@ window.RUT = window.RUT || {};
     this.ctls = [null, null];
     humans.forEach((t, i) => { this.ctls[t] = newCtl(t, humans.length > 1 ? (i ? 'p2' : 'p1') : 'all', i); });
     this.human = humans.length ? humans[0] : null;
-    this.hx = cfg.hx ? 1 : 0;   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
+    this.hx = cfg.hx | 0;   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
     this.cam = { x: PW2, y: PH2 }; this.camMode = CAMS[cfg.camera] ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
     this.speed = 1; this.tempo = 1; this.over = false;
     this.ticker = 'KICK OFF!'; this.tickerT = 3;
@@ -941,6 +941,10 @@ window.RUT = window.RUT || {};
 
   /** Pass to a teammate. `through` leads the receiver into space. `o` (human power bar): {power 0..1, lob}. */
   P.pass = function (p, target, through, o) {
+    if (this.hx >= 2 && !this.ctlOf(p) && !p.isGK && this.phase === 'play' && !this.sp && p.slot > FORMATIONS[this.tac[p.team].formation].nDef) {   // v415: pass and move: he plays it and goes, into the side with more room
+      const d = this.teams[p.team].dir; let bs = -1, by = p.y; for (const e of [-9, 0, 9]) { const y = clamp(p.y + e, 4, PITCH_H - 4), x = p.x + d * 10; let fr = 12; for (const q of this.players) if (q.team !== p.team) fr = Math.min(fr, len(q.x - x, q.y - y)); if (fr > bs) { bs = fr; by = y; } }
+      if (bs > 3.5) p._pm = { x: clamp(p.x + d * 12, 3, PITCH_W - 3), y: by, until: this.t + 1.7 };
+    }
     if (this.deferKick(p, () => this.pass(p, target, through, o))) return;
     o = o || {};
     const s = p.card.sub, b = this.ball, dir = this.teams[p.team].dir;
@@ -2489,6 +2493,7 @@ window.RUT = window.RUT || {};
    * Smart runners hold the line until the pass is played (see aiThink); weak ones mistime and drift offside.
    */
   P.runFor = function (p) {
+    if (p._pm && p._pm.until > this.t) { const ln = this.offsideLine(p.team), d = this.teams[p.team].dir; if (ln == null || (p._pm.x - ln) * d < 0) return p._pm; }
     const team = p.team, key = '_rn' + team, b = this.ball;
     if (!this[key] || this.t - this[key].t > 0.35 || this.t < this[key].t) {
       const dir = this.teams[team].dir, gx = dir > 0 ? PITCH_W : 0, car = b.owner;
@@ -2984,9 +2989,13 @@ window.RUT = window.RUT || {};
         const sc = Math.cos(i * 0.29) * (3.2 + (dGoal < 30 ? 1.6 : 0)) + Math.min(free, 11) * (0.3 + 0.34 * iq) - out + (h ? 1.1 * Math.cos(a - h.a) : 0) + this.rng() * 1.5 * (1.15 - iq);
         if (sc > best) { best = sc; ba = a; bfree = free; }
       }
+      if (this.hx >= 2 && bfree < 2.6 && nearOpp < 2.4 && opp && dGoal > 18) {   // v415: nowhere to go: he puts his body between man and ball and turns away, buying time for a pass
+        const aw = Math.atan2(p.y - opp.y, p.x - opp.x), d = Math.atan2(Math.sin(aw - want), Math.cos(aw - want)); ba = want + clamp(d, -1.9, 1.9); p._beat = 0; p._hd = { a: ba, pace: 'draw', tight: true, until: this.t + 0.28 + 0.15 * this.rng() }; }
+      else {
       const front = opp && ((opp.x - p.x) * dir) > 0;
       let pace = 'run'; if (clear || bfree > 9) pace = 'burst'; else if (front && nearOpp > 2.4 && nearOpp < 6.5 && !(h && h.pace === 'draw')) pace = 'draw'; else if (h && h.pace === 'draw' && bfree > 3) pace = 'burst'; else if (nearOpp > 9 && dGoal > 38) pace = 'look';
       p._hd = { a: ba, pace, tight: nearOpp < 2.2, until: this.t + (pace === 'draw' ? 0.2 + 0.16 * this.rng() : pace === 'look' ? 0.4 + 0.5 * this.rng() : 0.24 + 0.26 * this.rng()) * (nearOpp < 3 ? 0.65 : 1) };
+      }
     }
     const q = p._hd; p.sprinting = q.pace === 'burst' && nearOpp > 1.5;
     const max = p.sprinting ? p.sprintMax : p.jogMax * (q.pace === 'draw' ? 0.62 : q.pace === 'look' ? 0.85 : 1.08);
@@ -3629,6 +3638,13 @@ window.RUT = window.RUT || {};
       const pulse = (1 - Math.exp(-age * 32)) * Math.exp(-age * 2.4) * (1 + 0.2 * Math.sin(age * 18));
       return 9.6 * (0.55 + 0.45 * hit.s) * local * pulse;
     }
+    /** v415: the same hit on a fine mesh: a pocket that grows out from the ball, a wave that runs to the ropes and comes back, then a slow settle. x, y, z = the resting point, edge = 0 on the frame .. 1 inside. */
+    RUT.netWave = function (x, y, z, nrm, hit, edge) {
+      const a = hit.t; if (a < 0 || a > 2.6 || edge <= 0) return 0; const dx = x - hit.x, dy = y - hit.y, dz = z - hit.z, al = dx * nrm[0] + dy * nrm[1] + dz * nrm[2], r2 = Math.max(0, dx * dx + dy * dy + dz * dz - al * al), r = Math.sqrt(r2), s = 0.45 + 0.55 * hit.s, near = Math.exp(-al * al / 2.6);
+      const pocket = 2.5 * s * Math.exp(-r2 / (0.5 + 2.6 * Math.min(1, a * 4))) * (1 - Math.exp(-a * 26)) * (a < 0.22 ? 1 : Math.exp(-(a - 0.22) * 2.6) * (1 + 0.28 * Math.sin((a - 0.22) * 13)));
+      const wave = 0.42 * s * Math.sin(r * 2.6 - a * 13) * Math.exp(-a * 1.7) * Math.exp(-r * 0.22) * Math.min(1, a * 9) * Math.min(1, Math.max(0, a * 11 - r));
+      return (pocket * Math.pow(edge, 0.55) + wave * edge) * near;
+    };
   RUT.netStretch = netStretch;
   const NET_K = 1500, NET_C = 66, NET_MAX = 0.55;
   P.netCollide = function (side, h) {
@@ -4332,7 +4348,7 @@ window.RUT = window.RUT || {};
       this.drawGroundFx(ctx, proj); this.drawFcGround(ctx, proj);
       // v171 (JODIO: "the players look the same as normal mode, with the better 3D physics"): soft shadows, then the pixel players and the ball, far to near
       const G3 = RUT.FigGL && RUT.FigGL.begin(CW, CH) ? RUT.FigGL : null;   // v413: players, ball and shadows drawn live on the GPU (js/figgl.js); the painted sprites below are the fallback
-      this._rdt = dt;
+      this._rdt = dt; if (G3) this.worldFx(ctx, proj, dt);
       if (!G3) this.players.forEach(p => { const ro = this.runOff(p), s = proj(p.x + (ro ? ro.x : 0) + 0.25 / ZOOM, p.y + (ro ? ro.y : 0), 0), a = s.k / ZOOM * PLAYER_BIG * this._sizeOf(p); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(s.x + 0.4 * a, s.y, 0.62 * a, 0.2 * a, 0, 0, Math.PI * 2); ctx.fill(); });
       { const kOf = (x, y) => proj(x, y, 0).k;   // v185: sorted by distance to the camera (the set-piece camera looks down the pitch, not across it)
         const items = this.players.map(p => { const ro = this.runOff(p); return { y: kOf(p.x + (ro ? ro.x : 0), p.y + (ro ? ro.y : 0)), draw: d => this.drawPlayer3D(ctx, p, proj, G3, d) }; });   // v177: the ball joins the depth sort so a player never hides it
@@ -4340,7 +4356,7 @@ window.RUT = window.RUT || {};
         this.trWallItems(ctx, proj, kOf, G3).forEach(it => items.push(it)); items.sort((a, c) => a.y - c.y);
         if (!G3) items.forEach(it => it.draw());
         else { const n = items.length, hud = []; items.map((it, i) => [it, i]).sort((a, c) => (a[0].ball || 0) - (c[0].ball || 0)).forEach(([it, i]) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n, 0.4); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
-      const b = this.ball, tc = { shot: '#ffffff' }[b.trailType];
+      const b = this.ball, tc = G3 ? null : { shot: '#ffffff' }[b.trailType];
       if (tc) b.trail.forEach((q, i) => { const s = proj(q.x, q.y, q.z + 0.11); ctx.globalAlpha = i / b.trail.length * 0.8; ctx.fillStyle = tc; const w = Math.max(2, Math.round(0.25 * s.k / ZOOM)); ctx.fillRect(Math.round(s.x - w / 2), Math.round(s.y - w / 2), w, w); });
       ctx.globalAlpha = 1;
       this.drawOverlay(ctx, proj, false);
@@ -4823,6 +4839,26 @@ void main(){
     this.drawPlayerHud(ctx, p, s, sc, cc);
   };
 
+  /** v415: effects lying in the world, under the players: the wake of a struck ball, the thump of the strike, turf thrown up by studs, and the rush behind a man at full speed. Drawing only. */
+  P.worldFx = function (ctx, proj, dt) {
+    const F = this._wf || (this._wf = { p: [], tr: [], ring: [], k: 0 }), b = this.ball, lite = !!window.RUT_LITE, v = Math.hypot(b.vx, b.vy, b.vz), max = lite ? 60 : 160, bv = this._bv || { x: 0, y: 0 };
+    const add = (x, y, z, vx, vy, vz, life, c, s) => { if (F.p.length < max) F.p.push({ x, y, z, vx, vy, vz, t: 0, life, c, s }); };
+    let kk = 0; for (const p of this.players) if (p.cool.kick > kk) kk = p.cool.kick;
+    if (kk > F.k + 0.1 && v > 15) { const pw = clamp((v - 13) / 18, 0, 1), u = Math.hypot(b.vx, b.vy) || 1; F.ring.push({ x: b.x, y: b.y, t: 0, pw }); F.kind = Math.abs(b.spin || 0) > 0.6 ? 'curl' : b.vz > 7 ? 'lift' : 'drive'; for (let i = 0; i < (lite ? 6 : 14) * (0.4 + pw); i++) { const a = Math.random() * 6.28, s = 0.8 + Math.random() * 2.4; add(b.x, b.y, 0.05, -b.vx / u * s + Math.cos(a) * s, -b.vy / u * s + Math.sin(a) * s, 1.5 + Math.random() * 3, 0.35 + Math.random() * 0.3, i % 3 ? '#4f8a35' : '#8a6a42', 0.09); } }
+    F.k = kk;
+    if (!this.paused) for (const p of this.players) { const m = p._mo; if (!m) continue; const sp = len(p.vx || 0, p.vy || 0), h = Math.floor((m.ph || 0) * 2); if (h !== m.fh) { if (m.fh != null && sp > 4.5 && !(p.dvT != null)) { const s = clamp((sp - 4) / 4, 0.2, 1), n = lite ? 1 : 3; for (let i = 0; i < n; i++) add(p.x + (Math.random() - 0.5) * 0.3, p.y + (Math.random() - 0.5) * 0.2, 0.04, -p.vx * 0.12 + (Math.random() - 0.5), -p.vy * 0.12 + (Math.random() - 0.5), 0.7 + Math.random() * 1.4 * s, 0.28 + Math.random() * 0.16, i ? '#5d9a3e' : 'rgba(214,226,178,.55)', i ? 0.06 : 0.17); } m.fh = h; }
+      if (p.cool.slide > 0.2 && Math.random() < 0.7) add(p.x, p.y, 0.05, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 1 + Math.random() * 1.6, 0.4, Math.random() < 0.5 ? '#4f8a35' : '#8a6a42', 0.09); }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const p of this.players) { const sp = len(p.vx || 0, p.vy || 0), top = (p.sprintMax || 8) * 0.86; if (sp < top || p.isGK || !p.sprinting) continue; const a = clamp((sp - top) / 0.9, 0, 1) * 0.3, ux = p.vx / sp, uy = p.vy / sp;       // air streaming past at top speed
+      for (let i = 0; i < 3; i++) { const o = (i - 1) * 0.5, z = 0.7 + i * 0.75, w = 0.6 + 0.5 * Math.sin(this.t * 17 + i * 2.1 + p.slot), s = proj(p.x - ux * (0.9 + w * 0.3) - uy * o, p.y - uy * (0.9 + w * 0.3) + ux * o, z), e = proj(p.x - ux * (1.9 + w) - uy * o, p.y - uy * (1.9 + w) + ux * o, z), g = ctx.createLinearGradient(s.x, s.y, e.x, e.y); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.5, s.k * 0.035); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(e.x, e.y); ctx.stroke(); } }
+    F.ring = F.ring.filter(r => (r.t += dt) < 0.32); for (const r of F.ring) { const s = proj(r.x, r.y, 0), k = r.t / 0.32, R = s.k * (0.25 + 1.5 * r.pw * (1 - (1 - k) ** 3)); ctx.strokeStyle = `rgba(255,255,255,${0.65 * (1 - k)})`; ctx.lineWidth = Math.max(0.4, 2.4 * r.pw * (1 - k)); ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R * 0.42, 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (!b.owner && v > 13) F.tr.push([b.x, b.y, b.z, v, 0, bv.x / SC, bv.y / SC]); F.tr.forEach(q => { q[4] += dt; }); F.tr = F.tr.filter(q => q[4] < 0.34); if (b.owner && F.tr.length) F.tr = F.tr.filter(q => q[4] < 0.15);
+    if (F.tr.length > 1) { const shot = b.trailType === 'shot' || F.tr[0][3] > 20, C = shot ? { curl: ['90,235,255', '210,250,255'], lift: ['255,228,92', '255,250,215'], drive: ['255,120,60', '255,238,200'] }[F.kind || 'drive'] : ['255,255,255', '255,255,255'], P = F.tr.map(q => { const s = proj(q[0], q[1], q[2]); return [s.x + q[5], s.y + q[6] - s.k * 0.2, s.k, clamp((q[3] - 12) / 16, 0.15, 1), 1 - q[4] / 0.34]; });
+      for (let pass = 0; pass < (shot ? 2 : 1); pass++) for (let i = 1; i < P.length; i++) { const a = P[i - 1], c = P[i], f = c[4] * (i / P.length); ctx.strokeStyle = `rgba(${C[pass]},${(pass ? 0.6 : shot ? 0.34 : 0.2) * f * c[3]})`; ctx.lineWidth = Math.max(0.5, c[2] * (pass ? 0.16 : 0.44) * f); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); } }
+    F.p = F.p.filter(q => (q.t += dt) < q.life); for (const q of F.p) { q.vz -= 9.8 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); const s = proj(q.x, q.y, q.z), k = 1 - q.t / q.life, w = Math.max(0.6, s.k * q.s * (q.s > 0.1 ? 1.7 - k : 1)); ctx.globalAlpha = k; ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(s.x, s.y, w, 0, 7); ctx.fill(); }
+    ctx.restore();
+  };
+
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
@@ -4834,7 +4870,7 @@ void main(){
       const W = m.W || (m.W = { walk: 0, jog: 0, sprint: 0, dribble: 0, [anim]: 1 }), k = 1 - Math.exp(-dt / 0.17); let sum = 0;
       for (const n in W) { W[n] += ((n === anim ? 1 : 0) - W[n]) * k; if (W[n] < 0.03 && n !== anim) W[n] = 0; if (W[n]) { sum += W[n]; pose = pose ? PA.mixPose(pose, PA.poseAt(L, n, t), W[n] / sum) : PA.poseAt(L, n, t); } }
     } else { m.W = null; pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t); }
-    if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 5; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
+    if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 3; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     if (m.pose && dt > 0 && (gaitA || anim === 'dribble')) pose = PA.mixPose(m.pose, pose, 1 - Math.exp(-dt / 0.024));   // rounds off the corners in the foot and arm paths
     m.pose = pose;
@@ -5983,5 +6019,5 @@ void main(){
     }
   };
 
-  RUT.Engine = { SYS_FORM, Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
+  RUT.Engine = { KEYS, SYS_FORM, Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
 })();

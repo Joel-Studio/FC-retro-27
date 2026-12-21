@@ -436,6 +436,7 @@
   };
   function bindSettings() {
     const b = $('#set-opp'); if (b) b.addEventListener('change', () => { App.oppStyle = b.value; saveSet(); });
+    const vw = $('#view'); if (vw && RUT.Keys && !vw.querySelector('.kb-set')) { const d = document.createElement('div'); d.className = 'px kb-set'; d.innerHTML = '<h2>Keyboard buttons</h2><p class="dim">Choose your own key for every move, pass and shot.</p><button class="btn">Change buttons</button>'; d.querySelector('button').onclick = () => RUT.Keys.open(); const h = vw.querySelector('h1'); if (h) (h.nextElementSibling || h).after(d); else vw.prepend(d); }
     const c = $('#set-ko'); if (c) c.addEventListener('change', () => { App.knockout = c.checked; saveSet(); });
   }
 
@@ -2283,21 +2284,21 @@
     const hint = o.training ? '<span class="kbd">Z</span>pass <span class="kbd">X</span>shoot <span class="kbd">C</span>thru <span class="kbd">V</span>lob · <span class="kbd">Q</span><span class="kbd">E</span><span class="kbd">R</span><span class="kbd">SPACE</span>skills · <span class="kbd">B</span>ball <span class="kbd">N</span>reset <span class="kbd">F</span>cross <span class="kbd">G</span>ground ball'
       : !humans.length ? 'AI vs AI' : two
       ? '<span class="kbd">P1</span>WASD F G H T <span class="kbd">P2</span>arrows J K L I · hold = power'
-      : '<span class="kbd">Z</span>pass <span class="kbd">X</span>shoot <span class="kbd">C</span>thru <span class="kbd">V</span>lob · hold = power · <span class="kbd">Q</span>/<span class="kbd">SPACE</span>signature dribble <span class="kbd">E</span>stepover <span class="kbd">R</span>feint';
+      : RUT.Keys ? RUT.Keys.hint() : '<span class="kbd">Z</span>pass <span class="kbd">X</span>shoot <span class="kbd">C</span>thru <span class="kbd">V</span>lob · hold = power · <span class="kbd">Q</span>/<span class="kbd">SPACE</span>signature dribble <span class="kbd">E</span>stepover <span class="kbd">R</span>feint';
     const wrap = document.createElement('div');
     wrap.className = 'match-wrap';
     const touch = touchOn() && (humans.length > 0);
     const btnCam = `<button class="btn sm" data-mact="cam">Camera: ${camLabel(App.camMode)}</button>`, btnGfx = `<button class="btn sm" data-mact="gfx" title="Graphics quality. Auto lowers it by itself if the game runs slowly">Gfx: ${gfxLabel()}</button>`;
     const btnSpeed = o.online || o.noSpeed ? '' : '<button class="btn sm" data-mact="speed">Speed x1</button>', btnPause = o.online ? '' : '<button class="btn sm" data-mact="pause">Pause</button>';
     const SPV = { behind: 'Behind', high: 'High', side: 'Side', tv: 'Match cam' }, btnSp = `<button class="btn sm" data-mact="spv" title="Camera for penalties, corners and free kicks">Set pieces: ${SPV[SET.spView || 'behind']}</button>`;
-    const btnSnd = `<button class="btn sm" data-mact="snd">Sound: ${RUT.MatchFX && RUT.MatchFX.on() ? 'On' : 'Off'}</button>`;
+    const btnKeys = '<button class="btn sm" data-mact="keys">Buttons</button>', btnSnd = `<button class="btn sm" data-mact="snd">Sound: ${RUT.MatchFX && RUT.MatchFX.on() ? 'On' : 'Off'}</button>`;
     const btnFull = '<button class="btn sm" data-mact="full">Fullscreen</button>', btnQuit = '<button class="btn sm r" data-mact="quit">Quit</button>';
     const ping = o.online ? '<span class="ping" id="m-ping">...</span>' : '';
     const top = touch
       ? `<div class="match-bar mb-top"><span></span><span></span><span class="mb-right">${ping}${o.online ? '' : '<button class="btn sm ic" data-mact="pause" aria-label="Pause">❚❚</button>'}<button class="btn sm ic" data-mact="menu" aria-label="Menu">☰</button></span><div class="mb-menu" hidden>${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnSnd}${btnFull}${btnQuit}</div></div>`
       : `<div class="match-bar mb-top"><span>${esc(o.home.name)} vs ${esc(o.away.name)}</span>
         <span>${o.live ? "" : hint}</span>
-        <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${btnSnd}${btnFull}${btnQuit}</span></div>`;
+        <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${humans.length ? btnKeys : ''}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"></div><div class="tc-stick"><i></i></div>
         <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
@@ -2313,7 +2314,7 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: 1,   // v413: human-like AI
+      hx: 2,   // v413: human-like AI, v415: passes and moves, shields the ball
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: o.halfSeconds || App.halfSeconds, setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
@@ -2362,6 +2363,7 @@
       const a = b.dataset.mact;
       if (a === 'cam') { App.camMode = m.nextCamera(); b.textContent = 'Camera: ' + camLabel(m.camMode); }
       if (a === 'gfx') { b.textContent = 'Gfx: ' + gfxLabel(m.nextGfx()); }
+      if (a === 'keys' && RUT.Keys) RUT.Keys.open(m);
       if (a === 'snd' && RUT.MatchFX) b.textContent = 'Sound: ' + (RUT.MatchFX.toggle() ? 'On' : 'Off');
       if (a === 'speed') { m.speed = m.speed === 1 ? 4.5 : 1; b.textContent = 'Speed x' + m.speed; }
       if (a === 'pause') { m.paused = !m.paused; b.textContent = b.classList.contains('ic') ? (m.paused ? '▶' : '❚❚') : (m.paused ? 'Resume' : 'Pause'); }

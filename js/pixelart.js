@@ -1466,14 +1466,43 @@ window.RUT = window.RUT || {};
     const hd = HD, jt = JOINTS; HD = true; JOINTS = true; TR = out; trPose = pose || null;
     try { renderFigure(L, anim || 'idle', t, yaw, !!L.gloves, 1); } finally { HD = hd; JOINTS = jt; TR = null; trPose = null; }
   }
+  /**
+   * v415: a new running cycle, built from how the leg really swings instead of where the foot should be. For each gait: thigh and knee angles (degrees) through one
+   * stride of one leg, starting at foot strike; the hips ride on whichever leg is down and float between steps; arms answer the opposite leg.
+   */
+  const CYC = {      // [phase, thigh forward, knee bend, foot (toes down +)]
+    walk: [[0, 23, 4, -0.22], [0.14, 14, 14, 0], [0.32, 0, 6, 0], [0.5, -16, 10, 0.18], [0.62, -14, 40, 0.62], [0.76, 12, 58, 0.3], [0.89, 26, 24, -0.12]],
+    jog: [[0, 27, 14, -0.12], [0.14, 14, 34, 0], [0.32, -14, 18, 0.28], [0.42, -22, 34, 0.8], [0.57, -6, 84, 0.9], [0.72, 26, 88, 0.35], [0.86, 41, 48, -0.05]],
+    sprint: [[0, 30, 18, 0.04], [0.11, 13, 32, 0.05], [0.26, -18, 16, 0.42], [0.36, -31, 34, 0.95], [0.5, -12, 104, 1.0], [0.66, 34, 116, 0.5], [0.82, 63, 74, 0.08], [0.92, 48, 32, -0.08]],
+    dribble: [[0, 25, 20, -0.05], [0.14, 14, 42, 0], [0.32, -10, 28, 0.25], [0.43, -18, 42, 0.7], [0.58, -2, 78, 0.7], [0.74, 27, 76, 0.2], [0.88, 36, 44, -0.1]],
+  };
+  const BODY = { walk: { lean: 0.03, fly: 0, arm: 0.42, mid: 0.02, elbow: 0.42, twist: 0.13, sway: 0.5, wide: 0.1 }, jog: { lean: 0.13, fly: 1.5, arm: 0.72, mid: -0.05, elbow: 1.55, twist: 0.2, sway: 0.4, wide: 0.15 },
+    sprint: { lean: 0.24, fly: 2.3, arm: 1.12, mid: -0.02, elbow: 1.5, twist: 0.28, sway: 0.25, wide: 0.1 }, dribble: { lean: 0.2, fly: 0.7, arm: 0.6, mid: -0.05, elbow: 1.15, twist: 0.16, sway: 0.45, wide: 0.42 } };
+  const cyc = (K, ph, j) => {                                                    // periodic Catmull-Rom: no corners anywhere in the stride
+    const n = K.length; ph = ((ph % 1) + 1) % 1; let i = n - 1; while (i > 0 && K[i][0] > ph) i--; const g = q => K[((q % n) + n) % n], T = q => g(q)[0] + Math.floor(q / n), t0 = T(i), t1 = T(i + 1), h = t1 - t0, u = (ph - t0) / h;
+    const m0 = (g(i + 1)[j] - g(i - 1)[j]) / (T(i + 1) - T(i - 1)) * h, m1 = (g(i + 2)[j] - g(i)[j]) / (T(i + 2) - T(i)) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * g(i)[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * g(i + 1)[j] + (u3 - u2) * m1; };
+  function runPose(name, t, L) {
+    const K = CYC[name], b = BODY[name], q = L.run || {}, w = name === 'sprint' ? 1 : name === 'walk' ? 0.35 : 0.6, m = f => 1 + ((f || 1) - 1) * w, D = Math.PI / 180;
+    const leg = off => { const ph = t + off, a = cyc(K, ph, 1) * D * m(q.stride), k = Math.max(0.03, cyc(K, ph, 2) * D * m(q.lift)); return { y: -Math.cos(a) * B.thigh - Math.cos(a - k) * B.shin, z: Math.sin(a) * B.thigh + Math.sin(a - k) * B.shin, p: cyc(K, ph, 3), a }; };
+    const l = leg(0), r = leg(0.5), low = -Math.log(Math.exp(-l.y * 1.4) + Math.exp(-r.y * 1.4)) / 1.4, fl = b.fly * m(q.bob) * Math.max(0, Math.sin(2 * TAU * (t - (name === 'sprint' ? 0.33 : 0.36)))) , hipY = Math.min(B.hipH, B.ankle - low + fl);
+    const c = Math.cos(TAU * t), sd = Math.cos(TAU * (t - 0.14)), dr = name === 'dribble', tw = b.twist * m(q.twist);
+    const swL = Math.cos(TAU * (t + 0.5 - 0.8)), swR = -swL, arm = (s, o) => { const A = b.arm * m(q.arm), pitch = b.mid + (s > 0 ? A * 0.78 : A) * s + b.lean * 0.4; return { pitch, roll: b.wide + (q.wide || 0) * w + 0.05 * o, elbow: Math.max(0.12, b.elbow * m(q.elbow) + (s > 0 ? 0.32 : -0.22) * s * s * (name === 'walk' ? 0.4 : 1)) }; };
+    const foot = (o, s) => ({ x: s * (B.hipW + (dr ? 0.6 : 0.05)), y: hipY + o.y, z: o.z, pitch: o.p, yaw: s * 0.06 });
+    return { pelvis: V(b.sway * sd, hipY, 0), lean: b.lean + (q.lean || 0) * w, roll: 0.03 * sd + (q.sway || 0) * w * sd, yaw: -tw * 0.7 * c, twist: tw * c, head: { down: (dr ? 0.55 : 0.02) + 0.03 * Math.cos(2 * TAU * t) - b.lean * 0.3 }, footL: foot(l, 1), footR: foot(r, -1), armL: arm(swL, 1), armR: arm(swR, 1) };
+  }
   /** The pose of an animation at a continuous time (no frame steps). */
   function poseAt(L, anim, t) {
     const sv = L.r6 !== false ? Object.assign({}, B) : null; if (sv) Object.assign(B, R6B);
     try {
+      if (CYC[anim]) return runPose(anim, t, L);
+      if (anim === 'gkready') {                                                  // v415: on his toes: knees soft, hands open in front, weight rocking from foot to foot with a small hop
+        const s = Math.sin(TAU * t), h = Math.abs(Math.cos(TAU * t)); return { pelvis: V(1.1 * s, B.hipH - 4.4 + 0.9 * h, 0), lean: 0.34, roll: 0.05 * s, yaw: 0, twist: 0.05 * s, head: { down: -0.12 }, footL: { x: 6.0, y: B.ankle + Math.max(0, s) * 0.9, z: 0.8, pitch: 0.12, yaw: 0.34 }, footR: { x: -6.0, y: B.ankle + Math.max(0, -s) * 0.9, z: 0.8, pitch: 0.12, yaw: -0.34 }, armL: { pitch: 0.72 + 0.08 * h, roll: 0.62, elbow: 0.95 - 0.08 * s }, armR: { pitch: 0.72 + 0.08 * h, roll: 0.62, elbow: 0.95 + 0.08 * s } }; }
       const p = motionPose(anim, t, !!L.gloves, L.run ? Object.assign({ stride: 1, lean: 0, arm: 1 }, L.star, { run: L.run }) : L.star);
       if (/^(pass|chip|outside|clear)/.test(anim)) {   // v413: a pass goes through the whole body: hips open, weight rolls over the standing foot, eyes up to follow the ball
         const u = clamp(t, 0, 1), w = Math.sin(Math.PI * u), th = ease(clamp((u - 0.42) / 0.4, 0, 1)) * (1 - ease(clamp((u - 0.82) / 0.18, 0, 1)));
         p.twist = (p.twist || 0) * 1.35; p.yaw = (p.yaw || 0) * 1.2; p.lean += 0.05 * w - 0.05 * th; p.pelvis.y += 0.9 * th; p.pelvis.z = (p.pelvis.z || 0) + 1.8 * th; p.head.down -= 0.5 * th; p.armL.roll += 0.22 * w; p.armR.roll += 0.12 * w; p.armL.pitch += 0.25 * th; p.armR.pitch -= 0.3 * th; }
+      if (anim.startsWith('dive_')) { const u = clamp(t, 0, 1), str = ease(clamp((u - 0.12) / 0.16, 0, 1)) * (1 - ease(clamp((u - 0.5) / 0.16, 0, 1))), rec = ease(clamp((u - 0.56) / 0.12, 0, 1)) * (1 - ease(clamp((u - 0.74) / 0.16, 0, 1)));      // full stretch in the air: the top arm reaches further, the trailing leg kicks, then he gathers the ball in
+        p.armL.elbow *= 1 - 0.8 * str; p.armR.elbow *= 1 - 0.55 * str; p.armL.pitch += 0.2 * str; p.footR.pitch += 0.5 * str; p.footL.pitch += 0.35 * str; p.footR.y += 2.6 * str; p.twist = (p.twist || 0) + 0.22 * str; p.armL.elbow += 1.1 * rec; p.armR.elbow += 1.1 * rec; p.head.down += 0.35 * rec; }
       return p;
     } finally { if (sv) Object.assign(B, sv); }
   }
