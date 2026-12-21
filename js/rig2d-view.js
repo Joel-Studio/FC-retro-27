@@ -168,6 +168,15 @@
       M[n] = [a00, a10, a01, a11, tx - (a00 * a[0] + a01 * a[1]), ty - (a10 * a[0] + a11 * a[1])];
       Z[n] = (proj(P[n])[2] + proj(E[n])[2]) * 0.5;
     }
+    // Carry the painted attachment point with the parent through foreshortening.
+    // This keeps the elbow, knee and ankle connected at oblique angles.
+    for (const n of order) {
+      if (!/Forearm$|Shin$|Boot$/.test(n)) continue;
+      const [parent, joint] = BONES[n], [x,y] = A[joint];
+      const m=M[n], p=M[parent];
+      m[4]=p[4]+(p[0]-m[0])*x+(p[2]-m[2])*y;
+      m[5]=p[5]+(p[1]-m[1])*x+(p[3]-m[3])*y;
+    }
     // body bulk of this player: horizontal scale about the body centre (the supplied models' widthScale)
     if (sx !== 1) for (const n of order) { const m = M[n]; m[0] *= sx; m[2] *= sx; m[4] = CX + sx * (m[4] - CX); }
     const eps = model.H * 0.022, Zq = {}; for (const n of order) Zq[n] = Math.round(Z[n] / eps);
@@ -175,7 +184,7 @@
     { const hi = draw.indexOf('head'), ti = draw.indexOf('torso'); if (hi >= 0 && ti >= 0 && hi < ti) { draw.splice(hi, 1); draw.splice(draw.indexOf('torso') + 1, 0, 'head'); } }
     if ((abd.leftUpperArm || 0) > 1.6 || (abd.rightUpperArm || 0) > 1.6) { const hi = draw.indexOf('head'); if (hi >= 0) { draw.splice(hi, 1); draw.push('head'); } }   // arms raised (celebration): the face stays visible
     let dyScr = 0;
-    if (plant === 'body') { let low = -1e9; for (const n of order) { const l = model.layers[n]; for (const cn of [[l.x, l.y + l.h], [l.x + l.w, l.y + l.h]]) { const m = M[n], q = m[1] * cn[0] + m[3] * cn[1] + m[5]; if (q > low) low = q; } } dyScr = GROUND - low; for (const n of order) M[n][5] += dyScr; }
+    if (plant === 'body') { let low = -1e9; for (const n of order) { const l = model.layers[n]; for (const cn of [[l.x, l.y + l.h], [l.x + l.w, l.y + l.h]]) { const m = M[n], q = m[1] * cn[0] + m[3] * cn[1] + m[5]; if (q > low) low = q; } } dyScr = GROUND - low - (pose.air || 0) * k; for (const n of order) M[n][5] += dyScr; }
     const solesScr = {}; for (const b in soleP) solesScr[b] = soleP[b].map(q => { const r = rl(proj(q)); return [r[0], r[1] + dyScr]; });
     return { M, draw, Phi, flip, sole: solesScr, groundRest: GROUND, dyPlant: 0, back: false };
   }

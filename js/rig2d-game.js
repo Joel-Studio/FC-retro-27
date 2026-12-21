@@ -106,7 +106,7 @@
         for (const axis of ['air','dz','twist','pelvisTwist'])
           pose[axis] = (source[axis] || 0) * (1-u) + (pose[axis] || 0) * u;
       }
-      const tb = performance.now(); const f = window.Rig2D.bake(vm || st.m, pose, { height: H, yaw: ty * Math.PI / steps, kit: kk, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 });
+      const tb = performance.now(); const f = window.Rig2D.bake(vm || st.m, pose, { direct: !!vm, height: H, yaw: ty * Math.PI / steps, kit: kk, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 });
       const dt = performance.now() - tb; G.stats.ms += dt; if (dt > G.stats.maxMs) G.stats.maxMs = dt; c = f.canvas; c.ox = Math.round(f.ox); c.oy = Math.round(f.oy); c.rig = true;
       cache.set(key, c); G.stats.bakes++; if (cache.size > CAP) cache.delete(cache.keys().next().value);
       return c;
