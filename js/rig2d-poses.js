@@ -45,9 +45,9 @@
    * walking/running joint-angle curves (stance-phase knee flexion for shock absorption, a double knee fold in swing). Estimates, not capture data. */
   const D2R = Math.PI / 180;
   const T = {
-    walk:   { hip: [26, 20, 10, 0, -8, -12, -12, -4, 12, 24, 30, 30], knee: [4, 16, 14, 8, 6, 12, 28, 52, 62, 46, 22, 8], foot: [-0.2, -0.05, 0, 0, 0, 0.1, 0.4, 0.55, 0.4, 0.2, 0, -0.15], stance: 0.6, lean: 0.03, armA: 0.55, elbow: [0.28, 0.42], air: 0, tw: 0.10 },
-    run:    { hip: [30, 20, 6, -8, -16, -4, 18, 36, 48, 48, 42, 36], knee: [16, 30, 44, 38, 36, 62, 96, 108, 98, 76, 48, 26], foot: [-0.15, -0.05, 0, 0, 0.2, 0.6, 0.5, 0.45, 0.35, 0.25, 0.1, -0.05], stance: 0.36, lean: 0.17, armA: 0.95, elbow: [1.25, 1.6], air: 7, tw: 0.24 },
-    sprint: { hip: [36, 24, 6, -12, -22, -6, 22, 46, 62, 62, 54, 44], knee: [18, 34, 50, 44, 40, 70, 112, 124, 112, 86, 54, 30], foot: [-0.2, -0.05, 0, 0, 0.3, 0.7, 0.55, 0.5, 0.4, 0.3, 0.12, -0.08], stance: 0.30, lean: 0.27, armA: 1.15, elbow: [1.3, 1.7], air: 11, tw: 0.32 },
+    walk:   { hip: [26, 20, 10, 0, -8, -12, -12, -4, 12, 24, 30, 30], knee: [4, 16, 14, 8, 6, 12, 28, 52, 62, 46, 22, 8], foot: [-0.2, -0.05, 0, 0, 0, 0.1, 0.4, 0.55, 0.4, 0.2, 0, -0.15], stance: 0.62, lean: 0.03, armA: 0.55, elbow: [0.28, 0.42], air: 0, tw: 0.10 },
+    run:    { hip: [30, 20, 6, -8, -16, -4, 18, 36, 48, 48, 42, 36], knee: [16, 30, 44, 38, 36, 62, 96, 108, 98, 76, 48, 26], foot: [-0.15, -0.05, 0, 0, 0.2, 0.6, 0.5, 0.45, 0.35, 0.25, 0.1, -0.05], stance: 0.31, lean: 0.17, armA: 0.95, elbow: [1.25, 1.6], air: 7, tw: 0.24 },
+    sprint: { hip: [34, 25, 12, -3, -17, -6, 22, 46, 62, 62, 54, 44], knee: [18, 34, 50, 44, 40, 70, 112, 124, 112, 86, 54, 30], foot: [-0.2, -0.05, 0, 0, 0.3, 0.7, 0.55, 0.5, 0.4, 0.3, 0.12, -0.08], stance: 0.22, lean: 0.27, armA: 1.15, elbow: [1.3, 1.7], air: 11, tw: 0.32 },
   };
   const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
   const per = (arr, p) => { const n = arr.length, x = ((p % 1) + 1) % 1 * n, i = Math.floor(x), t = x - i; return cr(arr[(i - 1 + n) % n], arr[i % n], arr[(i + 1) % n], arr[(i + 2) % n], t); };
@@ -71,7 +71,7 @@
       r[side + 'Thigh'] = th; r[side + 'Shin'] = knee;
       r[side + 'Boot'] = per(g.foot, q) - (th + knee);                         // foot world angle from the table: flat in stance, toe-down at push-off
       // foot lock: during stance keep the planted ankle on a straight line so it does not skate
-      if (q < st) { const ideal = z0 - V * q, actual = footZ(hip, knee); dz += (ideal - actual) * Math.sin(Math.PI * Math.min(1, q / 0.04 + 0.0001) * 0 + 0) + (ideal - actual); }
+      if (q < st) { const ideal = z0 - V * q, actual = footZ(hip, knee); dz += ideal - actual; }
       // arms swing against the same-side leg; elbow flexes more as the hand comes forward
       const arm = per(g.hip, q + 0.5) * D2R, mean = 0.3 * sc, fw = clamp(0.5 - (arm - mean) * 1.0, 0, 1);
       r[side + 'UpperArm'] = -(-(arm - mean)) * g.armA * 0.9 * -1; abd[side + 'UpperArm'] = 0.10 + 0.08 * (1 - fw);
@@ -80,7 +80,7 @@
     r.torso = g.lean + 0.02 * Math.sin(t * TAU * 2); r.head = -g.lean * 0.8 + 0.025 * Math.sin(t * TAU * 2 - 0.7);
     p.twist = -g.tw * Math.sin(t * TAU); p.pelvisTwist = 0.5 * g.tw * Math.sin(t * TAU);
     // two flight phases per cycle (run/sprint): after each toe-off both feet are off the ground
-    if (g.air) for (const off of [0, 0.5]) { const q = ((t + off) % 1 + 1) % 1; if (q > st && q < st + 0.17) air = Math.max(air, g.air * Math.sin(Math.PI * (q - st) / 0.17)); }
+    if (g.air) for (const off of [0, 0.5]) { const q = ((t + off) % 1 + 1) % 1; if (q > st && q < 0.5) air = Math.max(air, g.air * Math.sin(Math.PI * (q - st) / (0.5 - st))); }
     p.air = air; p.dz = dz; return p;
   }
 
@@ -128,6 +128,21 @@
         r.leftForearm = -0.35; r.rightForearm = -0.35;
         const p = base(); p.rot = r; p.abd = { leftUpperArm: 0.55, rightUpperArm: 0.55 }; p.twist = key([[0, 0], [0.35, 0.28 * sg], [0.5, -0.3 * sg], [1, 0]], t); p.plant = sf + 'Boot'; return flatten(p);
       }
+      case 'challenge': {
+        const p = base(), lead = o.foot === 'left' ? 'left' : 'right';
+        const support = lead === 'left' ? 'right' : 'left';
+        const reach = key([[0,0],[0.18,0.22],[0.42,1],[0.62,0.82],[1,0]],t);
+        p.plant = support + 'Boot';
+        p.rot[lead+'Thigh'] = -0.78 * reach;
+        p.rot[lead+'Shin'] = 0.14 * reach;
+        p.rot[support+'Thigh'] = -0.23 * reach;
+        p.rot[support+'Shin'] = 0.48 * reach;
+        p.rot.torso = 0.24 * reach;
+        p.rot.head = -0.16 * reach;
+        p.rot[lead+'UpperArm'] = 0.64 * reach;
+        p.rot[support+'UpperArm'] = -0.49 * reach;
+        return flatten(p);
+      }
       case 'first-touch': { const p = gait(0.2, WALK); const k = Math.sin(t * Math.PI); p.rot.rightThigh = -0.45 * k; p.rot.rightShin = 0.5 * k; p.rot.torso = -0.05; return flatten(p); }
       case 'header': {
         const p = base(), r = p.rot; const crouch = key([[0, 0], [0.25, 1], [0.45, 0]], t), jump = key([[0.2, 0], [0.5, 1], [0.85, 0]], t), snap = key([[0, 0], [0.35, -0.3], [0.55, 0.5], [0.8, 0.15], [1, 0]], t);
@@ -157,9 +172,15 @@
         r.leftThigh = -0.42; r.rightThigh = 0.34; r.leftShin = 0.95 + b; r.rightShin = 0.85 - b; r.torso = 0.32; r.head = -0.2; r.leftUpperArm = -0.35; r.rightUpperArm = -0.35; p.abd = { leftUpperArm: 0.85, rightUpperArm: 0.85 }; r.leftForearm = -0.7; r.rightForearm = -0.7; return flatten(p);
       }
       case 'gk-dive': {
-        const d = o.dive || 1, p = base(), r = p.rot; const k = key([[0, 0], [0.3, 1], [0.7, 1], [1, 0.9]], t);
+        const d = o.dive || 1, p = base(), r = p.rot; const k = key([[0, 0], [0.26, 1], [0.78, 1], [0.92, 0.34], [1, 0]], t);
         r.pelvis = d * 1.4 * k; r.torso = d * 0.1 * k; r.leftUpperArm = -2.9 * k; r.rightUpperArm = -2.9 * k; p.abd = { leftUpperArm: 0.15 * k, rightUpperArm: 0.15 * k }; r.leftForearm = -0.1 * k; r.rightForearm = -0.1 * k;
-        r.leftThigh = -0.2 * k; r.rightThigh = 0.25 * k; r.leftShin = 0.5 * k; r.rightShin = 0.6 * k; p.plant = 'body'; p.dx = d * 18 * k; p.air = 0; return flatten(p);
+        r.leftThigh = -0.2 * k; r.rightThigh = 0.25 * k; r.leftShin = 0.5 * k; r.rightShin = 0.6 * k; p.plant = 'body'; p.dx = d * 18 * k;
+        p.air = (o.high ? 15 : 4) * Math.sin(Math.PI * Math.min(1, t / 0.47));
+        if (t >= 0.78) {
+          const ready = P.get('gk-ready', 0, o);
+          for (const n of Object.keys(ready.rot)) r[n] = (r[n] || 0) + (1-k) * ready.rot[n];
+          if (t >= 1) return ready;
+        } return flatten(p);
       }
       case 'gk-catch': { const p = P.get('gk-ready', t, o); const k = key([[0, 0], [0.5, 1], [1, 0.6]], t); p.rot.leftUpperArm = -1.9 * k - 0.35 * (1 - k); p.rot.rightUpperArm = p.rot.leftUpperArm; p.abd = { leftUpperArm: 0.25, rightUpperArm: 0.25 }; p.rot.torso = 0.1; p.rot.leftForearm = -0.3; p.rot.rightForearm = -0.3; return p; }
       case 'gk-parry': { const p = P.get('gk-ready', t, o); const k = Math.sin(t * Math.PI); p.rot.leftUpperArm = -2.1 * k - 0.35; p.rot.rightUpperArm = -0.35; p.abd = { leftUpperArm: 0.5, rightUpperArm: 0.85 }; p.rot.torso = 0.1 + 0.2 * k; return p; }
