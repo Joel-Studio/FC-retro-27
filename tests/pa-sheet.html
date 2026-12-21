@@ -4,7 +4,7 @@
 <script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
 <script>
 // v407 contact sheet of the cartoon pixel players (the game's default look). ?ids=p001,p043&anims=idle,jog,sprint,shot,tackle&yaws=0,0.8,1.57&scale=1.3&s=3&pop=1&hd=1
-const q = new URLSearchParams(location.search), PA = RUT.PixelArt; PA.setPop(q.get('pop') !== '0'); PA.setHD(q.get('hd') !== '0');
+const q = new URLSearchParams(location.search), PA = RUT.PixelArt; PA.setPop(q.get('pop') !== '0'); PA.setJoints(q.get('joints') !== '0'); PA.setHD(q.get('hd') !== '0');
 const ids = (q.get('ids') || 'p001,p043,p045').split(','), anims = (q.get('anims') || 'idle,jog,sprint,shot,tackle,dribble').split(','), yaws = (q.get('yaws') || '0.8').split(',').map(Number);
 const sc = +(q.get('scale') || 1.3), S = +(q.get('s') || 3), cw = 78, ch = 96, cols = anims.length * yaws.length;
 const cv = document.getElementById('c'); cv.width = cols * cw * S; cv.height = ids.length * ch * S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;

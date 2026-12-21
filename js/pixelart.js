@@ -27,6 +27,8 @@ window.RUT = window.RUT || {};
 
   const SS = 1.9;                    // v127 'HD' sprites: drawn at 1.4x the device size with extra parts, then filtered down. v407: 1.9x - finer detail survives the filter, the figures read sharper
   let HD = true;
+  let JOINTS = true;                 // v408: round joints, muscle shape, neck slope, fingers. localStorage rut_joints='0' turns it off
+  try { JOINTS = localStorage.getItem('rut_joints') !== '0'; } catch (e) { /* keep on */ }
   let POP = true;                    // v407 'pop': a solid dark contour, a lit top-left rim and punchier colour so the players stand out from the grass. localStorage rut_pop='0' turns it off
   try { POP = localStorage.getItem('rut_pop') !== '0'; } catch (e) { /* keep on */ }
   const BASE = 64, FEET = 61 / 64;   // sprite canvas at scale 1 (cards) and where the feet sit in it; matches render at their own scale
@@ -1122,6 +1124,17 @@ window.RUT = window.RUT || {};
         boxy(R, vadd(vsub(hip, vmul(kd, 1.6)), V(0, 0, 0.9)), vadd(vadd(knee, vmul(kd, 1.8)), V(0, 0, 0.9)), lyaw, 3.7, 3.9, (bx, bz, tt) => tt < 0.5 ? (tt > 0.36 && Math.abs(bx) > 2.6 ? L.trim : L.shorts) : sk, id, 1.2);
         boxy(R, vsub(knee, vmul(ad, 1.5)), vadd(ank, vmul(ad, 1.4)), lyaw, 3.4, 3.6, (bx, bz, tt) => tt < 0.1 ? sk : tt < 0.19 ? fold6 : (tt < 0.24 || (tt > 0.28 && tt < 0.32)) ? L.trim : L.socks, id, 1.0);
         capsule(R, vadd(J['heel' + sd], vmul(vsub(J['heel' + sd], J['toe' + sd]), 0.08)), vadd(J['toe' + sd], vmul(vsub(J['toe' + sd], J['heel' + sd]), 0.18)), 2.8, 2.35, (tt, n) => n.y < -0.35 ? sole : (tt > 0.45 && tt < 0.75 && n.y > 0.55 ? '#f0f0f0' : (tt > 0.3 && tt < 0.5 && Math.abs(n.x) > 0.5 ? L.bootsL : L.boots)), id);
+        if (JOINTS) {   // v408: round joints and muscle shape so the limbs read as one connected body (cartoon proportions kept)
+          const zo = V(0, 0, 0.9), kn = vsub(knee, hip), an = vsub(ank, knee), skD = shade(sk, -0.12);
+          ellipsoid(R, vadd(hip, zo), 4.0, 3.7, () => L.shorts, id);                                              // hip ball, hidden under the shorts
+          ellipsoid(R, vadd(vadd(hip, vmul(kn, 0.8)), zo), 3.55, 4.3, () => sk, id);                               // quad above the knee
+          ellipsoid(R, vadd(knee, zo), 3.35, 3.2, () => sk, id);                                                   // kneecap
+          ellipsoid(R, vadd(vadd(knee, vmul(an, 0.28)), zo), 3.25, 4.0, () => L.socks, id);                        // calf
+          ellipsoid(R, vadd(vadd(ank, V(0, 0.5, 0)), zo), 2.85, 2.0, () => shade(L.socks, -0.1), id);              // ankle sock gathered over the boot
+          ellipsoid(R, vadd(vadd(knee, vmul(an, 0.5)), V(0, 0, 3.1)), 2.1, 4.6, n => (n.y > -0.2 ? shade(L.socks, lum(L.socks) > 0.5 ? -0.05 : 0.08) : L.socks), id);   // shin front, a touch lighter
+          ellipsoid(R, vadd(J['toe' + sd], V(0, 0.2, 0.2)), 1.9, 1.5, () => L.boots, id);                          // rounded toe cap
+          ellipsoid(R, vadd(vadd(knee, vmul(vsub(hip, knee), 0.08)), zo), 3.0, 2.2, () => skD, id);                // thigh-to-knee shading ring
+        }
         return;
       }
       capsule(R, hip, knee, 3.2, 2.6, tt => tt < 0.42 ? L.shorts : sk, id);
@@ -1178,6 +1191,18 @@ window.RUT = window.RUT || {};
         const eb = J['elbow' + sd], ha = J['hand' + sd], fd6 = vnorm(vsub(ha, eb)), ud6 = vnorm(vsub(eb, J['sh' + sd]));
         boxy(R, J['sh' + sd], vadd(eb, vmul(ud6, 0.6)), tyaw, 3.7, 3.8, (bx, bz, tt) => isGK ? sleeve[k] : tt < 0.58 ? sleeve[k] : tt < 0.68 ? L.trim : sk, id, 1.5);
         boxy(R, vsub(eb, vmul(fd6, 0.6)), ha, tyaw, 3.4, 3.6, (bx, bz, tt) => isGK ? (tt > 0.74 ? hand : tt > 0.66 ? L.trim : sleeve[k]) : (tt > 0.86 ? hand : sk), id, 1.2);
+        if (JOINTS) {   // v408: deltoid, elbow, fist and fingers (keepers: glove with a cuff)
+          const sh = J['sh' + sd], hd0 = ha, upd = vsub(eb, sh), skD = shade(sk, -0.1);
+          ellipsoid(R, sh, 4.3, 4.2, () => sleeve[k], id);                                                           // shoulder cap
+          ellipsoid(R, vadd(sh, vmul(upd, 0.4)), 3.7, 4.4, () => sleeve[k], id);                                     // biceps
+          ellipsoid(R, eb, 3.1, 3.0, () => (isGK ? sleeve[k] : sk), id);                                             // elbow
+          ellipsoid(R, vadd(eb, vmul(vsub(ha, eb), 0.28)), 3.2, 3.7, () => (isGK ? sleeve[k] : sk), id);             // forearm muscle
+          ellipsoid(R, hd0, isGK ? 3.0 : 2.6, isGK ? 3.0 : 2.8, () => hand, id);                                     // fist
+          if (HD) { const fd = vnorm(vsub(hd0, eb)), pp = V(-fd.y, fd.x, 0), fl = isGK ? 3.2 : 2.6, fr = isGK ? 0.95 : 0.7;
+            [-1.5, -0.5, 0.5, 1.5].forEach(o => capsule(R, vadd(hd0, vmul(pp, o * 0.62)), vadd(vadd(hd0, vmul(fd, fl - Math.abs(o) * 0.25)), vmul(pp, o * 0.78)), fr, fr * 0.9, () => hand, id));
+            capsule(R, hd0, vadd(vadd(hd0, vmul(fd, 1.4)), vmul(pp, (sd === 'L' ? 1 : -1) * 2.0)), fr * 1.15, fr, () => hand, id);
+            if (isGK) capsule(R, vadd(hd0, vmul(fd, -1.3)), vadd(hd0, vmul(fd, 0.2)), 2.4, 2.4, () => L.trim, id); }
+        }
         return;
       }
       capsule(R, J['sh' + sd], J['elbow' + sd], 2.25, 1.95, tt => isGK ? sleeve[k] : tt < 0.46 ? sleeve[k] : tt < 0.56 ? L.trim : sk, id);
@@ -1195,6 +1220,11 @@ window.RUT = window.RUT || {};
 
     // ---- neck, head, hair shell, ears, nose, face
     capsule(R, J.neck, view(vadd(S.neck, V(0, B.neck + 0.9, 0))), 2.05, 2.05, () => sk, ID.head);
+    if (JOINTS && r6) {   // v408: neck column and the slope of the trapezius into both shoulders
+      capsule(R, vadd(J.neck, V(0, -0.6, 0)), view(vadd(S.neck, V(0, B.neck + 1.4, 0))), 2.7, 2.4, () => sk, ID.head);
+      [1, -1].forEach(sg => ellipsoid(R, vadd(J.neck, vmul(view(V(sg * 3.6, -0.9, 0)), 1)), 3.5, 1.9, () => L.pat(0, 2, 'body'), ID.body));
+      ellipsoid(R, vadd(J.neck, V(0, -1.6, 0.6)), 4.4, 2.4, () => L.trim, ID.body);                                  // collar ring round the base of the neck
+    }
     const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: fr() * 0.16, bw: 0.034 + fr() * 0.034, mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 };   // v268: every player gets his own face proportions
     const hc = J.headC, hr = B.headR * (0.96 + FV.hw * 0.08), hry = hr * (1.02 + FV.hh * 0.08);   // v271 (JODIO): the old round head, with a little per-player width and height
     const hyaw = yaw + S.headYaw, hp = S.headPitch, ch = Math.cos(hyaw), sh = Math.sin(hyaw), cp = Math.cos(hp), sp = Math.sin(hp);
@@ -1216,7 +1246,8 @@ window.RUT = window.RUT || {};
     if (style !== 'bald') {                                                                  // hair volume above the scalp
       const grow = style === 'afro' ? 3.6 : style === 'curly' ? 1.8 : style === 'curlfade' ? 1.5 : style === 'dreads' ? 1.4 : style === 'buzz' ? 0.3 : style === 'fade' ? 0.5 : style === 'slick' ? 0.7 : 0.9;
       const c2 = style === 'afro' ? vadd(hc, V(0, 1.4, -0.3)) : style === 'curly' ? vadd(hc, V(0, 0.8, 0)) : hc;
-      if (hairVol) ellipsoid(R, c2, hr + grow, hry + grow, n => {
+      const hairSpec = JOINTS ? (n, c) => { if (!c) return c; const sp = -0.45 * n.x + 0.65 * n.y + 0.6 * n.z; return sp > 0.93 && c !== L.hairD ? shade(L.hairL, 0.14) : c; } : (n, c) => c;   // v408: glossy band where the light hits the top-left
+      if (hairVol) ellipsoid(R, c2, hr + grow + (JOINTS ? 0.25 : 0), hry + grow + (JOINTS ? 0.35 : 0), n => hairSpec(n, (() => {
         const l = toLocal(n);
         if (l.y <= hairline(style, l.z) + 0.08) return null;
         if (style === 'mohawk' && Math.abs(l.x) > 0.34) return null;
@@ -1226,9 +1257,22 @@ window.RUT = window.RUT || {};
           const v = Math.sin(cx + Math.sin(cy * 1.3)) * Math.sin(cy + Math.sin(cz * 1.7)) * Math.sin(cz + Math.sin(cx * 1.1));
           return v > 0.32 ? L.hairL : v < -0.3 || low ? L.hairD : L.hair; }
         if (style === 'dreads') { const a = Math.atan2(l.x, l.z), q = Math.sin(a * 11 + l.y * 2); return q > 0.55 ? L.hairL : q < -0.5 || low ? L.hairD : L.hair; }   // locs run down from the crown
+        if (JOINTS && (style === 'short' || style === 'long' || style === 'bun' || style === 'slick' || style === 'fade' || style === 'buzz')) {   // v408: strands fan out from the crown, darker at the roots, with locks of uneven width
+          const a = Math.atan2(l.x, l.z + 0.15), ph = Math.acos(Math.max(-1, Math.min(1, l.y)));
+          const q = style === 'slick' ? Math.sin(l.x * 26 + l.z * 3) : (style === 'long' || style === 'bun') ? Math.sin(l.x * 20 + Math.sin(l.y * 4) * 0.8) : Math.sin(a * 14 + Math.sin(ph * 6) * 1.5) * 0.7 + Math.sin(a * 31 + ph * 9) * 0.3;
+          if (style === 'buzz') return low ? L.hairD : q > 0.4 ? L.hair : L.hairD;
+          return low || q < -0.5 ? L.hairD : (q > 0.5 && l.y > 0.25 ? L.hairL : L.hair); }
         if (style === 'short' || style === 'long' || style === 'bun' || style === 'slick') { const q = Math.sin((style === 'slick' || style === 'bun' ? l.x * 3 + l.z * 18 : l.x * 22 + l.z * 4)); return l.y > 0.55 && q > 0.6 ? L.hairL : low || q < -0.75 ? L.hairD : L.hair; }   // strands
         return style === 'buzz' ? L.hairD : low ? L.hairD : L.hair;
-      }, ID.hair);
+      })()), ID.hair);
+      if (JOINTS && style !== 'mohawk' && style !== 'dreads') {   // v408: clumps break the smooth cap into hair: a fringe, tufts on top, sideburns and the nape
+        const tuft = (x, y, z, rx, ry, c) => ellipsoid(R, vadd(hc, vmul(toView(V(x, y, z)), hr)), rx, ry, n => (n.y > 0.35 ? c : (n.y < -0.3 ? L.hairD : L.hair)), ID.hair);
+        const bigHair = style === 'afro' || style === 'curly' || style === 'curlfade';
+        if (style === 'short' || style === 'slick') { [-0.52, -0.05, 0.46].forEach((x, i) => tuft(x, 0.86 - Math.abs(x) * 0.25, 0.32 + (i === 1 ? 0.1 : 0), 2.2, 1.7, i === 1 ? L.hairL : shade(L.hairL, -0.08))); tuft(0.15, 0.58, 0.84, 2.7, 1.2, L.hair); }
+        if (style === 'curly' || style === 'curlfade') [-0.6, -0.2, 0.25, 0.65].forEach((x, i) => tuft(x, 0.78 + (i % 2) * 0.1, 0.45 - Math.abs(x) * 0.25, 2.0, 1.9, i % 2 ? L.hairL : shade(L.hairL, -0.06)));
+        if (!bigHair && style !== 'buzz') [1, -1].forEach(sg => capsule(R, vadd(hc, vmul(toView(V(sg * 0.94, 0.12, 0.2)), hr)), vadd(hc, vmul(toView(V(sg * 0.9, -0.38, 0.32)), hr)), 1.0, 0.7, () => L.hairD, ID.hair));
+        if (style !== 'buzz' && style !== 'fade' && style !== 'long') ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.2, -0.8)), hr)), hr * 0.6, 2.0, () => L.hair, ID.hair);   // hair down the back of the neck
+      }
       if (style === 'bun') { ellipsoid(R, vadd(hc, vmul(toView(V(0, 0.95, -0.45)), hr)), 3.4, 3.1, () => L.hair, ID.hair); ellipsoid(R, vadd(hc, vmul(toView(V(0, 1.05, -0.4)), hr)), 2.0, 1.6, () => L.hairL, ID.hair); }   // top knot, seen from the front too
       if (style === 'mohawk') capsule(R, vadd(hc, vmul(toView(V(0, 0.95, 0.5)), hr)), vadd(hc, vmul(toView(V(0, 0.8, -0.7)), hr)), 1.7, 1.5, () => L.hairL, ID.hair);
       if (style === 'dreads') [-0.7, -0.35, 0, 0.35, 0.7].forEach(x => capsule(R, vadd(hc, vmul(toView(V(x, 0.2, -0.78)), hr)), vadd(hc, vmul(toView(V(x * 1.15, -1.1, -0.72)), hr)), 1.5, 1.2, () => L.hair, ID.hair));
@@ -1439,5 +1483,5 @@ window.RUT = window.RUT || {};
     return (figCache[key] = sprite(L, anim, t, yaw, 77 * 2.5 / BASE).toDataURL());   // v164: drawn at 2.5x so the card shows a smooth figure, not big pixels
   }
 
-  RUT.PixelArt = { setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
+  RUT.PixelArt = { setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
 })();
