@@ -3112,6 +3112,7 @@ window.RUT = window.RUT || {};
     if (ai && this.hx && !p.isGK && this.phase === 'play') {   // v413: people don't sprint three metres. He runs when it matters, jogs into place, and strolls when the ball is far away
       const db = dist(p, this.ball), urgent = sprint && !(db > 20 && d < 9); p._spr = urgent ? d > 1.6 : p._spr ? d > 3.5 : d > (db < 18 ? 5.5 : 9); p.sprinting = p._spr;
       if (!p._spr && !urgent) ease1 = db > 32 && d < 7 ? 0.5 : db > 20 && d < 5 ? 0.72 : 1;
+      if (!urgent && this.t - this.wonAt[1 - p.team] < 0.18 + 0.05 * (p.slot % 5)) ease1 *= 0.6;   // the ball has just been lost: it takes a beat to react
     } else p.sprinting = ai ? (sprint || (d > 2.5 && !p.isGK)) : sprint && p.stamina > 20;
     const max = (p.sprinting ? p.sprintMax : p.jogMax) * ease1 * clamp(d / 3, 0.25, 1);
     p.tx = dx / d * max; p.ty = dy / d * max;
@@ -4832,6 +4833,18 @@ void main(){
     if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 5; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     m.pose = pose;
+    // v413: moments that deserve their own body shape, layered on top of the animation (the pose stays continuous, so they flow in and out)
+    { const c = p.cool, b = this.ball, sm = q => q * q * (3 - 2 * q), kick = /^(shot|fk|volley)/.test(anim);
+      if (kick && b.last === p && !m.kk && c.kick > 0) { m.kk = 1; m.curl = Math.abs(b.spin || 0) > 0.6 || anim === 'fk' ? 1 : 0; m.high = b.vz > 6.5 ? 1 : 0; } else if (!kick) m.kk = 0;
+      const tg = { beat: (c.fooled > 0 || (c.stun > 0.05 && c.stun <= 0.5)) && !p.isGK ? 1 : 0, curl: kick && m.kk && m.curl ? 1 : 0, drive: kick && m.kk && !m.curl && !m.high ? 1 : 0, lift: kick && m.kk && m.high && !m.curl ? 1 : 0, sad: this.phase === 'goal' && this.goalTeam != null && this.goalTeam !== p.team && len(p.vx || 0, p.vy || 0) < 2 ? 1 : 0 };
+      const S = m.S || (m.S = { beat: 0, curl: 0, drive: 0, lift: 0, sad: 0 }); let any = 0; for (const n in S) { S[n] += (tg[n] - S[n]) * (1 - Math.exp(-dt / (n === 'sad' ? 0.35 : 0.07))); if (S[n] < 0.01) S[n] = 0; any += S[n]; }
+      if (any) { const q = PA.mixPose(pose, pose, 1), mir = anim.endsWith('_m') ? -1 : 1, u = clamp(t, 0, 1), th = sm(clamp((u - 0.42) / 0.4, 0, 1)), A = q.armL, C = q.armR; q.twist = q.twist || 0; q.roll = q.roll || 0; q.yaw = q.yaw || 0;
+        if (S.beat) { const k = S.beat, w = Math.sin(this.t * 9 + p.slot); q.footL.x += 3.4 * k; q.footR.x -= 3.4 * k; q.pelvis.y -= 2.6 * k; q.lean -= 0.16 * k; q.twist += 0.6 * k * (p.slot % 2 ? 1 : -1); q.head.down += 0.35 * k; A.roll += (0.75 + 0.15 * w) * k; C.roll += (0.75 - 0.15 * w) * k; }      // sent the wrong way or nutmegged: legs apart, arms out, looking round for the ball
+        if (S.curl) { const k = S.curl; q.roll += mir * 0.3 * k; q.lean -= 0.1 * k; q.yaw += mir * (0.38 - 0.75 * th) * k; q.twist -= mir * 0.4 * th * k; q.pelvis.x += mir * 1.5 * k; (mir > 0 ? A : C).roll += 0.7 * k; (mir > 0 ? C : A).pitch -= 0.45 * th * k; }   // curler: body tilted away, hips open, the foot wraps across
+        if (S.drive) { const k = S.drive; q.lean += 0.2 * k; q.head.down += 0.25 * k; q.twist += mir * 0.3 * th * k; q.pelvis.y -= 0.8 * k; q.pelvis.z = (q.pelvis.z || 0) + 2.4 * th * k; }                    // driven: chest over the ball, falling through it
+        if (S.lift) { const k = S.lift; q.lean -= 0.22 * k; A.roll += 0.4 * k; C.roll += 0.4 * k; q.head.down -= 0.4 * th * k; }                                                             // lifted: leaning back under it
+        if (S.sad) { const k = S.sad, v = p.slot % 3; q.head.down += 0.75 * k; q.lean += 0.12 * k; if (v === 0) { A.roll += 0.5 * k; C.roll += 0.5 * k; A.elbow += 1.5 * k; C.elbow += 1.5 * k; } else if (v === 1) { A.pitch += 2.3 * k; C.pitch += 2.3 * k; A.elbow += 1.1 * k; C.elbow += 1.1 * k; } }   // conceding: heads drop, hands on hips or on the head
+        pose = q; } }
     // weight: he leans into a turn, forward as he pushes off and back as he brakes, with the hips and shoulders working against each other
     { const vx = p.vx || 0, vy = p.vy || 0, k = 1 - Math.exp(-dt / 0.11); if (m.vx == null) { m.vx = vx; m.vy = vy; m.ax = m.ay = 0; }
       if (dt > 0) { m.ax += (clamp((vx - m.vx) / dt, -14, 14) - m.ax) * k; m.ay += (clamp((vy - m.vy) / dt, -14, 14) - m.ay) * k; } m.vx = vx; m.vy = vy;

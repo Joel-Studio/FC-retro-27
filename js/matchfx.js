@@ -60,6 +60,9 @@ window.RUT = window.RUT || {};
     if (m.over && !S.over) { S.over = true; play('whistle', 3); play('roar', 0, 0.8); }
     S.c = cur; S.fouls = fouls; S.saves = saves; S.posts = posts; S.sc = goals;
     const a = audio(); if (a) { if (!S.cr) S.cr = crowd(a); const W = m.pw || (m.cfg && m.cfg.pw) || 120, near = 1 - Math.min(1, Math.min(b.x, Math.abs(W - b.x)) / 32); if (!S.nx || now > S.nx) { S.nx = now + 120; S.cr.g.gain.setTargetAtTime(0.2 + 0.2 * near + 0.34 * S.h / 100, a.c.currentTime, 0.5); } if (S.h > 70 && now > S.chant) { S.chant = now + 7000 + Math.random() * 5000; play('chant'); } }
+    // --- goal: confetti in the scorers' colours
+    if (goals > (S.g0 == null ? goals : S.g0)) { const K = (m.teams[m.goalTeam] || m.teams[0]).kit, n = window.RUT_LITE ? 50 : 110; S.cf = Array.from({ length: n }, (_, i) => ({ x: Math.random() * VW, y: -Math.random() * VH * 0.7, v: 45 + Math.random() * 55, a: Math.random() * 6, c: [K[0], K[1], '#FFE45C', '#ffffff'][i % 4] })); S.ct = 4.5; } S.g0 = goals;
+    if (S.cf && S.ct > 0) { S.ct -= dt; ctx.save(); ctx.globalAlpha = Math.min(1, S.ct); for (const q of S.cf) { q.y += q.v * dt; q.a += dt * 5; ctx.fillStyle = q.c; ctx.fillRect(q.x + Math.sin(q.a) * 5, q.y, 1 + 2.4 * Math.abs(Math.cos(q.a)), 3); } ctx.restore(); }
     // --- the bar, under the clock
     S.shown += (S.h - S.shown) * (1 - Math.exp(-dt * 9)); S.flash = Math.max(0, S.flash - dt);
     const x = 8, y = VH * 0.079, w = 74, hot = S.shown > 70, tier = S.shown > 70 ? 'ON FIRE' : S.shown > 38 ? 'BUZZING' : 'HYPE';
