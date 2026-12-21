@@ -29,7 +29,68 @@
     const by = (n) => layers[n];
     const sole = {};
     for (const side of ['left', 'right']) { const b = by(side + 'Boot'); sole[side + 'Boot'] = [[b.x + b.w * 0.22, b.y + b.h - 1], [b.x + b.w * 0.82, b.y + b.h - 1]]; }
-    return { meta, layers, order: meta.order, sole, W: meta.width, H: meta.height, scratch: {} };
+    const model = { meta, layers, order: meta.order, sole, W: meta.width, H: meta.height, scratch: {} };
+    if (!meta.view && !meta.noUnder) { try { Rig.fillUnder(model); } catch (e) { model.underErr = String(e); } }
+    return model;
+  };
+
+  /* v405 "under-arm fill". The supplied art is cut into a straight torso strip and a straight pelvis strip; the shirt and shorts that sit UNDER the arms were never drawn
+   * (the arms covered them). As soon as an arm swings off the body a slit opened and the outline pass filled it black. Here, once per model, each row of the torso / pelvis
+   * layer is widened sideways to the rest silhouette's edge with its own fabric colour (median of the 3 nearest non-outline pixels, a touch darker as it is in shade).
+   * At rest the arms cover it exactly, in motion it closes the gap. Works on every one of the 484 packs, no re-cut needed. */
+  Rig.fillUnder = function (model) {
+    const W = model.W, H = model.H, L = model.layers, A = model.meta.anchors, waistY = A.waist[1];
+    const mask = Rig.createCanvas(W, H), mg = mask.getContext('2d'); for (const n of model.order) { const l = L[n]; if (l.img) mg.drawImage(l.img, l.x, l.y); }
+    const md = mg.getImageData(0, 0, W, H).data, solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && md[(y * W + x) * 4 + 3] > 100;
+    const thighTop = Math.min(L.leftThigh ? L.leftThigh.y : 1e9, L.rightThigh ? L.rightThigh.y : 1e9);
+    for (const n of ['torso', 'pelvis']) {   // torso: the shirt under the arms. pelvis: the hip part of the shorts under the hands (the arm layers carry those pixels, so an arm that swings away left a hole)
+      const l = L[n]; if (!l || !l.img) continue; const isT = n === 'torso', CAP = isT ? Math.max(4, Math.round(l.w * 0.115)) : 26, minLum = isT ? 70 : 38;
+      const lc = Rig.createCanvas(l.w, l.h), lg = lc.getContext('2d'); lg.drawImage(l.img, 0, 0); const ld = lg.getImageData(0, 0, l.w, l.h).data;
+      const rowExt = (y) => { let a = -1, b = -1; for (let x = 0; x < l.w; x++) if (ld[(y * l.w + x) * 4 + 3] > 100) { if (a < 0) a = x; b = x; } return a < 0 ? null : [a, b]; };
+      let fullA = 1e9, fullB = -1; if (!isT) for (let y = 0; y < l.h; y++) if (l.y + y >= thighTop) { const e = rowExt(y); if (e) { fullA = Math.min(fullA, e[0]); fullB = Math.max(fullB, e[1]); } }   // the shorts' full width, seen where the thighs start
+      const ext = []; let nl = 0, nr = 0;                                   // per row: how far to widen on the left / right
+      for (let y = 0; y < l.h; y++) {
+        const gy = l.y + y, e0 = rowExt(y);
+        if (!e0 || gy >= (isT ? waistY : thighTop) || (!isT && gy < waistY)) { ext.push(null); continue; }
+        const a = e0[0], b = e0[1]; let el = 0, er = 0;
+        if (isT) { while (el < CAP && solid(l.x + a - 1 - el, gy)) el++; while (er < CAP && solid(l.x + b + 1 + er, gy)) er++; }
+        else { el = Math.min(CAP, Math.max(0, a - fullA)); er = Math.min(CAP, Math.max(0, fullB - b)); }
+        ext.push({ a, b, el, er }); if (el > nl) nl = el; if (er > nr) nr = er;
+      }
+      if (!nl && !nr) continue;
+      const nw = l.w + nl + nr, nc = Rig.createCanvas(nw, l.h), ng = nc.getContext('2d'); ng.drawImage(l.img, nl, 0);
+      const nid = ng.getImageData(0, 0, nw, l.h), nd = nid.data;
+      const pick = (y, x0, dir) => { // median colour of the 3 nearest opaque, non-outline pixels walking inward from x0
+        const c = []; for (let x = x0; x >= 0 && x < l.w && c.length < 3; x += dir) { const i = (y * l.w + x) * 4; if (ld[i + 3] > 100 && (ld[i] + ld[i + 1] + ld[i + 2]) / 3 > minLum) c.push([ld[i], ld[i + 1], ld[i + 2]]); }
+        if (!c.length) return null; const m = k => c.map(v => v[k]).sort((p, q) => p - q)[c.length >> 1]; return [m(0) * 0.88, m(1) * 0.88, m(2) * 0.88];
+      };
+      const colL = [], colR = [];   // fill colours per row, then a 7-row vertical average so the fabric's shading does not band
+      for (let y = 0; y < l.h; y++) { const e = ext[y]; colL.push(e && e.el ? pick(y, e.a, 1) : null); colR.push(e && e.er ? pick(y, e.b, -1) : null); }
+      const sm = (col, y) => { let r = 0, g = 0, b = 0, n = 0; for (let k = -3; k <= 3; k++) { const c = col[y + k]; if (c) { r += c[0]; g += c[1]; b += c[2]; n++; } } return n ? [r / n, g / n, b / n] : null; };
+      for (let y = 0; y < l.h; y++) { const e = ext[y]; if (!e) continue;
+        const cl = e.el ? sm(colL, y) : null, cr = e.er ? sm(colR, y) : null;
+        for (let k = 1; k <= e.el && cl; k++) { const i = (y * nw + (nl + e.a - k)) * 4; nd[i] = cl[0]; nd[i + 1] = cl[1]; nd[i + 2] = cl[2]; nd[i + 3] = 255; }
+        for (let k = 1; k <= e.er && cr; k++) { const i = (y * nw + (nl + e.b + k)) * 4; nd[i] = cr[0]; nd[i + 1] = cr[1]; nd[i + 2] = cr[2]; nd[i + 3] = 255; }
+      }
+      ng.putImageData(nid, 0, 0); l.img = nc; l.x -= nl; l.w = nw; l.filled = [nl, nr];
+    }
+    // The forearm layers of short-sleeve players also carry a rectangular block of the shirt hem and the shorts beside the fist (the slicer cut a straight column). It flew off with the
+    // hand in every run and shot frame as a grey box. The shorts / shirt under the hand are redrawn above (pelvis fill), so drop everything in the layer that is not skin or outline.
+    // Long sleeves (a layer that is mostly cloth) and goalkeepers are left alone.
+    if (!model.meta.gk) for (const n of ['leftForearm', 'rightForearm']) {
+      const l = L[n]; if (!l || !l.img) continue; const c = Rig.createCanvas(l.w, l.h), g = c.getContext('2d'); g.drawImage(l.img, 0, 0); const im = g.getImageData(0, 0, l.w, l.h), d = im.data, N = l.w * l.h;
+      const cloth = new Uint8Array(N); let op = 0, cl = 0;
+      for (let k = 0; k < N; k++) { const i = k * 4; if (d[i + 3] < 100) continue; op++; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if ((mx ? (mx - mn) / mx : 0) <= 0.24 && lum >= 44) { cloth[k] = 1; cl++; } }
+      if (!op || cl / op >= 0.6 || cl / op < 0.1) continue;
+      for (let k = 0; k < N; k++) if (cloth[k]) d[k * 4 + 3] = 0;
+      const seen = new Uint8Array(N), stk = new Int32Array(N); let best = null;                    // keep only the biggest connected piece (drops loose outline slivers of the removed block)
+      for (let s0 = 0; s0 < N; s0++) { if (seen[s0] || d[s0 * 4 + 3] < 100) continue; const comp = []; let sp = 0; stk[sp++] = s0; seen[s0] = 1;
+        while (sp) { const q = stk[--sp]; comp.push(q); const x = q % l.w, y = (q / l.w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= l.w || yy >= l.h) continue; const r = yy * l.w + xx; if (!seen[r] && d[r * 4 + 3] >= 100) { seen[r] = 1; stk[sp++] = r; } } }
+        if (!best || comp.length > best.length) best = comp; }
+      if (!best) continue; const keep = new Uint8Array(N); for (const q of best) keep[q] = 1; for (let k = 0; k < N; k++) if (!keep[k]) d[k * 4 + 3] = 0;
+      g.putImageData(im, 0, 0); l.img = c; l.trimmed = true;
+    }
+    return model;
   };
 
   /* pose: {dx,dy,air, rot:{layer:rad}, sy:{layer:k}, plant:'both'|'leftBoot'|'rightBoot'|'none'}

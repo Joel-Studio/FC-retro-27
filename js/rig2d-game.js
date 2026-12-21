@@ -12,7 +12,7 @@
   const G = RUT.Rig2DGame = { on: true, ready: 0, stats: { bakes: 0, hits: 0, fails: 0, ms: 0, maxMs: 0 } };
   try { G.on = localStorage.getItem('rut_rig2d') !== '0'; } catch (e) { /* storage blocked: keep on */ }
   let index = null, indexState = 0;                                   // 0 not asked, 1 loading, 2 ready, 3 failed
-  const models = {}, cache = new Map();
+  const models = {}, cache = new Map(); G.models = models;
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
   function loadIndex() {
     if (indexState) return; indexState = 1;
@@ -70,9 +70,9 @@
       const spec = kitOf(L); if (vm && yaw < 0) spec._m = true;                          // mirrored sprites carry a mirrored number so it reads correctly
       const kk = 'k' + hash(JSON.stringify(spec)), key = id + '|' + (vm ? 'v|' : '') + anim + '|' + ph + '|' + ty + '|' + H + '|' + kk;
       let c = cache.get(key); if (c) { cache.delete(key); cache.set(key, c); G.stats.hits++; return c; }
-      const o = { speed: anim === 'jog' ? 0.6 : 0.5, foot: /_m$/.test(anim) ? 'left' : 'right', seed: id };
+      const o = { speed: anim === 'jog' ? 0.6 : 0.5, foot: /_m$/.test(anim) ? 'left' : 'right', seed: id }; if (vm) o.legs = [39, 58];
       const pose = window.Rig2DPoses.get(name, ph / STEPS, o);
-      const tb = performance.now(); const f = window.Rig2D.bake(vm || st.m, pose, { height: H, yaw: ty * Math.PI / steps, kit: kk, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 });
+      const tb = performance.now(); const f = window.Rig2D.bake(vm || st.m, pose, { height: H, yaw: ty * Math.PI / steps, kit: kk, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0.10 });
       const dt = performance.now() - tb; G.stats.ms += dt; if (dt > G.stats.maxMs) G.stats.maxMs = dt; c = f.canvas; c.ox = Math.round(f.ox); c.oy = Math.round(f.oy); c.rig = true;
       cache.set(key, c); G.stats.bakes++; if (cache.size > CAP) cache.delete(cache.keys().next().value);
       return c;
@@ -93,8 +93,8 @@
     const PA = RUT.PixelArt, L = PA.lookFor(card.name, RUT.DB.kitFor(card.club), gk, 0, { club: card.club, number: card.details && card.details.number, strength: card.sub && card.sub.strength });
     const spec = kitOf(L), key = id + '|' + (vm ? 'v|' : '') + pz[0] + '|' + hash(JSON.stringify(spec));
     let u = figs.get(key); if (u) return u;
-    const o = { speed: 0.5, foot: 'right' }, pose2 = window.Rig2DPoses.get(pz[0], pz[1], o);
-    const f = window.Rig2D.bake(vm || st.m, pose2, { height: pz[0] === 'celebrate' ? 78 : 96, yaw: vm ? 0.7 : 0.44, kit: 'c' + key, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0 }), c = document.createElement('canvas');
+    const o = { speed: 0.5, foot: 'right' }; if (vm) o.legs = [39, 58]; const pose2 = window.Rig2DPoses.get(pz[0], pz[1], o);
+    const f = window.Rig2D.bake(vm || st.m, pose2, { height: pz[0] === 'celebrate' ? 78 : 96, yaw: vm ? 0.7 : 0.44, kit: 'c' + key, kitSpec: spec, isGK: gk, rim: vm ? 0.12 : 0.10 }), c = document.createElement('canvas');
     const SQ = 112; c.width = c.height = SQ * 2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;                  // the card frame is square: feet on the bottom line, figure centred
     x.drawImage(f.canvas, Math.round(SQ / 2 - f.ox) * 2, Math.round(SQ - 5 - f.oy) * 2, f.canvas.width * 2, f.canvas.height * 2);
     figs.set(key, u = c.toDataURL()); return u;

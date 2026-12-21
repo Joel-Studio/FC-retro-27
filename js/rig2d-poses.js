@@ -51,7 +51,7 @@
   };
   const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
   const per = (arr, p) => { const n = arr.length, x = ((p % 1) + 1) % 1 * n, i = Math.floor(x), t = x - i; return cr(arr[(i - 1 + n) % n], arr[i % n], arr[(i + 1) % n], arr[(i + 2) % n], t); };
-  const L1 = 39, L2 = 58;   // reference thigh/shin lengths in rest px (art 256 px tall); scaled by the rig for other sizes
+  let L1 = 40, L2 = 45;   // reference thigh/shin lengths in rest px (art 256 px tall); scaled by the rig for other sizes. v405: o.legs = [thigh, shin] overrides per model (the view rig uses 39/58)
   const footZ = (hip, knee) => L1 * Math.sin(hip) - L2 * Math.sin(-hip + knee);   // forward position of the ankle relative to the hip (body frame)
   P.table = T;
   /** Speed contract: distance the body travels per gait cycle, in standing-heights (so the engine can set phase rate = speed / strideLen). */
@@ -88,7 +88,7 @@
   P.contact = { shoot: 0.5, pass: 0.46, 'through-pass': 0.46, lob: 0.5, header: 0.55, tackle: 0.4, 'first-touch': 0.35, dribble: 0.25 };
 
   P.get = function (name, t, o) {
-    o = o || {}; const sp = clamp(o.speed === undefined ? 0.5 : o.speed, 0, 1);
+    o = o || {}; if (o.legs) { L1 = o.legs[0]; L2 = o.legs[1]; } else { L1 = 40; L2 = 45; } const sp = clamp(o.speed === undefined ? 0.5 : o.speed, 0, 1);
     switch (name) {
       case 'idle': { // v404: breathing, weight shift, a head look, a foot adjust and a relaxed arm sway; the variant and phase come from the player's id so a team does not move in unison
         const sd = hashSeed(o.seed), v = sd % 3, tt = (t + ((sd >> 3) % 100) / 100) % 1, p = base(), r = p.rot, TW = TAU;

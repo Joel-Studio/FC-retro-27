@@ -7,13 +7,13 @@
  *   - heads:  the player's OWN supplied head at the front and 3/4 views (identity), the kit's per-player hairstyle head at side / rear (so Haaland's bun, etc.).
  *   - solver: DELTA formulation. A layer keeps its drawn pose at its sector centre yaw; the pose only adds the change of the projected bone
  *     (translation, rotation, length) between the sector centre and the real yaw. At rest, at any sector centre, the art is untouched.
- * Switch off: localStorage.rut_view = '0'  -> the v403 front-art rig is used.
+ * v405: OFF by default (the players' own supplied art on the v403 rig is the default). Switch ON: localStorage.rut_view = '1'.
  * ========================================================================== */
 (function () {
   'use strict';
   const RUT = window.RUT = window.RUT || {};
   const RV = RUT.RigView = window.RigView = { on: true, stats: { models: 0, fails: 0, loads: 0 } };
-  try { RV.on = localStorage.getItem('rut_view') !== '0'; } catch (e) { /* storage blocked: stay on */ }
+  try { RV.on = localStorage.getItem('rut_view') === '1'; } catch (e) { /* storage blocked: stay off */ }
   const ROOT = window.RUT_VIEW_ROOT || ((window.RUT_RIG_ROOT || 'assets/rig/') + 'v2/');
   const B64 = !!window.RUT_RIG_B64;
   const ANG = ['front', 'frontRight', 'right', 'rearRight', 'rear'], SECT = Math.PI / 4;

@@ -22,14 +22,15 @@
   function toCanvas(img, w, h) { const c = root.Rig2D.createCanvas(w, h), g = c.getContext('2d'); g.drawImage(img, 0, 0); return c; }
 
   // classification codes: 0 none/skin, 1 jersey, 2 shorts, 3 socks, 4 boots, 5 gloves
+  classify.hem = 1e9;
   function classify(name, d, i, gy, wristY, isGK) {
     const a = d[i + 3]; if (a < 30) return 0;
     const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mn === mx ? 0 : (mx - mn) / mx, lum = 0.299 * r + 0.587 * g + 0.114 * b;
     if (sat > 0.24) return 0;
     if (name === 'head') return 0;
-    if (name === 'torso') return lum > 118 ? 1 : 0;
-    if (/UpperArm$/.test(name)) return lum > 118 ? 1 : 0;
-    if (/Forearm$/.test(name)) return isGK && lum > 118 ? (gy > wristY - 5 ? 5 : 1) : 0;
+    if (name === 'torso') return lum > 118 ? 1 : (gy >= classify.hem ? 2 : 0);   // v405: the torso strip runs down into the top of the shorts; its dark pixels below the waist are shorts, not shirt
+    if (/UpperArm$/.test(name)) return lum > 118 ? 1 : (gy >= classify.hem && lum > 44 ? 2 : 0);   // v405: arm layers that overlap the hip also carry grey shorts pixels
+    if (/Forearm$/.test(name)) return isGK && lum > 118 ? (gy > wristY - 5 ? 5 : 1) : (gy >= classify.hem && lum > 44 && lum < 150 ? 2 : 0);
     if (name === 'pelvis') return lum < 150 ? 2 : (lum > 150 ? 1 : 0);
     if (/Thigh$/.test(name)) return lum < 150 ? 2 : (lum > 190 ? 3 : 0);
     if (/Shin$/.test(name)) return lum > 118 ? 3 : 0;
@@ -131,7 +132,7 @@
   K.ensure = function (model, key, spec, opts) {
     K.absorbShorts(model); model.kits = model.kits || {}; if (model.kits[key]) return model.kits[key];
     spec = spec || {}; opts = opts || {};
-    const A = model.meta.anchors, H = model.H, W = model.W, isGK = !!opts.isGK;
+    const A = model.meta.anchors, H = model.H, W = model.W, isGK = !!opts.isGK; classify.hem = A.waist ? A.waist[1] - 1 : 1e9;
     const tl = model.layers.torso, nx = A.neck[0];
     const ctx = { H, W, nx, tx0: A.leftShoulder[0] - 0.06 * W, tw: (A.rightShoulder[0] - A.leftShoulder[0]) + 0.12 * W, ty0: tl.y };
     const col = { j: hex(spec.jersey || '#ffffff'), j2: hex(spec.jersey2 || spec.jersey || '#ffffff'), s: spec.shorts ? hex(spec.shorts) : null, k: spec.socks ? hex(spec.socks) : null, b: spec.boots ? hex(spec.boots) : null, g: spec.gloves ? hex(spec.gloves) : null };

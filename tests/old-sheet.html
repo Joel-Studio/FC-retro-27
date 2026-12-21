@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#2f6b35">
+<canvas id="c"></canvas>
+<script src="../js/potw_data.js"></script><script src="../js/nl_data.js"></script><script src="../js/season_data.js"></script><script src="../js/futurestar_data.js"></script>
+<script src="../js/database.js"></script><script src="../js/looks_real.js"></script><script src="../js/looks_desc.js"></script><script src="../js/pixelart.js"></script>
+<script src="../js/version.js"></script>
+<script>window.RUT_RIG_ROOT='../assets/rig/';</script><script src="../js/rig2d.js"></script><script src="../js/rig2d-poses.js"></script><script src="../js/rig2d-kit.js"></script><script src="../js/rig2d-view.js"></script><script src="../js/rig2d-game.js"></script>
+<script>
+// v405 contact sheet for the default (v403 own-art) rig: rows = players, columns = yaw x time.  ?ids=p001,p043&anim=jog&t=0,.25,.5,.75&yaws=0,45,90,135,180&scale=1.3&s=3
+const q = new URLSearchParams(location.search), ids = (q.get('ids') || 'p001,p043,p045').split(','), anim = q.get('anim') || 'idle', ts = (q.get('t') || '0').split(',').map(Number);
+const yaws = (q.get('yaws') || '0,45,90,135,180,-90').split(',').map(Number), scale = +(q.get('scale') || 1.3), S = +(q.get('s') || 3), H = Math.round(scale * 56 / 2) * 2;
+const RUT = window.RUT, G = RUT.Rig2DGame, cols = yaws.length * ts.length, cw = (H * 0.9 | 0) + 14, ch = H + 18;
+const cv = document.getElementById('c'); cv.width = cols * cw * S; cv.height = ids.length * ch * S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+const PA = RUT.PixelArt; let tries = 0;
+(function go() {
+  g.clearRect(0, 0, cv.width, cv.height); let hold = 0, miss = 0;
+  ids.forEach((id, r) => { const card = RUT.DB.byId[id] || RUT.DB.players.find(c => c.id === id); if (!card) { miss++; return; } const gk = card.position === 'GK';
+    const L = PA.lookFor(card.name, RUT.DB.kitFor(card.club), gk, 0, { club: card.club, number: card.details && card.details.number, strength: card.sub && card.sub.strength }); let c = 0;
+    for (const t of ts) for (const y of yaws) { const f = G.sprite({ card, isGK: gk }, L, anim, t, y * Math.PI / 180, scale); if (!f) { miss++; c++; continue; } if (f.width === 2) { hold++; c++; continue; }
+      g.drawImage(f, Math.round((c * cw + cw / 2 - f.ox) * S), Math.round((r * ch + H + 8 - f.oy) * S), f.width * S, f.height * S); c++; } });
+  if ((hold || (miss && tries < 40)) && tries++ < 300) return setTimeout(go, 60);
+  document.title = 'done hold=' + hold + ' miss=' + miss + ' fails=' + G.stats.fails + ' err=' + (G.lastError || '').slice(0, 80);
+})();
+</script>
