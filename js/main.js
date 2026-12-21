@@ -94,6 +94,7 @@
     const kit = DB.kitFor(c.club), PA = RUT.PixelArt;
     const bg = posterBg(kit);
     const pose = sig ? (sig.aura === 'lightning' ? 'cross' : ['zen', 'wings', 'samba', 'stars', 'ballon'].includes(sig.aura) ? 'up' : 'idle') : 'idle';
+    if (c.promo === 'pfty') return pftyCard(c, o, PA.cardFigure(c, pose), v, L, chem);   // v410: Players of the Year cards use the Claude Design card (css/pfty.css)
     // v168: the card is a real 3D slab: the face, eight edge layers behind it and a back plate (css .c3d)
     return `<div class="c3d ${o.mini ? 'mini' : ''} r-${frameOf(c)} ${c.bdorRank ? 'bd' + (c.bdorRank <= 3 ? '3' : c.bdorRank <= 10 || c.bdorRank > 30 ? '10' : '30') : c.award ? 'bd10' : ''}"><div class="card pxc ${o.mini ? 'mini' : ''} r-${frameOf(c)} ${c.bdorRank ? 'bd' + (c.bdorRank <= 3 ? '3' : c.bdorRank <= 10 || c.bdorRank > 30 ? '10' : '30') : c.award ? 'bd10' : ''} ${c.rare ? 'rare' : ''} ${sig ? 'sig sig-' + sig.aura : ''} ${o.sel ? 'sel' : ''}" ${o.attrs || ''} title="${esc(c.name)}" style="--bg:${bg};${sig ? '--sig:' + sig.color : ''}">
       <div class="c-shine"></div>${c.bdorRank ? `<div class="c-bdr"><i>&#9733;</i><b>${c.bdorRank > 30 ? 'HM' : '#' + c.bdorRank}</b><u>${c.bdorRank <= 3 ? 'TOP 3' : c.bdorRank <= 10 ? 'TOP 10' : c.bdorRank > 30 ? 'HONOR' : '2026'}</u></div><div class="c-bdlaurel"></div>` : ''}${c.award ? `<div class="c-bdr" title="${esc(c.award)}"><i>&#9733;</i><b style="font-size:.8em">${esc(c.awardShort)}</b><u>AWARD</u></div><div class="c-bdlaurel"></div>` : ''}${c.cl ? `<div class="c-cl ${c.cl.pct < 0 ? 'neg' : ''}" title="Champions League form: ${c.cl.pct > 0 ? '+' : ''}${c.cl.pct}% (base ${c.cl.base})"><i>&#9733;</i><b>${c.cl.pct > 0 ? '+' : ''}${c.cl.pct}%</b></div>` : ''}${sig ? '<div class="c-aura"></div>' : ''}
@@ -107,6 +108,29 @@
       ${o.tag ? `<div class="c-tag">${esc(o.tag)}</div>` : ''}${o.offpos ? '<div class="offpos">OUT OF POS</div>' : ''}${chem}
     </div>${C3D_LAYERS}${c.promo === 'toty' || c.promo === 'tots' ? C3D_GHOST : ''}${c.promo === 'pfty' && !o.mini ? PFTY_VFX : ''}</div>`;
   }
+  /** v410 (JODIO): the Players of the Year card, built from the PFTY design made on the Claude Design canvas: blue lightning frame, corona ring,
+      the player's in-game figure, name, six stats, 4 PlayStyles+ on the left and 2 Gametraits+ on the right. Sizes are in cqw, so it scales with the card. */
+  function pftyCard(c, o, fig, v, L, chem) {
+    const m = o.mini ? ' mini' : '', w = String(c.name).trim().split(/\s+/); let k = w.length > 1 ? w.length - 1 : 0; if (k > 0 && w[k].length <= 3) k--; while (k > 0 && /^(van|von|de|di|da|dos|del|der|le|la)$/i.test(w[k - 1])) k--;
+    const big = w.slice(k).join(' ').toUpperCase(), first = w.slice(0, k).join(' ').toUpperCase();
+    const ns = big.length > 11 ? 8.6 : big.length > 8 ? 10.2 : 11.6, nat = String(c.nation || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), tag = o.tag || c.pftyCeleb || '';
+    const gt = !o.mini && RUT.GT ? RUT.GT.of(c) : [], ps = !o.mini && RUT.PSIcon ? (c.playStyles || []).filter(n => /\+$/.test(n)).slice(0, 4) : [];
+    const fx = o.mini ? '' : PFTY_FACE_FX;
+    return `<div class="c3d${m} r-pfty"><div class="card pxc${m} r-pfty rare${o.sel ? ' sel' : ''}" ${o.attrs || ''} title="${esc(c.name)}"><div class="pf-in">
+      <i class="pf-grid"></i><i class="pf-oct"></i><i class="pf-cor pa"></i>${fx}
+      <div class="pf-l"><b class="pf-ovr">${c.rating}</b><i class="pf-pos">${c.position}</i><u></u><span class="pf-nat"><i style="${flagCSS(c.nation)}"></i>${esc(nat)}</span></div>
+      <div class="pf-r"><b>PFTY</b><i>MMXXVII</i>${tag ? `<u>${esc(tag)}</u>` : ''}</div>
+      <div class="pf-fig pa"><img src="${fig}" alt="" draggable="false"></div><i class="pf-shadow"></i>
+      <div class="pf-first">${esc(first)}</div><div class="pf-last" style="font-size:${ns}cqw">${esc(big)}</div><div class="pf-club">${esc(String(c.club || '').toUpperCase())}</div>
+      <div class="pf-st">${v.map((x, i) => `<span><i>${L[i]}</i><b>${x}</b></span>`).join('')}</div><div class="pf-lbl">PLAYERS OF THE YEAR</div>
+      ${ps.length ? `<div class="pf-ps">${ps.map(n => `<img src="${RUT.PSIcon.url(n, true, 'pfty')}" alt="" title="${esc(n)}" draggable="false">`).join('')}</div>` : ''}${gt.length ? `<div class="pf-gt">${gt.map(g => `<img src="${RUT.GT.url(g.k, g.lv > 1)}" alt="" title="${esc(RUT.GT.BY[g.k].name + (g.lv > 1 ? '+' : ''))}" draggable="false">`).join('')}</div>` : ''}
+      <i class="pf-scanl"></i>${o.mini ? '' : '<i class="pf-scan pa"></i><i class="pf-shine pa"></i>'}
+    </div>${o.offpos ? '<div class="offpos">OUT OF POS</div>' : ''}${chem}</div>${C3D_LAYERS}${o.mini ? '' : PFTY_VFX}</div>`;
+  }
+  const PFTY_FACE_FX = '<i class="pf-r1 pa"></i><i class="pf-r2 pa"></i>'
+    + '<svg class="pf-bolts pa" aria-hidden="true" viewBox="0 0 294 444" preserveAspectRatio="none"><polyline points="0,206 26,222 16,236 44,256 34,268 62,292" fill="none" stroke="#f0f9ff" stroke-width="2"/><polyline points="26,222 8,248 20,256 4,284" fill="none" stroke="#9fd4ff" stroke-width="1.1"/><polyline points="294,214 268,230 278,244 250,262 260,274 232,298" fill="none" stroke="#f0f9ff" stroke-width="2"/><polyline points="268,230 286,256 274,264 290,292" fill="none" stroke="#9fd4ff" stroke-width="1.1"/><polyline points="147,0 141,22 153,32 137,58" fill="none" stroke="#f0f9ff" stroke-width="1.6"/></svg>'
+    + '<svg class="pf-pix pa" aria-hidden="true" viewBox="0 0 294 444" preserveAspectRatio="none" shape-rendering="crispEdges"><polygon points="30,168 50,168 44,200 56,200 30,252 36,214 24,214" fill="#e6f6ff"/><polygon points="264,176 244,176 250,208 238,208 264,260 258,222 270,222" fill="#e6f6ff"/><polygon points="35,174 45,174 41,196 49,196 35,230 38,210 30,210" fill="#4fb4ff"/><polygon points="259,182 249,182 253,204 245,204 259,238 256,218 264,218" fill="#4fb4ff"/></svg>'
+    + '<i class="pf-sp s1 pa"></i><i class="pf-sp s2 pa"></i><i class="pf-sp s3 pa"></i><i class="pf-sp s4 pa"></i>';
   const C3D_LAYERS = '<i class="c3l"></i>'.repeat(8) + '<b class="c3d-back"></b>', C3D_GHOST = '<b class="c3d-ghost"></b>';
   const PFTY_VFX = '<b class="pfv pfv-aura"></b><b class="pfv pfv-ring"></b><b class="pfv pfv-bolt l"></b><b class="pfv pfv-bolt r"></b><b class="pfv pfv-sp s1"></b><b class="pfv pfv-sp s2"></b><b class="pfv pfv-sp s3"></b><b class="pfv pfv-sp s4"></b>';   // v409: Players of the Year VFX outside the card (css/pfty.css)   // v258: Team of the Year / Season cards also carry a faint second slab behind the front one
 

@@ -1,26 +1,62 @@
-/* v409 (JODIO): PLAYERS OF THE YEAR — card face (Eclipse x Arcade), 3D sway, VFX outside the card, pack art, opening scenes and walkout. */
+/* v409-410 (JODIO): PLAYERS OF THE YEAR — card face (the Claude Design Eclipse x Arcade card), 3D sway, VFX outside the card, pack art, opening scenes and walkout. */
 
-/* ---------- the card face ---------- */
-.card.r-pfty, .card.fc.r-pfty, .card.pxc.r-pfty { --c1: #0d3487; --c2: #061a52; --c3: #020a26; --ct: #ffffff; --frame: #4fb4ff; --frame2: #1846c9; --txt: #ffffff;
-  background:
-    repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
-    linear-gradient(115deg, transparent 0 34%, rgba(214,240,255,.3) 38%, transparent 42% 58%, rgba(124,200,255,.18) 61%, transparent 65%),
-    radial-gradient(circle at 50% 40%, transparent 0 27%, rgba(124,200,255,.9) 28%, rgba(79,180,255,.25) 31%, transparent 36%),
-    linear-gradient(rgba(79,180,255,.18) 1px, transparent 1px) 0 0 / 100% 9px,
-    radial-gradient(ellipse 90% 64% at 50% 38%, #1a4fc0 0%, #061a52 46%, #020a26 100%);
-  background-size: auto, 300% 100%, auto, auto, auto; animation: pftyFoil 4.5s linear infinite; }
-@keyframes pftyFoil { from { background-position: 0 0, 120% 0, 0 0, 0 0, 0 0; } to { background-position: 0 0, -120% 0, 0 0, 0 0, 0 0; } }
-.card.pxc.r-pfty { box-shadow: inset 0 0 0 2px #d6f0ff, inset 0 0 0 4px var(--frame), inset 0 0 0 6px var(--frame2), inset 0 0 18px rgba(79,180,255,.55); }
-.card.pxc.r-pfty .c-ovr { color: #fff; text-shadow: 2px 2px 0 #1846c9, 0 0 8px #4fb4ff; }
-.card.pxc.r-pfty .c-pos, .card.pxc.r-pfty .c-name { color: #d6f0ff; text-shadow: 1px 1px 0 #1846c9, 0 0 6px rgba(79,180,255,.8); }
-.card.pxc.r-pfty .c-stats b { color: #fff; } .card.pxc.r-pfty .c-stats i { color: #7cc8ff; }
-.card.pxc.r-pfty .c-fig img { filter: drop-shadow(0 0 2px #d6f0ff) drop-shadow(0 0 6px rgba(79,180,255,.7)); animation: pftyFloat 2.6s ease-in-out infinite; }
-.card.pxc.r-pfty .c-fig::after { background: radial-gradient(ellipse, rgba(124,200,255,.8), transparent 70%); }
-@keyframes pftyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.card.pxc.r-pfty::after, .c3d.r-pfty::after { content: 'PLAYERS OF THE YEAR'; position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 3.6px; letter-spacing: .6px; opacity: .97; z-index: 2; pointer-events: none; color: #ffd84a; text-shadow: 0 0 3px #1846c9; }
-.card.pxc.mini.r-pfty::after, .c3d.mini.r-pfty::after { display: none; }
-.card.pxc.r-pfty .c-tag { background: #ffd84a; color: #020a26; font-family: 'Press Start 2P', monospace; font-size: 4px; padding: 2px 3px; box-shadow: 1px 1px 0 #b8860b; }
+/* ---------- the card face: v410, the Claude Design PFTY card (blue lightning frame, corona, in-game figure). Sizes in cqw scale with the card. ---------- */
+.r-pfty { --pfclip: polygon(5.3% 0, 94.7% 0, 94.7% 1.8%, 97.3% 1.8%, 97.3% 3.6%, 100% 3.6%, 100% 86%, 50% 100%, 0 86%, 0 3.6%, 2.7% 3.6%, 2.7% 1.8%, 5.3% 1.8%); }
+.card.pxc.r-pfty { container-type: size; clip-path: var(--pfclip); background: linear-gradient(160deg, #d6f0ff, #4fb4ff 35%, #1846c9 70%, #9fd8ff); box-shadow: none; color: #fff; font-family: 'Press Start 2P', monospace; letter-spacing: 0; font-weight: normal; }
+.pf-in { position: absolute; inset: 1%; clip-path: var(--pfclip); overflow: hidden; pointer-events: none; background: radial-gradient(110% 65% at 50% 38%, #0d3487 0%, #061a52 42%, #020a26 100%); }
+.pf-in > *, .pf-in > i, .pf-in > svg { position: absolute; display: block; font-style: normal; }
+.pf-grid { left: -7%; right: -7%; bottom: 8.9%; height: 37.8%; background-image: linear-gradient(rgba(79,180,255,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(79,180,255,.4) 1px, transparent 1px); background-size: 7.3cqw 7.3cqw; transform: perspective(60cqw) rotateX(58deg); transform-origin: 50% 100%; }
+.pf-oct { left: 50%; top: 17.3%; width: 71.3cqw; height: 71.3cqw; margin-left: -35.65cqw; background: rgba(24,70,201,.45); clip-path: polygon(30% 0, 70% 0, 70% 8%, 84% 8%, 84% 16%, 92% 16%, 92% 30%, 100% 30%, 100% 70%, 92% 70%, 92% 84%, 84% 84%, 84% 92%, 70% 92%, 70% 100%, 30% 100%, 30% 92%, 16% 92%, 16% 84%, 8% 84%, 8% 70%, 0 70%, 0 30%, 8% 30%, 8% 16%, 16% 16%, 16% 8%, 30% 8%); }
+.pf-cor { left: 50%; top: 20.4%; width: 62cqw; height: 62cqw; margin-left: -31cqw; border-radius: 50%; border: .7cqw solid #7cc8ff; background: radial-gradient(circle, #04102e 55%, #071d56); box-shadow: 0 0 12cqw 3.3cqw rgba(79,180,255,.75), inset 0 0 6.7cqw rgba(79,180,255,.5); animation: pfCorona 3s ease-in-out infinite; }
+@keyframes pfCorona { 0%, 100% { box-shadow: 0 0 8.7cqw 2cqw rgba(79,180,255,.55), inset 0 0 5.3cqw rgba(79,180,255,.35); } 50% { box-shadow: 0 0 15.3cqw 4.7cqw rgba(79,180,255,.9), inset 0 0 8cqw rgba(79,180,255,.6); } }
+.pf-r1 { left: 50%; top: 16%; width: 75.3cqw; height: 75.3cqw; margin-left: -37.65cqw; border-radius: 50%; border: .35cqw dashed rgba(124,200,255,.55); border-top: .7cqw solid #bfe6ff; animation: pfSpin 10s linear infinite; }
+.pf-r2 { left: 50%; top: 18.2%; width: 68.7cqw; height: 68.7cqw; margin-left: -34.35cqw; border-radius: 50%; border: 1cqw dotted rgba(124,200,255,.3); animation: pfSpin 16s linear infinite reverse; }
+@keyframes pfSpin { to { transform: rotate(360deg); } }
+.pf-bolts, .pf-pix { inset: 0; width: 100%; height: 100%; }
+.pf-bolts { filter: drop-shadow(0 0 1cqw #8fd0ff) drop-shadow(0 0 3.3cqw #1e6bff); animation: pfZap 2.6s infinite -1s; }
+.pf-pix { filter: drop-shadow(0 0 1.7cqw #4fb4ff); animation: pfPix 1.9s steps(1) infinite; }
+@keyframes pfZap { 0%, 100% { opacity: .95; } 7% { opacity: .1; } 11% { opacity: 1; } 46% { opacity: .6; } 49% { opacity: 0; } 53% { opacity: 1; } }
+@keyframes pfPix { 0%, 100% { opacity: 1; } 30% { opacity: .25; } 34% { opacity: 1; } 72% { opacity: .35; } 75% { opacity: 1; } }
+.pf-sp { width: 1.3cqw; height: 1.3cqw; background: #e6f6ff; box-shadow: 0 0 2cqw .7cqw #4fb4ff; animation: pfRise 2.8s linear infinite; }
+.pf-sp.s1 { left: 20%; top: 66.7%; } .pf-sp.s2 { left: 77.3%; top: 68.9%; animation-duration: 3.4s; animation-delay: -1s; }
+.pf-sp.s3 { left: 36.7%; top: 71.1%; width: .7cqw; height: .7cqw; animation-duration: 2.4s; animation-delay: 1.2s; } .pf-sp.s4 { left: 63.3%; top: 65.8%; width: .7cqw; height: .7cqw; animation-duration: 3s; animation-delay: .5s; }
+@keyframes pfRise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-57cqw); opacity: 0; } }
+.pf-l { left: 7.3%; top: 5.8%; display: flex !important; flex-direction: column; align-items: center; gap: 1.7cqw; z-index: 2; }
+.pf-ovr { font-family: Anton, 'Barlow Condensed', sans-serif; font-weight: normal; font-size: 16.7cqw; line-height: 1; color: #fff; text-shadow: 1cqw 1cqw 0 #1846c9, 0 0 4.7cqw #4fb4ff; }
+.pf-pos { font-style: normal; font-size: 3.7cqw; color: #7cc8ff; }
+.pf-l u { display: block; width: 8.7cqw; height: .7cqw; background: #4fb4ff; margin: 1cqw 0; }
+.pf-nat { display: flex; align-items: center; gap: 1cqw; font-size: 2.7cqw; color: #fff; background: rgba(2,10,38,.75); padding: 1cqw 1.3cqw; }
+.pf-nat i { display: block; width: 4.7cqw; height: 3.2cqw; background-size: cover; background-position: center; }
+.pf-r { right: 6.7%; top: 6.2%; display: flex !important; flex-direction: column; align-items: flex-end; gap: 2.3cqw; z-index: 2; }
+.pf-r b { font-weight: normal; font-size: 2.7cqw; color: #020a26; background: #4fb4ff; padding: 1.3cqw 2cqw; box-shadow: .7cqw .7cqw 0 #1846c9; }
+.pf-r i { font-style: normal; font-size: 2cqw; color: #ffd84a; letter-spacing: .3cqw; }
+.pf-r u { text-decoration: none; font-size: 2cqw; color: #020a26; background: #ffd84a; padding: 1cqw 1.7cqw; box-shadow: .7cqw .7cqw 0 #b8860b; max-width: 30cqw; text-align: right; line-height: 1.4; }
+.pf-fig { left: 0; right: 0; top: 18.7%; height: 43.6%; display: flex !important; justify-content: center; align-items: flex-end; animation: pfFloat 2.4s ease-in-out infinite -1s; z-index: 1; }
+.pf-fig img { height: 100%; max-width: 80%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 .7cqw #d6f0ff) drop-shadow(0 0 4cqw rgba(79,180,255,.65)) drop-shadow(1cqw 1.3cqw 0 rgba(2,10,38,.8)); }
+@keyframes pfFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.7cqw); } }
+.pf-shadow { left: 50%; top: 60.9%; width: 56.7%; height: 2.7%; margin-left: -28.35%; border-radius: 50%; background: radial-gradient(rgba(124,200,255,.75), rgba(124,200,255,0) 70%); }
+.pf-first, .pf-club { left: 4.7%; right: 4.7%; text-align: center; white-space: nowrap; overflow: hidden; z-index: 2; }
+.pf-first { top: 65%; font-size: 2.3cqw; color: #d6e8ff; letter-spacing: .7cqw; }
+.pf-last { left: 2%; right: 2%; top: 67.8%; text-align: center; font-family: Anton, 'Barlow Condensed', sans-serif; line-height: 1; letter-spacing: .7cqw; color: #fff; text-shadow: 1cqw 1cqw 0 #1846c9, 0 0 4.7cqw rgba(79,180,255,.85); white-space: nowrap; overflow: hidden; z-index: 2; }
+.pf-club { top: 76.2%; font-size: 2.3cqw; color: #7cc8ff; letter-spacing: .3cqw; }
+.pf-st { left: 12%; right: 12%; top: 79.6%; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1cqw; z-index: 2; }
+.pf-st span { display: flex; flex-direction: column; align-items: center; gap: .6cqw; border: .6cqw solid #4fb4ff; background: rgba(79,180,255,.12); padding: .8cqw 0; }
+.pf-st i { font-style: normal; font-size: 1.7cqw; color: #7cc8ff; } .pf-st b { font-weight: normal; font-size: 2.7cqw; color: #fff; }
+.pf-lbl { left: 50%; top: 88%; transform: translateX(-50%); font-size: 2cqw; color: #ffd84a; letter-spacing: .3cqw; background: rgba(2,10,38,.8); padding: 1cqw 2cqw; white-space: nowrap; z-index: 2; }
+.pf-ps, .pf-gt { top: 36%; display: flex !important; flex-direction: column; gap: 1.3cqw; z-index: 3; }
+.pf-ps { left: 3%; } .pf-gt { right: 3%; }
+.pf-ps img, .pf-gt img { width: 8.5cqw; height: 8.5cqw; display: block; filter: drop-shadow(0 0 1cqw #4fb4ff) drop-shadow(0 .5cqw .5cqw rgba(0,0,0,.6)); }
+.pf-scanl { inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); z-index: 4; }
+.pf-scan { left: 0; right: 0; top: 0; height: 7.5%; background: linear-gradient(rgba(124,200,255,0), rgba(124,200,255,.14), rgba(124,200,255,0)); animation: pfScan 3.2s linear infinite -1s; z-index: 4; }
+@keyframes pfScan { from { transform: translateY(-100%); } to { transform: translateY(1400%); } }
+.pf-shine { top: 0; bottom: 0; left: 0; width: 20%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(214,240,255,.2), rgba(255,255,255,0)); animation: pfShine 5s ease-in-out infinite; z-index: 4; }
+@keyframes pfShine { 0% { transform: translateX(-67cqw) skewX(-22deg); } 55%, 100% { transform: translateX(140cqw) skewX(-22deg); } }
+.card.pxc.mini.r-pfty .pa { animation: none; }
+.card.pxc.mini.r-pfty .pf-st, .card.pxc.mini.r-pfty .pf-first, .card.pxc.mini.r-pfty .pf-club, .card.pxc.mini.r-pfty .pf-lbl { display: none !important; }
+.card.pxc.mini.r-pfty .pf-last { top: 70%; }
+.card.pxc.r-pfty.sel { outline: none; } .c3d.r-pfty:has(.card.sel) { filter: drop-shadow(0 0 4px #ffd84a) drop-shadow(0 0 2px #fff); }
 .c3d.r-pfty { --frame: #4fb4ff; --frame2: #1846c9; }
+.c3d.r-pfty > .c3l, .c3d.r-pfty > .c3d-back { clip-path: var(--pfclip); }
 .mini-ovr.pfty { background: #1846c9; color: #fff; }
 
 /* ---------- 3D aspect: the slab sways and shows its blue edge ---------- */
@@ -89,4 +125,4 @@
 .pfw-name { position: absolute; bottom: 12%; left: 0; right: 0; text-align: center; color: #fff; font-size: clamp(10px, 2.6vmin, 22px); letter-spacing: .1em; opacity: 0; transition: opacity .5s; text-shadow: 2px 2px 0 #1846c9, 0 0 12px #4fb4ff; }
 .pfw-name.on { opacity: 1; }
 @media (max-width: 640px) { .pfw-stage { transform: translate(-50%, -50%) scale(1.5); } }
-@media (prefers-reduced-motion: reduce) { .c3d.r-pfty:not(.mini), .c3d > .pfv, .card.pxc.r-pfty, .card.pxc.r-pfty .c-fig img, .pack.pfty, .pfp-foil { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .c3d.r-pfty:not(.mini), .c3d > .pfv, .card.pxc.r-pfty .pa, .pack.pfty, .pfp-foil { animation: none !important; } }
