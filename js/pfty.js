@@ -135,15 +135,17 @@
   }
 
   /** Play the opening scene of a PFTY pack, then done(). */
-  function packFX(def, done) {
-    const sc = SCENES[def.anim] || SCENES.storm, el = document.createElement('div');
+  function packFX(def, done) { const sc = SCENES[def.anim] || SCENES.storm; play(def, sc, { title: sc.title, sub: sc.sub, face: packFace(def, sc) }, done); }
+  /** Any scene with any pack face (v416: js/packscenes.js plays every other pack through this). o: {title, sub, face, best} */
+  function play(def, sc, o, done) {
+    const el = document.createElement('div');
     el.className = 'pfo pfo-' + (def.anim || 'storm');
-    el.innerHTML = `<canvas></canvas><div class="pfo-cap"><b>${esc(sc.title)}</b><i>${esc(sc.sub)}</i></div><div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${packFace(def, sc)}</div></div><div class="pfo-flash"></div><div class="pfo-skip">click to skip</div>`;
+    el.innerHTML = `<canvas></canvas><div class="pfo-cap"><b>${esc(o.title)}</b><i>${esc(o.sub)}</i></div><div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-flash"></div><div class="pfo-skip">click to skip</div>`;
     document.body.appendChild(el);
     const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5);
     let W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     const pk = el.querySelector('.pfo-pk'), pfp = el.querySelector('.pfp'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap');
-    const s = sc.init(W, H); s.BURST = sc.BURST;
+    const s = sc.init(W, H); s.BURST = sc.BURST; s.col = sc.col;
     let t = reduce() ? sc.BURST : 0, last = performance.now(), raf = 0, ended = false;
     const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
     el.addEventListener('click', () => { if (t < sc.BURST) t = sc.BURST; else end(); });
@@ -151,7 +153,7 @@
       if (ended) return; raf = requestAnimationFrame(loop);
       const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.RUT_PFX_HOLD) t += dt;
       const P = { x: W / 2, y: H / 2, s: 1, rx: 0, ry: 0, rz: 0, o: 1, glow: 0.3, pixel: 1 };
-      try { sc.frame(g, t, W, H, s, P, dt); } catch (e) { if (window.console) console.warn('PFTY scene', e); end(); return; }
+      try { sc.frame(g, t, W, H, s, P, dt, o.best); } catch (e) { if (window.console) console.warn('PFTY scene', e); end(); return; }
       pk.style.transform = `translate(${P.x}px, ${P.y}px) translate(-50%,-50%) scale(${P.s}) rotateX(${P.rx}deg) rotateY(${P.ry}deg) rotateZ(${P.rz || 0}deg)`;
       pk.style.opacity = P.o; pfp.style.setProperty('--glow', P.glow); pfp.style.filter = P.pixel > 1 ? `blur(${P.pixel / 6}px) contrast(1.4)` : '';
       cap.style.opacity = clamp01(t * 1.5) * (1 - clamp01((t - sc.BURST + 0.6) * 2));
@@ -189,5 +191,5 @@
     loop();
   }
 
-  RUT.PFTY = { packFX, walkout, SCENES };
+  RUT.PFTY = { packFX, play, walkout, SCENES };
 })();

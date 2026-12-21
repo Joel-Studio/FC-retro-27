@@ -13,7 +13,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const PHYSICS_VERSION = 5;   // v413: human-like AI
+  const PHYSICS_VERSION = 6;   // v416: the neural brain, device-independent maths, adaptive input delay
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
   const FACE = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];
@@ -100,7 +100,7 @@
     this.o = opts; this.role = opts.role; this.code = normCode(opts.code); this.club = str(opts.club, 20, 'Club');
     this.mine = cleanSquad(opts.cards); this.theirs = []; this.theirClub = ''; this.partner = null; this.me = null;
     this.state = 'idle'; this.seq = 0; this.pending = new Map(); this.seen = new Set(); this.theirParts = []; this.startCfg = null; this.closed = false;
-    this.inHandler = null;
+    this.inHandler = null; this.link = null; this.stParts = {};
   }
   const S = Session.prototype;
   S.say = function (text) { this.o.onEvent({ type: 'status', text }); };
@@ -122,18 +122,47 @@
     if (this.closed) { if (this.room && this.room.leave) this.room.leave(); return false; }
     if (this.viaPeer) { try { this.room = await peerRoom('rut-' + this.code.toLowerCase(), this.role); } catch (e) { this.fail(e && e.code === 'unavailable-id' ? 'That game code is already in use. Pick a new code and try again.' : 'Could not reach the matchmaking service (' + ((e && e.code) || 'error') + '). Check your internet connection, or use a Direct connection below.'); return false; } }
     else if (!this.o.transport && !this.viaRelay) try { this.room = boxRoom(await room.join('rut-' + this.code.toLowerCase())); } catch (e) { this.fail('Could not join the room (' + ((e && e.code) || 'error') + '). Make sure the artifact is shared with you at Contributor level or higher.'); return false; }
-    const onErr = e => this.fail('Lost the connection (' + ((e && e.code) || 'error') + ').');
+    const onErr = e => { if (this.linkOpen()) { this.roomLost = true; return; } this.fail('Lost the connection (' + ((e && e.code) || 'error') + ').'); };   // v416: the direct link carries on when the relay drops
     this.offCtl = this.room.on('rut_ctl', m => this.onCtl(m), onErr);
     this.offIn = this.room.on('rut_in', m => { if (!m.sameTab && this.partner && m.peer === this.partner && this.inHandler) this.inHandler(m.data); }, onErr);
     this.me = (this.room.peers().find(p => p.sameTab) || {}).peer || null;
     this.timer = setInterval(() => this.tick(), 700); this.tries = 0;
     this.pingC = 0;   // ping fast until the round trip is well measured (the input delay is sized from it), then once a second
-    this.pinger = setInterval(() => { if (this.partner && !this.closed && ((this.rttN || 0) < 8 || ++this.pingC % 3 === 0)) this.emit({ k: 'ping', t: Date.now() }); }, 350);
+    this.pinger = setInterval(() => { if (!this.partner || this.closed) return; if (this.linkOpen()) this.link.emit('rut_ctl', { k: 'ping', t: Date.now() }); else if ((this.rttN || 0) < 8 || ++this.pingC % 3 === 0) this.emit({ k: 'ping', t: Date.now() }); }, 350);
     if (this.role === 'host') { this.state = 'waiting'; this.say('Waiting for your friend. Game code: ' + this.code); }
     else { this.state = 'joining'; this.say('Looking for game ' + this.code + '...'); this.hello(); }
     return true;
   };
-  S.emit = function (data) { if (this.closed || !this.room) return; this.room.emit('rut_ctl', data).catch(() => {}); };
+  S.emit = function (data) { if (this.closed || !this.room) return; if (this.linkOpen()) { this.link.emit('rut_ctl', data); if (data.k === 'ping' || data.k === 'pong' || this.roomLost) return; } this.room.emit('rut_ctl', data).catch(() => {}); };
+  /* v416: a website match used to run its inputs through the relay (a detour over a server, 100-300 ms). Now the two browsers use the relay only to
+   * introduce themselves, then open a direct link; the relay stays underneath and takes over within a moment if that link breaks. */
+  S.linkOpen = function () { return !!(this.link && this.link.up()); };
+  S.upgrade = async function () {
+    if (this.closed || this.link || this.o.transport || this.viaPeer || typeof RTCPeerConnection !== 'function' || (RUT.Net && RUT.Net.noLink)) return;
+    try { const link = this.link = new Direct({ ice: PEER_ICE, quiet: true }); this.bindLink(link); if (this.role === 'host') this.sendCode('o', await link.createInvite(1600)); } catch (e) { this.link = null; }
+  };
+  S.bindLink = function (link) {
+    link.on('rut_in', m => { if (this.inHandler && this.link === link) this.inHandler(m.data); });
+    link.on('rut_ctl', m => { if (this.link === link) this.onCtl({ peer: this.partner, data: m.data }); });
+    link.onup = up => { if (this.closed || this.link !== link) return; if (up) { this.rtt = 0; this.rttN = 0; if (this.room && this.room.fast) this.room.fast(false); this.o.onEvent({ type: 'link', direct: true }); }
+      else { if (this.room && this.room.fast) this.room.fast(true); if (this.roomLost) { this.fail('Lost the connection.'); return; } this.rttN = 0; this.o.onEvent({ type: 'link', direct: false }); if (link.closed) { this.link = null; link.leave(); setTimeout(() => this.upgrade(), 1500); } } };
+  };
+  S.sendCode = function (w, code) { const n = Math.ceil(code.length / 900), id = Math.floor(Math.random() * 1e9); for (let i = 0; i < n; i++) this.rel('rtc', { w, id, i, of: n, s: code.slice(i * 900, i * 900 + 900) }); };
+  S.onCode = async function (d) {
+    const id = num(d.id, 0, 1e9, 0), of = num(d.of, 1, 24, 1), i = num(d.i, 0, of - 1, 0), w = d.w === 'o' ? 'o' : 'a'; if (typeof d.s !== 'string' || d.s.length > 900) return;
+    const R = this.rtcIn && this.rtcIn.id === id ? this.rtcIn : (this.rtcIn = { id, p: [], of }); R.p[i] = d.s; if (R.p.filter(x => typeof x === 'string').length < of || R.done) return; R.done = true; const code = R.p.join('');
+    try {
+      if (w === 'o' && this.role === 'guest') { if (this.link) { const old = this.link; this.link = null; old.leave(); } const link = this.link = new Direct({ ice: PEER_ICE, quiet: true }); this.bindLink(link); this.sendCode('a', await link.joinInvite(code, 1600)); }
+      else if (w === 'a' && this.role === 'host' && this.link) this.link.acceptReply(code).catch(() => {});
+    } catch (e) { this.link = null; }
+  };
+  /** The host's picture of the match, for the rare case that the two simulations differ. In pieces, because a room message is limited to about 4 KB. */
+  S.sendState = function (at, st) { const j = JSON.stringify(st), n = Math.ceil(j.length / 2600); for (let i = 0; i < n; i++) this.emit({ k: 'st', at, i, of: n, s: j.slice(i * 2600, i * 2600 + 2600) }); };
+  S.onState = function (d) {
+    const at = num(d.at, 0, 1e7, 0), of = num(d.of, 1, 60, 1), i = num(d.i, 0, of - 1, 0); if (typeof d.s !== 'string' || d.s.length > 2600 || this.role !== 'guest') return;
+    const R = this.stParts.at === at ? this.stParts : (this.stParts = { at, p: [] }); R.p[i] = d.s; if (R.done || R.p.filter(x => typeof x === 'string').length < of) return; R.done = true;
+    try { const st = JSON.parse(R.p.join('')); if (this.inHandler) this.inHandler({ S: { at, st } }); } catch (e) { /* damaged: it is sent again */ R.p = []; R.done = false; }
+  };
   S.hello = function () { this.emit({ k: 'hello', club: this.club, v: PHYSICS_VERSION, duel: !!this.o.duel, tac: str(this.o.tac, 20, '') }); };
   /** A message that is resent until the other side acknowledges it. */
   S.rel = function (k, payload) { const n = ++this.seq, data = Object.assign({ k, n }, payload); this.pending.set(n, { data, tries: 0 }); this.emit(data); return n; };
@@ -154,7 +183,7 @@
     if (k === 'physics-version' && d.to === this.me) { this.fail('Game update required. Reload the game before joining.'); return; }
     if (k === 'hello' && this.role === 'host') {
       if (!!d.duel !== !!this.o.duel) { this.emit({ k: 'mode', to: m.peer, duel: !!this.o.duel }); return; }     // 1v1 duel vs club match: both must pick the same mode
-      if (this.partner !== m.peer) { this.partner = m.peer; this.theirClub = str(d.club, 20, 'Guest'); this.theirTac = str(d.tac, 20, ''); this.state = 'paired'; this.say('Friend found: ' + this.theirClub); this.o.onEvent({ type: 'paired', club: this.theirClub }); this.sendTeam(); }
+      if (this.partner !== m.peer) { this.partner = m.peer; this.theirClub = str(d.club, 20, 'Guest'); this.theirTac = str(d.tac, 20, ''); this.state = 'paired'; this.say('Friend found: ' + this.theirClub); this.o.onEvent({ type: 'paired', club: this.theirClub }); this.sendTeam(); setTimeout(() => this.upgrade(), 250); }
       this.emit({ k: 'welcome', to: m.peer, club: this.club, v: PHYSICS_VERSION });
     } else if (k === 'welcome' && this.role === 'guest' && d.to === this.me && this.state === 'joining') {
       this.partner = m.peer; this.theirClub = str(d.club, 20, 'Host'); this.state = 'paired'; this.say('Connected to ' + this.theirClub);
@@ -163,6 +192,8 @@
     else if (k === 'busy' && d.to === this.me && !this.partner) { this.fail('That game already has two players.'); }
     else if (k === 'ack' && this.partner === m.peer) { this.pending.delete(d.a); }
     else if (k === 'ping' && this.partner === m.peer) { this.emit({ k: 'pong', t: d.t, to: m.peer }); }
+    else if (k === 'st' && this.partner === m.peer) this.onState(d);
+    else if (k === 'rtc' && this.partner === m.peer) { const key = 'rtc' + (d.n | 0); this.emit({ k: 'ack', a: d.n | 0 }); if (!this.seen.has(key)) { this.seen.add(key); this.onCode(d); } }
     else if (k === 'pong' && this.partner === m.peer && d.to === this.me) {
       const r = Date.now() - num(d.t, 0, 9e15, Date.now());
       if (r >= 0 && r < 5000) { this.rttVar = this.rtt ? this.rttVar * 0.75 + Math.abs(r - this.rtt) * 0.25 : r / 2; this.rtt = this.rtt ? this.rtt * 0.7 + r * 0.3 : r; this.rttN = (this.rttN || 0) + 1; this.o.onEvent({ type: 'ping', rtt: this.rtt }); }
@@ -205,7 +236,11 @@
   /** Host: start the match with these options once both squads are in. */
   S.start = function (cfg) { if (this.role !== 'host') return; this.lastCfg = Object.assign({}, cfg); this.startWanted = cfg; if (this.theirs.length === 11) this.sendStart(); else this.say('Waiting for the squad...'); };
   S.sendStart = function () {
-    if (this.startSent) return; this.startSent = true; const c = this.startWanted;
+    if (this.startSent) return; const c = this.startWanted;
+    if (this.link && !this.linkOpen() && !this.linkWait) { this.linkWait = Date.now(); this.say('Opening a direct link to ' + this.theirClub + '...'); }   // give the direct link a moment, then start on the relay and switch over during the match
+    if (this.linkWait && !this.linkOpen() && Date.now() - this.linkWait < 5000) { setTimeout(() => { if (!this.closed) this.sendStart(); }, 200); return; }
+    if (this.linkOpen() && (this.rttN || 0) < 4 && !(this.rttWait > 12)) { this.rttWait = (this.rttWait || 0) + 1; setTimeout(() => { if (!this.closed) this.sendStart(); }, 200); return; }
+    this.startSent = true;
     c.delay = this.inputDelay();                                  // fewer stalls on slow links: sized from the measured round trip
     this.startN = this.rel('start', { physicsVersion: PHYSICS_VERSION, delay: c.delay, seed: c.seed, half: c.half, pitch: c.pitch === 'colossal' ? 'colossal' : 'huge', brain: c.brain, phys: cleanPhys(c.phys), duel: !!c.duel, styles: c.styles });
     const wait = setInterval(() => { if (this.closed) { clearInterval(wait); return; } if (!this.pending.has(this.startN)) { clearInterval(wait); this.begin(c); } }, 100);   // the guest acknowledged: both go
@@ -221,7 +256,7 @@
     const r = this.rtt || 100, j = Math.min(this.rttVar || 0, r * 0.35), d = Math.ceil((r / 2 + 1.5 * j) / 16.7) + 3;   // v219: jitter counts 1.5x and is capped, so slow links get a smaller, snappier buffer
     let q = 'auto'; try { q = (JSON.parse(localStorage.getItem('rut_settings') || '{}') || {}).netq || 'auto'; } catch (e) { /* default */ }
     // v203 Settings > Online: Smooth = a bigger buffer so slow or far links never stutter; Fast = the smallest buffer for players on the same Wi-Fi
-    return q === 'smooth' ? Math.max(9, Math.min(30, d + 4)) : q === 'fast' ? Math.max(3, Math.min(20, d - 2)) : Math.max(this.room && this.room.db ? 6 : 3, Math.min(this.room && this.room.db ? 36 : 20, d));   // v234: the database relay is slower, so it may use a bigger buffer
+    return q === 'smooth' ? Math.max(9, Math.min(30, d + 4)) : q === 'fast' ? Math.max(3, Math.min(20, d - 2)) : (() => { const rel = this.room && this.room.db && !this.linkOpen(); return Math.max(rel ? 6 : 3, Math.min(rel ? 36 : 20, d)); })();   // v234: the database relay is slower, so it may use a bigger buffer
   };
   /** After a match: ask for a rematch. When both want one the host starts it with a fresh seed. */
   S.wantRematch = function () {
@@ -235,10 +270,17 @@
     this.sendStart();
   };
   /** In a match: send an input message to the other player / receive theirs. */
-  S.sendInput = function (msg) { if (!this.closed && this.room) this.room.emit('rut_in', msg).catch(() => {}); };
+  S.sendInput = function (msg) {
+    if (this.closed || !this.room) return; const now = Date.now();
+    if (this.linkOpen()) { this.link.emit('rut_in', msg); if (this.link.fresh(900) || now - (this.lastRelay || 0) < 120) return; }   // the direct link went quiet: use both until it is back
+    this.lastRelay = now; this.room.emit('rut_in', msg).catch(() => {});
+  };
+  /** How often to send inputs: every frame on a direct link, less often through the relay. */
+  S.pumpGap = function () { return this.linkOpen() || this.o.transport || this.viaPeer ? 16 : this.room && this.room.db ? 45 : 60; };
   S.close = function (quiet) {
     if (this.closed) return; if (!quiet && this.partner) this.emit({ k: 'bye' });
     this.closed = true; this.state = 'closed'; clearInterval(this.timer); clearInterval(this.pinger);
+    if (this.link) { const l = this.link; this.link = null; setTimeout(() => l.leave(), 200); }
     try { this.offCtl && this.offCtl(); this.offIn && this.offIn(); this.room && this.room.leave(); } catch (e) { /* already gone */ }
   };
 
@@ -266,9 +308,11 @@
     if (!o || o.t !== want || typeof o.s !== 'string' || o.s.length > 20000 || !/^v=0/.test(o.s)) throw new Error(want === 'offer' ? 'That is a reply code, not an invite. The host\'s invite is the first code.' : 'That is an invite, not a reply. Paste the reply code your friend sends back.');
     return { type: o.t, sdp: o.s };
   }
-  function Direct() {
+  /** o: { ice (servers), quiet (it is the fast lane of a session that also has a relay) } */
+  function Direct(o) {
+    this.o = o || {}; this.lastRx = 0;
     this.id = 'p' + Math.random().toString(36).slice(2, 10); this.handlers = {}; this.dc = null; this.open = false; this.closed = false; this.remote = null;
-    this.ready = new Promise((res, rej) => { this._res = res; this._rej = rej; });
+    this.ready = new Promise((res, rej) => { this._res = res; this._rej = rej; }); if (this.o.quiet) this.ready.catch(() => {});
   }
   const DP = Direct.prototype;
   DP.available = () => typeof RTCPeerConnection === 'function';
@@ -278,21 +322,30 @@
     return { host: (sdp.match(/ typ host/g) || []).length, srflx: (sdp.match(/ typ srflx/g) || []).length, relay: (sdp.match(/ typ relay/g) || []).length, state: this.pc ? this.pc.iceGatheringState : 'none' };
   };
   DP.mk = function () {
-    const pc = this.pc = new RTCPeerConnection({ iceServers: ICE });
-    pc.onconnectionstatechange = () => { const st = pc.connectionState; if (st === 'failed') this.fail('The direct connection failed. Both of you may be behind strict networks: try the game code, or a different network.'); else if (st === 'disconnected' || st === 'closed') this.dropped(); };
+    const pc = this.pc = new RTCPeerConnection({ iceServers: this.o.ice || ICE });
+    // v416: inputs get their own channel without waiting lines: a lost packet is not sent again (the next one carries the same inputs), so it can never hold up the ones behind it
+    try { const u = this.udp = pc.createDataChannel('rutu', { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 }); u.onmessage = ev => this.take(ev); } catch (e) { this.udp = null; }
+    pc.onconnectionstatechange = () => { const st = pc.connectionState;
+      if (st === 'connected') { clearTimeout(this.grace); this.grace = null; if (this.open && this.shaky) { this.shaky = false; if (this.onup) this.onup(true); } return; }
+      if (st === 'disconnected') { if (!this.grace) { this.shaky = true; if (this.open && this.onup) this.onup(false); this.grace = setTimeout(() => { this.grace = null; if (pc.connectionState !== 'connected') this.dropped(); }, 10000); } return; }   // a short dip (switching Wi-Fi, a lift) usually heals by itself
+      if (st === 'failed') this.fail('The direct connection failed. Both of you may be behind strict networks: try the game code, or a different network.'); else if (st === 'closed') this.dropped(); };
     return pc;
   };
   DP.fail = function (msg) { if (this.open) { this.dropped(); return; } this._rej(new Error(msg)); };
-  DP.dropped = function () { if (this.closed) return; this.closed = true; (this.handlers.__err || []).forEach(f => f({ code: 'closed' })); };
+  /** Is it usable now? / Did something arrive in the last ms? */
+  DP.up = function () { return this.open && !this.closed && !this.shaky && !!this.dc && this.dc.readyState === 'open'; };
+  DP.fresh = function (ms) { return Date.now() - this.lastRx < ms; };
+  DP.dropped = function () { if (this.closed) return; this.closed = true; clearTimeout(this.grace); if (this.onup) this.onup(false); (this.handlers.__err || []).forEach(f => f({ code: 'closed' })); };
   DP.wire = function (dc) {
     this.dc = dc;
-    dc.onopen = () => { this.open = true; this._res(); };
+    dc.onopen = () => { this.open = true; this.lastRx = Date.now(); this._res(); if (this.onup) this.onup(true); };
     dc.onclose = () => { this.dropped(); };
-    dc.onmessage = ev => {
-      let e; try { e = JSON.parse(ev.data); } catch (x) { return; }
+    dc.onmessage = ev => this.take(ev);
+  };
+  DP.take = function (ev) {
+      this.lastRx = Date.now(); let e; try { e = JSON.parse(ev.data); } catch (x) { return; }
       if (!e || typeof e.t !== 'string' || typeof e.f !== 'string' || e.f === this.id) return;
       (this.handlers[e.t] || []).forEach(f => f({ isMe: false, peer: e.f, data: e.d }));
-    };
   };
   const gathered = (pc, ms) => new Promise(res => {
     if (pc.iceGatheringState === 'complete') { res(); return; }
@@ -301,28 +354,28 @@
     pc.addEventListener('icegatheringstatechange', ch);
   });
   /** Host step 1: the invite code to send to the friend. */
-  DP.createInvite = async function () {
+  DP.createInvite = async function (ms) {
     const pc = this.mk(); this.wire(pc.createDataChannel('rut', { ordered: true }));
-    await pc.setLocalDescription(await pc.createOffer()); await gathered(pc, 5000);
+    await pc.setLocalDescription(await pc.createOffer()); await gathered(pc, ms || 5000);
     return pack(pc.localDescription);
   };
   /** Host step 2: the friend's reply code. Resolves when the channel is open. */
   DP.acceptReply = async function (code) { await this.pc.setRemoteDescription(await unpack(code, 'answer')); return this.ready; };
   /** Guest: take the host's invite, return the reply code to send back. The channel opens by itself afterwards. */
-  DP.joinInvite = async function (code) {
+  DP.joinInvite = async function (code, ms) {
     const offer = await unpack(code, 'offer'), pc = this.mk();
     pc.ondatachannel = ev => this.wire(ev.channel);
-    await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc, 5000);
+    await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc, ms || 5000);
     return pack(pc.localDescription);
   };
   // the artifact-room surface Session expects
   DP.on = function (topic, fn, onErr) { (this.handlers[topic] = this.handlers[topic] || []).push(fn); if (onErr) (this.handlers.__err = this.handlers.__err || []).push(onErr); return () => { this.handlers[topic] = (this.handlers[topic] || []).filter(f => f !== fn); }; };
   DP.peers = function () { return [{ peer: this.id, sameTab: true }]; };
   DP.emit = function (topic, data) {
-    try { if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ f: this.id, t: topic, d: data })); } catch (e) { /* closed */ }
+    try { const u = this.udp; if (topic === 'rut_in' && u && u.readyState === 'open' && u.bufferedAmount < 60000) u.send(JSON.stringify({ f: this.id, t: topic, d: data })); else if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ f: this.id, t: topic, d: data })); } catch (e) { /* closed */ }
     return Promise.resolve();
   };
-  DP.leave = function () { this.closed = true; try { this.dc && this.dc.close(); this.pc && this.pc.close(); } catch (e) { /* gone */ } };
+  DP.leave = function () { this.closed = true; clearTimeout(this.grace); this.onup = null; try { this.dc && this.dc.close(); this.pc && this.pc.close(); } catch (e) { /* gone */ } };
 
 
   /* ---------------------------------------------------------------------------------------------------------------
@@ -352,12 +405,13 @@
       const err = e => { (R.handlers.__err || []).forEach(f => f(e)); };
       R.on = (topic, fn, onErr) => { (R.handlers[topic] = R.handlers[topic] || []).push(fn); if (onErr) (R.handlers.__err = R.handlers.__err || []).push(onErr); return () => { R.handlers[topic] = (R.handlers[topic] || []).filter(f => f !== fn); }; };
       R.peers = () => [{ peer: R.id, sameTab: true }];
-      R.emit = (t, d) => { R.conns.forEach(c => { try { if (c.open) c.send({ f: R.id, t, d }); } catch (e) { /* closed */ } }); return Promise.resolve(); };
-      R.leave = () => { R.closed = true; clearTimeout(R.rt); try { R.peer && R.peer.destroy(); } catch (e) { /* gone */ } };
+      R.emit = (t, d) => { R.conns.forEach(c => { try { const u = c._u; if (t === 'rut_in' && u && u.readyState === 'open' && u.bufferedAmount < 60000) u.send(JSON.stringify({ f: R.id, t, d })); else if (c.open) c.send({ f: R.id, t, d }); } catch (e) { /* closed */ } }); return Promise.resolve(); };
+      R.leave = () => { R.closed = true; clearTimeout(R.rt); clearTimeout(R.gone); try { R.peer && R.peer.destroy(); } catch (e) { /* gone */ } };
       const wire = c => {
-        c.on('open', () => { R.conns.set(c.peer, c); R.opened = true; });
-        c.on('data', m => { if (m && typeof m.t === 'string' && typeof m.f === 'string') (R.handlers[m.t] || []).forEach(f => f({ isMe: false, peer: m.f, data: m.d })); });
-        c.on('close', () => { if (R.conns.get(c.peer) === c) R.conns.delete(c.peer); if (R.opened && !R.closed && !R.conns.size) err({ code: 'closed' }); });
+        const got = m => { if (m && typeof m.t === 'string' && typeof m.f === 'string') (R.handlers[m.t] || []).forEach(f => f({ isMe: false, peer: m.f, data: m.d })); };
+        c.on('open', () => { R.conns.set(c.peer, c); R.opened = true; clearTimeout(R.gone); R.gone = null; try { const u = c._u = c.peerConnection.createDataChannel('rutu', { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 }); u.onmessage = ev => { try { got(JSON.parse(ev.data)); } catch (e) { /* damaged */ } }; } catch (e) { c._u = null; } });
+        c.on('data', got);
+        c.on('close', () => { if (R.conns.get(c.peer) === c) R.conns.delete(c.peer); if (R.opened && !R.closed && !R.conns.size) { if (R.again) R.again(); clearTimeout(R.gone); R.gone = setTimeout(() => { if (!R.closed && !R.conns.size) err({ code: 'closed' }); }, 12000); } });   // v416: the guest calls again for 12 s before the match is given up
         c.on('error', () => {});
       };
       let settled = false; const to = setTimeout(() => { if (!settled) { settled = true; R.leave(); reject({ code: 'timeout' }); } }, 15000);
@@ -372,8 +426,8 @@
         R.id = id; ok();
         if (role === 'host') p.on('connection', wire);
         else {
-          const go = () => { if (R.closed || R.conns.size) return; try { wire(p.connect(hid, { reliable: true, serialization: 'json' })); } catch (e) { /* retry */ } R.rt = setTimeout(go, 2500); };
-          go();
+          const go = () => { if (R.closed || R.conns.size) return; try { wire(p.connect(hid, { reliable: true, serialization: 'json' })); } catch (e) { /* retry */ } clearTimeout(R.rt); R.rt = setTimeout(go, 2500); };
+          R.again = go; go();
         }
       });
     });

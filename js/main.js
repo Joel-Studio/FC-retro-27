@@ -2314,7 +2314,8 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: 2,   // v413: human-like AI, v415: passes and moves, shields the ball
+      hx: RUT.Brain && RUT.Brain.ready() ? 3 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      minds: RUT.Minds ? [RUT.Minds.of(o.home, !!o.online), RUT.Minds.of(o.away, !!o.online)] : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: o.halfSeconds || App.halfSeconds, setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
@@ -2323,6 +2324,7 @@
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
         { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
+        if (RUT.Minds && m.minds && !o.online && !o.training && !o.duel) [o.home, o.away].forEach((t, i) => { if (!humans.includes(i)) RUT.Minds.learn(t, m.minds[i].adapt); });   // v416: the computer's club remembers what worked against you
         if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); playsLive(m); setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
@@ -2331,6 +2333,7 @@
 
     App.match = m;
     if (o.onGoal) m.cfg.onGoal = o.onGoal;
+    if (RUT.Minds && mcfg.minds && !o.training && !o.duel && !o.online) { const i = humans.includes(1) ? 0 : 1; m.ticker = mcfg.minds[i].line; m.tickerT = 7; }   // v416: a word about how they play
     if (o.live) {                                                         // the rest of the matchday, live: scores follow this match's clock
       const box = document.createElement('div'); box.className = 't5-live'; wrap.appendChild(box);
       const tick = () => {
@@ -2340,16 +2343,16 @@
       };
       const iv = setInterval(tick, 500); tick();
     }
-    if (o.styles && !o.training) { m.ticker = styleName(o.styles[0]) + ' vs ' + styleName(o.styles[1]); m.tickerT = 4; }
+    if (o.styles && !o.training && (o.online || !mcfg.minds)) { m.ticker = styleName(o.styles[0]) + ' vs ' + styleName(o.styles[1]); m.tickerT = 4; }
     m.onCamera = mode => { App.camMode = mode; const cb = wrap.querySelector('[data-mact="cam"]'); if (cb) cb.textContent = 'Camera: ' + camLabel(mode); };
     if (o.online) {                                                      // lockstep: inputs travel, both machines run the same match
       const on = o.online, sess = on.session;
       m.ticker = 'ONLINE MATCH'; m.tickerT = 3;
-      m.netSetup({ me: on.me, D: on.delay || 8, pumpMs: sess.viaRelay ? 70 : 40, send: msg => sess.sendInput(msg) });
+      m.netSetup({ me: on.me, D: on.delay || 8, pumpMs: () => sess.pumpGap(), rtt: () => sess.rtt, minD: SET.netq === 'smooth' ? 6 : 3, maxD: 36, send: msg => sess.sendInput(msg), sendState: (at, st) => sess.sendState(at, st) });
       sess.inHandler = d => m.netRecv(d);
       const gone = msg => { clearInterval(watch); sess.close(true); m.stop(); wrap.remove(); App.match = null; App.online = null; toast(msg, 'bad'); render(); };
       on.abort = gone;
-      const watch = setInterval(() => { if (!App.match || App.match !== m) { clearInterval(watch); return; } if (performance.now() - m.net.lastRx > 15000) gone('The other player stopped responding. Match ended.'); }, 1000);
+      const watch = setInterval(() => { if (!App.match || App.match !== m) { clearInterval(watch); return; } if (performance.now() - m.net.lastRx > 20000) gone('The other player stopped responding. Match ended.'); }, 1000);
       m.cfg.onEnd0 = m.cfg.onEnd; m.cfg.onEnd = res => { clearInterval(watch); m.cfg.onEnd0(res); };   // the session stays open for a rematch
     }
     const kick = () => { if (wrap.isConnected) m.start(wrap.querySelector('canvas')); };
@@ -2388,7 +2391,7 @@
         if (!wrap.isConnected) { clearInterval(iv); return; }
         const r = sess && sess.rtt; if (!pg) return;
         const stall = m.net && m.net.stall > 0.4;
-        pg.textContent = stall ? 'waiting...' : r ? Math.round(r) + ' ms' : '...';
+        pg.textContent = stall ? 'waiting...' : r ? Math.round(r) + ' ms' + (sess.linkOpen && sess.linkOpen() ? ' · direct' : '') : '...';
         pg.className = 'ping ' + (stall ? 'bad' : !r ? '' : r < 80 ? 'good' : r < 160 ? 'mid' : 'bad');
       }, 500);
     }
@@ -3445,7 +3448,7 @@
     else if (goat) { res.walkout = true; res.best = goat; }
     else { const fsb = pk.filter(c => c && c.promo === 'fstar').sort((a, b) => b.rating - a.rating)[0]; if (fsb) { res.walkout = true; res.best = fsb; } }   // v355 (JODIO): any Future Star card in a pack gets the pink Future Star walkout
     const def = Packs.PACKS[packId]; res.packId = packId;   // v162: every walkout from the Ballon d'Or pack gets the golden 3D plaques
-    packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)));
+    packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)), res.best || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]);
   }
 
   /** v358 (JODIO): 3D scene when a Future Star finishes an evolution: the card floats in a dark stage, energy rings and sparks spiral into it, it flashes and spins, and the new rating, the step and any new PlayStyle show. d = { name, pos, before, after, step, evo, ps }. Click to skip. */
@@ -3501,7 +3504,7 @@
     if (!RUT.load3D) return;
     Promise.resolve(RUT.load3D()).then(() => { if (window.THREE) { try { run(); } catch (e) { if (window.console) console.warn('Evolve 3D failed', e); } } });
   }
-  RUT.fsEvoFX = fsEvoFX; RUT.runMatchTest = o => runMatch(o); RUT.walkoutTest = (c) => walkout({ best: c, items: [], packId: "fstarg" });
+  RUT.fsEvoFX = fsEvoFX; RUT.runMatchTest = o => runMatch(o); RUT.liveMatch = () => App.match; RUT.cardHTMLTest = cardHTML; RUT.walkoutTest = (c) => walkout({ best: c, items: [], packId: "fstarg" });
   /** v357 (JODIO): the Future Star pack in real 3D, about 10 s: a star tunnel, the foil pack flies in and the camera orbits it, it charges and cracks along a light seam, then glowing cards, rings and sparks burst past the camera. Click once to jump to the crack, again to skip. */
   function fsPackFX(def, done) {
     const fallback = () => fsPackCSS(def, done);
@@ -3609,7 +3612,8 @@
   }
 
   /** v155: 3D pack opening (CSS 3D). The pack spins in, shakes, its front tears open in a flash and the cards follow. The Ballon d'Or pack is golden with a flying golden ball. Click to speed up or skip. */
-  function packFX(def, done) {
+  function packFX(def, done, best) {
+    if (RUT.PackScenes && RUT.PackScenes.packFX(def, done, best)) return;   // v416: every pack has its own scene (js/packscenes.js)
     if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done);   // v409: each PFTY pack has its own scene (js/pfty.js)
     if (/^fstar/.test(def.id)) return fsPackFX(def, done);
     const gold = def.tier === 'bdor', fsP = /^fstar/.test(def.id), el = document.createElement('div');
@@ -3713,7 +3717,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     if (c.promo === 'fstar') el.classList.add('wo-fstar');
     document.body.appendChild(el);
     const stage = el.querySelector('.stage');
-    let gl = null;
+    let gl = null, sigStop = null;
     // pixel fireworks
     const cv = el.querySelector('canvas.fw'); cv.width = 200; cv.height = 112;
     const g = cv.getContext('2d'); const parts = [];
@@ -3744,7 +3748,8 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         el.classList.add('wo-messi'); stage.innerHTML = '<div class="messi"><div class="m-stripes"></div><div class="m-l m1">ANKARA MESSI!</div><div class="m-l m2">ANKARA MESSI!! ANKARA MESSI!!!</div><div class="m-l m3">HERE COMES MESSI...</div><div class="m-10">10</div><div class="m-n">\u2605 LIONEL MESSI \u2605</div></div>';
         for (let k = 0; k < 20; k++) setTimeout(burst, 400 + k * 230); }, { long: true, dur: 5600 })] : []),
       ...(c.name === 'Cristiano Ronaldo' ? [Object.assign(() => { el.classList.add('wo-goat'); stage.innerHTML = '<div class="goat"><div class="goat-crown">\u265B</div><div class="goat-l1">THE</div><div class="goat-l2">GREATEST</div><div class="goat-l3">OF ALL TIME</div><div class="goat-n">CRISTIANO RONALDO \u00b7 CR7</div></div>'; for (let k = 0; k < 12; k++) setTimeout(burst, k * 180); }, { long: true })] : []),
-      () => { flash(); if (gl) { gl.hidePlaque(); gl.boost(1); } stage.innerHTML = `<div class="w3 w3-cardflip">${cardHTML(c)}</div><div class="big w3-name" style="font-size:14px">${esc(c.name.toUpperCase())}</div>`; burst(); burst(); burst(); for (let k = 0; k < 8; k++) setTimeout(burst, k * 160); },
+      ...(RUT.PackScenes && RUT.PackScenes.isStar(c) && RUT.FigGL ? [Object.assign(() => { flash(); if (gl) gl.hidePlaque(); el.classList.add('wo-sig'); sigStop = RUT.PackScenes.signature(stage, c); }, { long: true, dur: 4300 })] : []),   // v416: the ~100 best-known players run, strike and celebrate their own way first
+      () => { if (sigStop) { sigStop(); sigStop = null; } flash(); if (gl) { gl.hidePlaque(); gl.boost(1); } stage.innerHTML = `<div class="w3 w3-cardflip">${cardHTML(c)}</div><div class="big w3-name" style="font-size:14px">${esc(c.name.toUpperCase())}</div>`; burst(); burst(); burst(); for (let k = 0; k < 8; k++) setTimeout(burst, k * 160); },
     ];
     if (c.promo === 'fstar') {   // v368 (JODIO): the Future Star reveal has its own scouting-report scenes: nation orb, club shield, position diamond, each docking into a pink star-path bar
       el.insertAdjacentHTML('beforeend', '<div class="fsw-beam"></div><div class="fsw-bar"></div>');
@@ -3757,7 +3762,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     }
     let i = 0, timer;
     const next = () => { if (i < steps.length) { const st = steps[i++]; st(); timer = setTimeout(next, i === steps.length ? 2200 : st.long ? (st.dur || 3600) : 1300); } else finish(); };
-    const finish = () => { if (!alive) return; alive = false; clearTimeout(timer); if (gl) gl.stop(); el.remove(); revealPack(res); };
+    const finish = () => { if (!alive) return; alive = false; clearTimeout(timer); if (sigStop) sigStop(); if (gl) gl.stop(); el.remove(); revealPack(res); };
     el.addEventListener('click', finish);
     if (glKind && RUT.load3D) {
       let begun = false; const begin = () => { if (!begun && alive) { begun = true; next(); } };

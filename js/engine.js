@@ -31,6 +31,30 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
 
+  /* v416: the same sums on every device. Browsers round sin, exp, pow... differently in the last digit, and online both players run the same match from the
+   * same inputs, so one such digit grew into two different matches ("OUT OF SYNC"). While a v416 match steps, these versions built only from + - * / and sqrt
+   * (which every browser rounds the same way) are used. Older recordings keep the browser's own. */
+  const NM = window.Math; let DET = false;
+  const Math = (() => {
+    const HP = 1.5707963267948966, P2 = [1], N2 = [1]; for (let i = 1; i < 1100; i++) { P2[i] = P2[i - 1] * 2; N2[i] = N2[i - 1] / 2; }
+    const ks = x => { const z = x * x; return x + x * z * (-0.16666666666666632 + z * (0.00833333333332249 + z * (-0.0001984126982985795 + z * (0.0000027557313707070068 + z * (-2.5050760253406863e-8 + z * 1.58969099521155e-10))))); };
+    const kc = x => { const z = x * x; return 1 - z / 2 + z * z * (0.0416666666666666 + z * (-0.001388888888887411 + z * (0.00002480158728947673 + z * (-2.7557314351390663e-7 + z * (2.087572321298175e-9 + z * -1.1359647557788195e-11))))); };
+    const red = x => { const n = NM.round(x / HP); return [n - 4 * NM.floor(n / 4), (x - n * 1.5707963267341256) - n * 6.077100506506192e-11]; };
+    const sin = x => { if (!(x > -1e6 && x < 1e6)) return 0; const [q, y] = red(x); return q === 0 ? ks(y) : q === 1 ? kc(y) : q === 2 ? -ks(y) : -kc(y); };
+    const cos = x => { if (!(x > -1e6 && x < 1e6)) return 1; const [q, y] = red(x); return q === 0 ? kc(y) : q === 1 ? -ks(y) : q === 2 ? -kc(y) : ks(y); };
+    const exp = x => { if (x !== x) return x; if (x > 709) return Infinity; if (x < -740) return 0; const n = NM.round(x * 1.4426950408889634), y = (x - n * 0.6931471803691238) - n * 1.9082149292705877e-10; let t = 1, a = 1; for (let i = 1; i < 15; i++) { t = t * y / i; a += t; } return n >= 0 ? a * P2[n] : a * N2[-n]; };
+    const log = x => { if (x <= 0) return x === 0 ? -Infinity : NaN; if (x === Infinity || x !== x) return x; let e = 0; while (x >= 1.4142135623730951) { x /= 2; e++; } while (x < 0.7071067811865476) { x *= 2; e--; } const f = (x - 1) / (x + 1), z = f * f; let t = f, a = 0; for (let i = 1; i < 26; i += 2) { a += t / i; t *= z; } return 2 * a + e * 0.6931471805599453; };
+    const pow = (x, y) => { if (y === 0) return 1; if (y === 1) return x; if (y === 2) return x * x; if (y === 0.5) return NM.sqrt(x); if (x === 0) return y > 0 ? 0 : Infinity; if (y === NM.floor(y) && y > 0 && y < 64) { let a = 1, b = x, n = y; while (n) { if (n & 1) a *= b; b *= b; n >>= 1; } return a; } return x < 0 ? NaN : exp(y * log(x)); };
+    const at = x => { const s = x < 0; if (s) x = -x; const v = x > 1; if (v) x = 1 / x; let k = 0; while (x > 0.13) { x = x / (1 + NM.sqrt(1 + x * x)); k++; } const z = x * x; let t = x, a = 0; for (let i = 1; i < 20; i += 2) { a += t / i; t *= -z; } a *= P2[k]; if (v) a = HP - a; return s ? -a : a; };
+    const atan2 = (y, x) => { if (x > 0) return at(y / x); if (x < 0) return y >= 0 ? at(y / x) + 3.141592653589793 : at(y / x) - 3.141592653589793; return y > 0 ? HP : y < 0 ? -HP : 0; };
+    const hyp = (...v) => { let a = 0; for (let i = 0; i < v.length; i++) a += v[i] * v[i]; return NM.sqrt(a); };
+    const D = { sin, cos, exp, log, pow, atan2, atan: at, hypot: hyp, tan: x => sin(x) / cos(x), acos: x => x >= 1 ? 0 : x <= -1 ? 3.141592653589793 : atan2(NM.sqrt(1 - x * x), x), asin: x => x >= 1 ? HP : x <= -1 ? -HP : atan2(x, NM.sqrt(1 - x * x)) }, M = {};
+    for (const k of Object.getOwnPropertyNames(NM)) { const f = NM[k], d = D[k]; M[k] = d ? (a, b, c, e) => DET ? (c === undefined ? d(a, b) : e === undefined ? d(a, b, c) : d(a, b, c, e)) : (c === undefined ? (b === undefined ? f(a) : f(a, b)) : e === undefined ? f(a, b, c) : f(a, b, c, e)) : f; }
+    M.hypot = (a, b, c) => DET ? (c === undefined ? NM.sqrt(a * a + b * b) : NM.sqrt(a * a + b * b + c * c)) : (c === undefined ? NM.hypot(a, b) : NM.hypot(a, b, c));
+    return M;
+  })();
+  RUT.mexp = x => Math.exp(x);   // for the parts of the match rules that live in other files
+
   /* ----------------------------- constants ------------------------------- */
   let PITCH_W = 105, PITCH_H = 68, PW2 = 52.5, PH2 = 34;                // the pitch can be resized per match (setPitch): PW2/PH2 are its centre
   const IC_PSC = 3, SH_PSC = 2;                                          // reach and appetite grow with the pitch (a bigger pitch spreads the play, so shots and interceptions would dry up)
@@ -353,6 +377,7 @@ window.RUT = window.RUT || {};
     this.cfg = cfg;
     { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge); setPitch(sz[0], sz[1]); }
     let seed = cfg.seed != null ? cfg.seed : (Math.random() * 1e9) | 0;
+    this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
     this.rng = RUT.DB.rng(seed);
     this.seed0 = seed; this.tk = 0; this.rs = [mkRS(), mkRS()]; this._po = -1; this._ls = [null, null]; this.rec = null; this.reel = null;     // v108: recorder / reel state
     this.halfSeconds = cfg.rush ? 60 : ((cfg.humans && cfg.humans.length) || cfg.humanTeam === 0 || cfg.humanTeam === 1) && !cfg.train ? 90 : (cfg.halfSeconds || 90);   // v302 (JODIO): every match a person plays is 90 seconds a half (Testing Ground keeps its own clock)
@@ -458,7 +483,8 @@ window.RUT = window.RUT || {};
     this.ctls = [null, null];
     humans.forEach((t, i) => { this.ctls[t] = newCtl(t, humans.length > 1 ? (i ? 'p2' : 'p1') : 'all', i); });
     this.human = humans.length ? humans[0] : null;
-    this.hx = cfg.hx | 0;   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
+    this.hx = cfg.hx | 0; if (this.hx >= 3 && !(RUT.Brain && (RUT.Brain.ready() || cfg.brainLog))) this.hx = 2;
+    this.brainLog = cfg.brainLog || null; this.minds = [0, 1].map(i => { const m = (cfg.minds && cfg.minds[i]) || {}; return { w: m.w || (RUT.Brain ? RUT.Brain.BASE : [1]), flair: m.flair != null ? m.flair : 1, adapt: (m.adapt || new Array(18).fill(0)).slice(), trace: [], avg: 0 }; });   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
     this.cam = { x: PW2, y: PH2 }; this.camMode = CAMS[cfg.camera] ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
     this.speed = 1; this.tempo = 1; this.over = false;
     this.ticker = 'KICK OFF!'; this.tickerT = 3;
@@ -1559,7 +1585,7 @@ window.RUT = window.RUT || {};
 
   /* ------------------------------- update -------------------------------- */
   P.update = function (dt) {
-    if (this.over) return;
+    if (this.over) return; DET = this.det;
     this.tk++;
     this.runUpTick(dt);
     this.trWallTick();
@@ -1652,6 +1678,7 @@ window.RUT = window.RUT || {};
     this.aerialStep(dt);
     if (this.fkWall) this.wallCheck();
     if (this.netHit) this.netHit.t += dt;
+    if (this.hx >= 3 && this.tk % 30 === 0) this.brainLearn();
     this.checkPickup();
     this.checkBounds();
   };
@@ -2809,6 +2836,7 @@ window.RUT = window.RUT || {};
       if (odg < (p.order === 'goal' ? 34 : 27) * PSC) { this.shoot(p, clamp((this.rng() - 0.5) * 1.2, -1, 1), 0.9, null, { auto: true, assist: 'full' }); return; }
       if (p.order === 'goal') { this.seek(p, ogx - od * 10, PH2, true); return; }
     }
+    if (this.hx >= 3 && !this.ctlOf(p) && !p.isGK && !(this.sp && this.sp.taker === p) && this.neuralThink(p, dt)) return;
     const s = p.card.sub, iq = clamp(p.iq, 0, 1);
     const dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, ownG = dir > 0 ? 0 : PITCH_W, gm = this.gameMode(p.team);
     const dGoal = len(gx - p.x, PH2 - p.y);
@@ -2974,6 +3002,95 @@ window.RUT = window.RUT || {};
    * picks one and sticks with it for a moment instead of correcting 60 times a second, and he changes pace: slows down to draw a man in,
    * then bursts into the gap; with nobody near he carries it at a jog, head up, unless there is grass to attack.
    */
+  /* ============================ THE BRAIN (v416) ============================
+   * With hx 3 the man on the ball is not run by rules. A neural network (js/brain.js, about half a million weights, trained on hundreds of thousands of
+   * decisions from matches the game played against itself) looks at everybody on the pitch and predicts what each thing he could do now would lead to:
+   * danger created, ground gained, keeping the ball, and so on. He does what he values most. How a club values those things is its personality
+   * (cfg.minds), and it shifts during the match as his side learns what works against you. Plain arithmetic only, so both computers in an online match agree.
+   */
+  const BS = 122, BA = 20, BT = { carry: 0, burst: 1, pass: 2, thru: 3, lob: 4, shoot: 5 };
+  P.brainState = function (p, nearOpp) {
+    const F = new Float32Array(BS), dir = this.teams[p.team].dir, own = dir > 0 ? 0 : PITCH_W, gx = PITCH_W - own, s = p.card.sub, D = p.card.details || {}, mates = [], foes = []; let k = 0;
+    for (const o of this.players) { if (o === p) continue; const dx = (o.x - p.x) * dir, dy = (o.y - p.y) * dir; (o.team === p.team ? mates : foes).push([dx * dx + dy * dy, o, dx, dy]); }
+    mates.sort((a, c) => a[0] - c[0] || a[1].slot - c[1].slot); foes.sort((a, c) => a[0] - c[0] || a[1].slot - c[1].slot);
+    for (let i = 0; i < 10; i++, k += 5) { const m = mates[i]; if (!m) continue; F[k] = m[2] / 30; F[k + 1] = m[3] / 30; F[k + 2] = m[1].vx * dir / 8; F[k + 3] = m[1].vy * dir / 8; F[k + 4] = m[1].isGK ? -1 : m[1].slot / 10; }
+    for (let i = 0; i < 11; i++, k += 4) { const m = foes[i]; if (!m) { F[k] = 3; continue; } F[k] = m[2] / 30; F[k + 1] = m[3] / 30; F[k + 2] = m[1].vx * dir / 8; F[k + 3] = m[1].vy * dir / 8; }
+    const dG = len(gx - p.x, PH2 - p.y), ln = this.offsideLine(p.team), ps = p.card.position;
+    const self = [(p.x - own) * dir / PITCH_W * 2 - 1, (p.y - PH2) * dir / PH2, p.vx * dir / 8, p.vy * dir / 8, p.fx * dir, p.fy * dir, dG / 60, Math.abs(p.y - PH2) / Math.max(4, dG), Math.min(nearOpp, 12) / 12, Math.min(3, this.t - (this.ball.gotT || 0)) / 3,
+      nrm(s.shortPassing), nrm(s.vision), nrm(s.dribbling), nrm(s.sprintSpeed), nrm(s.finishing), nrm(s.longShots), nrm(s.composure), nrm(s.strength), (D.skillMoves || 2) / 5,
+      p.slot <= FORMATIONS[this.tac[p.team].formation].nDef ? 1 : 0, /^(CDM|CM|CAM)$/.test(ps) ? 1 : 0, /^[LR][WM]$/.test(ps) ? 1 : 0, /^(ST|CF)$/.test(ps) ? 1 : 0, clamp(this.score[p.team] - this.score[1 - p.team], -3, 3) / 3, Math.min(1.2, this.t / (2 * this.halfSeconds)), ln == null ? 0 : (ln - p.x) * dir / 40, clamp(p.iq, 0, 1), PSC];
+    for (let i = 0; i < self.length; i++) F[k + i] = self[i];
+    return F;
+  };
+  /** Everything he could do right now, each with what he can see about it. */
+  P.brainOptions = function (p, nearOpp) {
+    const out = [], dir = this.teams[p.team].dir, own = dir > 0 ? 0 : PITCH_W, gx = PITCH_W - own, foes = this.players.filter(o => o.team !== p.team), ln = this.offsideLine(p.team), FC = FORMATIONS[this.tac[p.team].formation], dG = len(gx - p.x, PH2 - p.y), want = Math.atan2(PH2 - p.y, gx - p.x);
+    const lane = (x, y, skip) => { const dx = x - p.x, dy = y - p.y, L = len(dx, dy) || 1; let c = 6; for (const o of foes) { if (skip && o.isGK) continue; const u = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / (L * L), 0.06, 1); c = Math.min(c, len(o.x + o.vx * u * L / 22 - p.x - dx * u, o.y + o.vy * u * L / 22 - p.y - dy * u) / (0.5 + 0.5 * u)); } return c / 6; };
+    const open = (x, y) => { let c = 10; for (const o of foes) c = Math.min(c, len(o.x + o.vx * 0.5 - x, o.y + o.vy * 0.5 - y)); return c / 10; };
+    const add = (type, x, y, d) => { const f = new Float32Array(BA), dx = (x - p.x) * dir, dy = (y - p.y) * dir, L = len(dx, dy) || 1; f[type] = 1; f[6] = (x - own) * dir / PITCH_W * 2 - 1; f[7] = (y - PH2) * dir / PH2; f[8] = dx / 30; f[9] = dy / 30; f[10] = L / 40; f[13] = dx / L; f[14] = dy / L; f[15] = len(gx - x, PH2 - y) / 60; const q = Object.assign({ type, x, y, f }, d); out.push(q); return q; };
+    for (let i = 0; i < 9; i++) {                                                 // carry it: nine directions round the line to goal, at a jog or flat out
+      const a = want + (i - 4) * 0.62, cx = Math.cos(a), cy = Math.sin(a), ex = p.x + cx * 7, ey = p.y + cy * 7; if (ey < 1 || ey > PITCH_H - 1 || ex < 1 || ex > PITCH_W - 1) continue;
+      let free = 14; for (const o of foes) { const rx = o.x + o.vx * 0.45 - p.x, ry = o.y + o.vy * 0.45 - p.y, al = rx * cx + ry * cy; if (al < -1 || al > 14) continue; if (Math.abs(rx * cy - ry * cx) < 1.5 + al * 0.13) free = Math.min(free, Math.max(0, al)); }
+      for (let b = 0; b < 2; b++) { const q = add(b, ex, ey, { a, free }); q.f[11] = open(ex, ey); q.f[12] = free / 14; }
+    }
+    if (p.cool.kick <= 0) {
+      for (const o of this.players) {
+        if (o.team !== p.team || o === p) continue; const d = dist(p, o); if (d < 4 || d > 58) continue; const ahead = (o.x - p.x) * dir; if (ln != null && (o.x - ln) * dir > 0.4 && ahead > 0) continue;
+        const op = open(o.x, o.y), lc = lane(o.x, o.y), fw = o.vx * dir / 8, fd = o.slot >= FC.fwdFrom ? 1 : 0, put = q => { q.f[16] = fw; q.f[17] = fd; q.f[18] = o.isGK ? 1 : 0; q.f[19] = nrm(o.card.sub.sprintSpeed); q.o = o; };
+        if (d < 36) { const q = add(2, o.x, o.y); q.f[11] = op; q.f[12] = lc; put(q); }
+        if (!o.isGK && ahead > -4 && d < 40 && (fw > 0.2 || fd)) { const x = clamp(o.x + dir * 7, 1, PITCH_W - 1), q = add(3, x, o.y); q.f[11] = open(x, o.y); q.f[12] = lane(x, o.y); put(q); }
+        if (!o.isGK && d > 15) { const q = add(4, o.x, o.y); q.f[11] = op; q.f[12] = lc; put(q); }
+      }
+      if (dG < 36 && !(this.sp && this.sp.noShoot)) { const q = add(5, gx, PH2); q.f[11] = clamp(1 - Math.abs(p.y - PH2) / Math.max(4, dG), 0, 1); q.f[12] = lane(gx, PH2, true); q.f[16] = this.laneBlocked(p, { x: gx, y: PH2 }, true) / 3; q.f[17] = nrm(p.card.sub.finishing); q.f[18] = nrm(p.card.sub.longShots); q.f[19] = Math.min(nearOpp, 6) / 6; }
+    }
+    return out;
+  };
+  /** A sensible guess, used only to make training matches: mostly reasonable choices with plenty of odd ones mixed in. */
+  P.brainGuess = function (q, dG) { const f = q.f; return q.type < 2 ? f[8] * 5 + f[12] * 2.2 + (q.type ? (f[12] > 0.6 ? 0.6 : -0.7) : 0) - 1.2 : q.type === 5 ? 6.2 - dG / 5 + f[11] * 1.4 - f[16] * 1.5 : f[8] * 1.7 + f[11] * 1.9 + f[12] * 2.4 - f[10] * 0.8 - 2 - (q.type === 4 ? 0.9 : 0) - f[18] * 1.2; };
+  P.neuralThink = function (p, dt) {
+    const B = RUT.Brain, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dG = len(gx - p.x, PH2 - p.y), iq = clamp(p.iq, 0, 1); let nearOpp = 1e9, opp = null;
+    for (const o of this.players) if (o.team !== p.team) { const d = dist(o, p); if (d < nearOpp) { nearOpp = d; opp = o; } }
+    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
+    if (p._pl && p._pl.got !== this.ball.gotT) p._pl = null;
+    if (p._pl) {
+      if (this.t < p._pl.at) { p.tx *= 0.985; p.ty *= 0.985; return true; }
+      const q = p._pl.q; p._pl = null;
+      if (q.type === 5) {
+        const gk = this.players.find(o => o.team !== p.team && o.isGK), side = gk ? (gk.y < PH2 ? 1 : -1) : (this.rng() < 0.5 ? -1 : 1), d2 = len(gx - p.x, PH2 - p.y); this.tallyShot(p);
+        if (this.inZone(p)) this.shoot(p, 0, 0.8 + this.rng() * 0.2, null, { auto: true, assist: 'full' }); else this.shoot(p, clamp(side * (0.35 + 0.55 * iq), -1, 1), d2 > 21 ? 1 : 0.8 + this.rng() * 0.2, null, d2 > 21 ? { long: true } : undefined);
+      } else this.pass(p, q.o, q.type === 3, q.type === 4 ? { power: clamp(q.f[10] * 1.1, 0.35, 1), lob: true } : undefined);
+      return true;
+    }
+    let q = p._nd; const danger = q && !q.tight && nearOpp < 2.1;
+    if ((!q || this.t >= q.until || danger) && !p.skill) {
+      const S = this.brainState(p, nearOpp), opts = this.brainOptions(p, nearOpp), mind = this.minds[p.team], L = this.brainLog; let best = null, bv = -1e9;
+      const wait = this.t < p._beat && nearOpp > 2.2; if (!opts.length) return false;
+      if (L && L.explore[p.team]) { const T = L.noise; for (const o of opts) { if (wait && o.type > 1) continue; const v = this.brainGuess(o, dG) + T * (this.gauss() + (this.rng() < 0.06 ? 3 * this.rng() : 0)); if (v > bv) { bv = v; best = o; } } }
+      else {
+        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) * (L && L.eps ? L.eps : 1);
+        for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
+        mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
+      }
+      if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
+      if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });
+      p._nd = q = best; q.tight = nearOpp < 2.1;
+      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (q.type === 5 ? 0.15 : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
+      q.until = this.t + (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
+      // a man in front of him and the feet for it: beat him with a move instead of running at him
+      const sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
+      if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < 5.5 && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair) {
+        const kind = q.free > 8 && nrm(p.card.sub.sprintSpeed) - nrm(opp.card.sub.sprintSpeed) > 0.08 && this.rng() < 0.4 ? 'knock' : p.cool.sigcd <= 0 && this.rng() < 0.45 ? 'sig' : nearOpp < 2.8 ? (this.rng() < 0.5 ? 'roll' : 'feint') : 'step'; if (this.skill(p, kind, Math.cos(q.a), Math.sin(q.a))) return true; }
+    }
+    if (!q || q.a == null) return true;
+    p.sprinting = q.type === 1 && nearOpp > 1.3; const close = opp && nearOpp < 6 && ((opp.x - p.x) * Math.cos(q.a) + (opp.y - p.y) * Math.sin(q.a)) > 0, max = p.sprinting ? p.sprintMax : p.jogMax * (close ? 0.7 : 1);
+    p.tx = Math.cos(q.a) * max; p.ty = Math.sin(q.a) * max; return true;
+  };
+  /** The part that changes while he plays: compare what he expected with what happened eight seconds on, and trust that kind of choice a little more or less. */
+  P.brainLearn = function () {
+    for (let ti = 0; ti < 2; ti++) { const M = this.minds[ti], T = M.trace, dir = this.teams[ti].dir; while (T.length && this.t - T[0].t > 6) { const e = T.shift(), o = this.ball.owner, kept = o ? (o.team === ti ? 1 : -1) : 0, gain = clamp((this.ball.x - e.x) * dir / 40, -1, 1), sc = this.score[ti] - this.score[1 - ti] - (e.sc || 0); void sc;
+      const got = kept * 0.5 + (kept > 0 ? 0.5 * gain : 0.25 * gain); M.avg += (got - M.avg) * 0.02; M.adapt[e.i] = clamp(M.adapt[e.i] * 0.998 + 0.0016 * (got - M.avg), -0.035, 0.035); } }
+  };
+
   P.humanDribble = function (p, tx, ty, nearOpp, opp, dGoal, clear, iq, gx) {
     const L = len(tx, ty) || 1, want = Math.atan2(ty / L, tx / L), dir = this.teams[p.team].dir, h = p._hd;
     const danger = nearOpp < 2.2 && h && !h.tight;                                                    // someone has arrived: think again now
@@ -4713,12 +4830,12 @@ void main(){
     else if (cel ? !cel.run : (team && sp < 1.2)) {
       anim = 'up'; t = (this.t * 1.7 + (p.slot + p.team * 11) * 0.23) % 1;
       if (cel) {                                              // the scorer: a star's own celebration, otherwise one picked from his name
-        const star = p._look.star, pick = star ? star.celeb : ['wide', 'slide', 'sky', 'kneel', 'dance', 'bow', 'siu', 'med', 'plane', 'shush', 'cradle', 'flex'][((RUT.DB.hashStr(p.card.name) >>> 0) + this.score[0] * 3 + this.score[1] * 5) % 12];
+        const pick = PA.playerStyle(p.card).celeb;
         const ct = cel.ct || 0;
         if (pick === 'cross') anim = 'cross';
         else if (pick !== 'up') {
           anim = 'celeb_' + pick;
-          t = pick === 'siu' ? clamp(ct / 1.7, 0, 1) : pick === 'slide' || pick === 'bow' ? clamp(ct / 1.6, 0, 1) : (ct * (pick === 'dance' ? 0.9 : 0.5)) % 1;
+          const ci = PA.clipInfo(pick); t = ci ? (ci.loop ? (ct / ci.d) % 1 : clamp(ct / ci.d, 0, 1)) : pick === 'siu' ? clamp(ct / 1.7, 0, 1) : pick === 'slide' || pick === 'bow' ? clamp(ct / 1.6, 0, 1) : (ct * (pick === 'dance' ? 0.9 : 0.5)) % 1;
         }
       }
     }
@@ -4786,12 +4903,12 @@ void main(){
     else if (cel ? !cel.run : (team && sp < 1.2)) {
       anim = 'up'; t = (this.t * 1.7 + (p.slot + p.team * 11) * 0.23) % 1;
       if (cel) {                                              // the scorer: a star's own celebration, otherwise one picked from his name
-        const star = p._look.star, pick = star ? star.celeb : ['wide', 'slide', 'sky', 'kneel', 'dance', 'bow', 'siu', 'med', 'plane', 'shush', 'cradle', 'flex'][((RUT.DB.hashStr(p.card.name) >>> 0) + this.score[0] * 3 + this.score[1] * 5) % 12];
+        const pick = PA.playerStyle(p.card).celeb;
         const ct = cel.ct || 0;
         if (pick === 'cross') anim = 'cross';
         else if (pick !== 'up') {
           anim = 'celeb_' + pick;
-          t = pick === 'siu' ? clamp(ct / 1.7, 0, 1) : pick === 'slide' || pick === 'bow' ? clamp(ct / 1.6, 0, 1) : (ct * (pick === 'dance' ? 0.9 : 0.5)) % 1;
+          const ci = PA.clipInfo(pick); t = ci ? (ci.loop ? (ct / ci.d) % 1 : clamp(ct / ci.d, 0, 1)) : pick === 'siu' ? clamp(ct / 1.7, 0, 1) : pick === 'slide' || pick === 'bow' ? clamp(ct / 1.6, 0, 1) : (ct * (pick === 'dance' ? 0.9 : 0.5)) % 1;
         }
       }
     }
@@ -4862,6 +4979,26 @@ void main(){
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
+    const anim0 = anim, left = this.leftFoot(p), b0 = this.ball, st = PA.playerStyle(p.card); L.lf = left; let clip = null, cu = 0, mir = left, sty = null;
+    { // which whole-body clip is he in? (v416) a strike runs on its own clock, so the follow-through is never cut short
+      const k = p.cool.kick || 0; if (dt > 0 && b0.last === p && k > (m.ck || 0) + 0.06) { const v = Math.hypot(b0.vx, b0.vy, b0.vz), kt = p.kickType, up = b0.vz / Math.max(1, v), wide = Math.abs(p.y - PH2) > 17 && (p.x - PW2) * this.teams[p.team].dir > 12;
+        const n = p.cool.head > 0 ? 'header' : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 21 ? 'drive' : 'pass', c = PA.clipInfo(n);
+        m.act = { n, d: c.d, c: c.c, u: Math.max(0, c.c - 0.07 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty: /^(shot|curl)$/.test(n) ? st.sty : null }; } m.ck = k;
+      if (m.act) { m.act.u += dt / m.act.d; if (m.act.u >= 1 || /^(slide|down|stumble|tackle|poke|dive)/.test(anim) || this.phase === 'goal' && this.celebration && this.celebration.p === p && !this.celebration.run) m.act = null; }
+      const cc = this.ctlOf(p), ce = anim.startsWith('celeb_') ? anim.slice(6) : null;
+      if (p.skill) { const q = p.skill, nm = q.sig ? this.sigOf(p).name : ''; clip = q.kind === 'roll' ? 'croqueta' : q.kind === 'knock' ? 'knock' : q.kind === 'step' ? (/ELASTICO|NUTMEG/.test(nm) ? 'elastico' : /DOUBLE|BURST/.test(nm) || ((p.card.details && p.card.details.skillMoves) || 2) >= 5 ? 'double' : 'stepover') : /SPIN|TURN|KVARA|PELO/.test(nm) ? 'spin' : 'dropshoulder'; cu = clamp(q.t / q.dur, 0, 1); mir = q.side < 0; }
+      else if (m.act) { clip = m.act.n; cu = m.act.u; sty = m.act.sty; }
+      else if (b0.owner === p && p._pl && p._pl.got === b0.gotT) { const q = p._pl; clip = q.q.type === 5 ? (st.shot === 'pass' ? 'shot' : st.shot) : q.q.type === 4 ? 'long' : 'pass'; cu = 0.24 * clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); sty = q.q.type === 5 ? st.sty : null; }
+      else if (cc && b0.owner === p && (cc.strike || cc.hold) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; cu = 0.04 + 0.2 * (cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : cc.charge || 0); sty = sh ? st.sty : null; }
+      else if (ce && PA.clipInfo(ce)) { clip = ce; cu = t; mir = false; if (!PA.clipInfo(ce).loop && t >= 1) { clip = 'heart'; cu = (this.t / 2) % 1; } }
+      else if (anim === 'up' && p.slot % 3) { clip = p.slot % 3 === 1 ? 'fistpump' : 'heart'; cu = (this.t * (clip === 'heart' ? 0.5 : 1.1) + p.slot * 0.23) % 1; mir = false; }
+      else if (p.isGK && b0.owner === p && len(p.vx || 0, p.vy || 0) < 3) { clip = 'hold'; cu = (this.t / 1.4) % 1; mir = false; }
+      // he turns his whole body to where the ball goes: from the wind-up on, and through the kick
+      if (m.act && m.act.aim != null && m.act.u < 0.75) yaw = m.act.aim; else if (b0.owner === p && p._pl && p._pl.got === b0.gotT && yaw != null) { const q = p._pl.q, d = this.teams[p.team].dir, ax = q.o ? q.o.x - p.x : (d > 0 ? PITCH_W : 0) - p.x, ay = q.o ? q.o.y - p.y : PH2 - p.y; yaw = Math.atan2(ax, ay); }
+      if (!clip && /^(shot|pass|chip|fk|volley|heel|clear|outside)/.test(anim)) { const v = len(p.vx || 0, p.vy || 0); anim = v > 6 ? 'sprint' : v > 2.5 ? 'jog' : v > 0.4 ? 'walk' : 'idle'; t = anim === 'idle' ? (this.t * 0.6 + p.slot * 0.17) % 1 : (p.gait || 0) % 1; }   // the kick is over: straight back into his stride
+      if (clip) anim = 'C:' + clip;
+    }
+    if (m.pose && m.anim !== anim) for (const k of ['spin', 'flip']) if (m.pose[k]) m.pose[k] = Math.atan2(Math.sin(m.pose[k]), Math.cos(m.pose[k]));
     if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble)$/.test(anim) && /^(walk|jog|sprint|dribble)$/.test(m.anim) ? 0 : /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; if (!m.T) m.k = 1; }
     if (!L.run) L.run = PA.runFor(p.card); const run = L.run, gaitA = /^(walk|jog|sprint)$/.test(anim);
     { const g = p.gait || 0; let dg = m.g0 == null ? 0 : g - m.g0; dg -= Math.round(dg); m.g0 = g; m.ph = gaitA ? (((m.ph == null ? g : m.ph) + dg * (1 + (run.cad - 1) * (anim === 'sprint' ? 1 : 0.5))) % 1 + 1) % 1 : m.ph == null ? g : (() => { let e = g - (m.ph + dg); e -= Math.round(e); return ((m.ph + dg + e * (1 - Math.exp(-dt / 0.12))) % 1 + 1) % 1; })(); if (gaitA || anim === 'dribble') t = m.ph; }   // his own cadence (with the ball the stride stays tied to his touches)
@@ -4869,13 +5006,16 @@ void main(){
     if (gaitA || anim === 'dribble') {                                       // v414: walk, jog, sprint and dribble are one movement: their weights glide, so he grows into a sprint and settles out of it on the same stride
       const W = m.W || (m.W = { walk: 0, jog: 0, sprint: 0, dribble: 0, [anim]: 1 }), k = 1 - Math.exp(-dt / 0.17); let sum = 0;
       for (const n in W) { W[n] += ((n === anim ? 1 : 0) - W[n]) * k; if (W[n] < 0.03 && n !== anim) W[n] = 0; if (W[n]) { sum += W[n]; pose = pose ? PA.mixPose(pose, PA.poseAt(L, n, t), W[n] / sum) : PA.poseAt(L, n, t); } }
+    } else if (clip) {
+      m.W = null; pose = PA.clipPose(clip, cu, mir, sty); const v = len(p.vx || 0, p.vy || 0);
+      if (m.act && v > 2.5 && cu > 0.62) { const g = v > 6 ? 'sprint' : 'jog', e = clamp((cu - 0.62) / 0.34, 0, 1); pose = PA.mixPose(pose, PA.poseAt(L, g, m.ph), e * e * (3 - 2 * e)); }      // runs out of the follow-through
     } else { m.W = null; pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t); }
     if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 3; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     if (m.pose && dt > 0 && (gaitA || anim === 'dribble')) pose = PA.mixPose(m.pose, pose, 1 - Math.exp(-dt / 0.024));   // rounds off the corners in the foot and arm paths
     m.pose = pose;
     // v413: moments that deserve their own body shape, layered on top of the animation (the pose stays continuous, so they flow in and out)
-    { const c = p.cool, b = this.ball, sm = q => q * q * (3 - 2 * q), kick = /^(shot|fk|volley)/.test(anim);
+    { const c = p.cool, b = this.ball, sm = q => q * q * (3 - 2 * q), kick = false;
       if (kick && b.last === p && !m.kk && c.kick > 0) { m.kk = 1; m.curl = Math.abs(b.spin || 0) > 0.6 || anim === 'fk' ? 1 : 0; m.high = b.vz > 6.5 ? 1 : 0; } else if (!kick) m.kk = 0;
       const tg = { beat: (c.fooled > 0 || (c.stun > 0.05 && c.stun <= 0.5)) && !p.isGK ? 1 : 0, curl: kick && m.kk && m.curl ? 1 : 0, drive: kick && m.kk && !m.curl && !m.high ? 1 : 0, lift: kick && m.kk && m.high && !m.curl ? 1 : 0, sad: this.phase === 'goal' && this.goalTeam != null && this.goalTeam !== p.team && len(p.vx || 0, p.vy || 0) < 2 ? 1 : 0 };
       const S = m.S || (m.S = { beat: 0, curl: 0, drive: 0, lift: 0, sad: 0 }); let any = 0; for (const n in S) { S[n] += (tg[n] - S[n]) * (1 - Math.exp(-dt / (n === 'sad' ? 0.35 : 0.07))); if (S[n] < 0.01) S[n] = 0; any += S[n]; }
@@ -4893,13 +5033,14 @@ void main(){
         pose = Object.assign({}, pose, { lean: (pose.lean || 0) + fwd, roll: (pose.roll || 0) + lat, twist: (pose.twist || 0) * 1.35, pelvis: Object.assign({}, pose.pelvis, { x: pose.pelvis.x - lat * 5, y: pose.pelvis.y - Math.abs(lat) * 3 }) }); } }
     const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
     if (m.yaw == null) { m.yaw = yaw; m.yv = 0; }
-    { const ag = clamp((p.card.sub.agility || 65) / 100, 0.3, 1), vmax = (200 + 560 * ag * ag) * Math.PI / 180, d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)), w0 = 9 + 11 * ag;      // v414: agility 95 turns at about 700 degrees a second, 60 at about 400; he swings into the turn and out of it
+    { const ag = clamp((p.card.sub.agility || 65) / 100 + (m.act || p._pl ? 0.35 : 0), 0.3, 1.25), vmax = (200 + 560 * ag * ag) * Math.PI / 180, d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)), w0 = 9 + 11 * ag;      // v414: agility 95 turns at about 700 degrees a second, 60 at about 400; he swings into the turn and out of it
       let left = dt; while (left > 1e-5) { const h = Math.min(left, 1 / 120); left -= h; const e = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yv += (w0 * w0 * e - 2 * w0 * m.yv) * h; m.yv = clamp(m.yv, -vmax, vmax); m.yaw += m.yv * h; }
       if (/^(walk|jog|sprint|dribble)$/.test(anim)) { const b = clamp(m.yv * 0.028, -0.2, 0.2); pose = Object.assign({}, pose, { roll: (pose.roll || 0) + b, twist: (pose.twist || 0) + clamp(d * 0.35, -0.4, 0.4), head: Object.assign({}, pose.head) }); } }      // shoulders lead, the body banks
     m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
     m.dep = depth; m.sx = s.x * SC; m.sy = s.y * SC; m.sc = scale; m.fr = this._u3frame;
     const f = Math.abs(m.roll) / (Math.PI / 2), hl = p.hlUntil > this.t && this.ball.owner !== p ? Math.min(1, (p.hlUntil - this.t) / 0.5) : 0;
-    return G3.figure(L, pose, m.yaw, s.x * SC, s.y * SC, scale, depth, { roll: m.roll, ox: Math.sign(m.roll) * 24 * f, oy: 4.5 * f, hl, open: anim === 'up' || anim === 'cross' || anim.startsWith('celeb') });
+    const fl = pose.flip || 0; m.clip = clip; m.cu = cu; m.mir = mir;
+    return G3.figure(L, pose, m.yaw, s.x * SC, s.y * SC, scale, depth, { roll: m.roll + fl, ox: Math.sign(m.roll) * 24 * f + Math.sin(fl) * 25, oy: 4.5 * f + 25 - Math.cos(fl) * 25, hl, open: anim0 === 'up' || anim0 === 'cross' || anim0.startsWith('celeb'), flip: pose.flip || 0 });
   };
 
   /** Screen-space extras for one player: cards, tag, control arrow, power bar. `s` = his feet on screen, `sc` = on-screen size. */
@@ -4979,19 +5120,28 @@ void main(){
     }
     if (b.spin) M = rotM(M, 0, 0, 1, b.spin * 0.05);
     this._ballM = M;
-    if (G3) {   // v414: the ball is its own solid at his feet. It shares the depth of the player it is next to, so legs pass in front of it and behind it, and a dribbler pushes it along the ground ahead of him
-      const R = n * 0.4725, g0 = proj(b.x, b.y, 0), g1 = proj(b.x, b.y, b.z), dt = this._rdt || 0.0167, T = 0.4, o = b.owner, B = this._bv || (this._bv = { x: 0, y: 0, z: 0 });
+    if (G3) {   // v416: the ball is its own solid. It shares the depth of the player next to it (legs pass in front of it and behind it), it only moves when a foot has moved it, and it rolls exactly as far as it travels
+      const PA = RUT.PixelArt, R = n * 0.4725, g0 = proj(b.x, b.y, 0), g1 = proj(b.x, b.y, b.z), dt = this.paused ? 0 : this._rdt || 0.0167, T = 0.4, o = b.owner, B = this._bv || (this._bv = { x: 0, y: 0, z: 0, wx: b.x, wy: b.y });
       let q = null, bd = 2.6; for (const p of this.players) { const m = p._mo; if (!m || m.fr !== this._u3frame) continue; const d = p === o ? 0 : len(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; q = p; } }
-      const m = q && q._mo; let tx = 0, ty = 0, z = 0, slab = depth;
+      const m = q && q._mo; let tx = 0, ty = 0, z = 0, slab = depth, tau = 0.09, own = false;
       if (m) {
-        slab = m.dep; const rr = R / m.sc, um = Math.max(1, g0.k * SC / m.sc); z = (b.y - q.y) * um;
-        if (q === o && !o.skill && !(o.cool.kick > 0) && !q.isGK) {
-          const v = len(o.vx, o.vy), u = ((o.gait || 0) - 0.47 + 1) % 1, e1 = a => a * a * (3 - 2 * a), f = v > 0.6 ? (u < 0.24 ? Math.sin(u / 0.24 * Math.PI / 2) : 1 - e1((u - 0.24) / 0.76)) : 0, fw = 7.6 + rr + f * Math.min(13, 2 + v * 1.35), sd = -2.4 * (1 - f * 0.5), c = Math.cos(m.yaw), sn = Math.sin(m.yaw);
-          const lx = sd * c + fw * sn, lz = -sd * sn + fw * c; z = lz; tx = m.sx + lx * m.sc - g1.x * SC; ty = m.sy + lz * Math.sin(T) * m.sc - g1.y * SC;
+        slab = m.dep; const rr = R / m.sc, um = Math.max(1, g0.k * SC / m.sc); z = (b.y - q.y) * um; let lx = 0, lz = 0, ly = 0;
+        const c = Math.cos(m.yaw), sn = Math.sin(m.yaw), foot = m.act && m.act.u < m.act.c && b.last === q;
+        if (q === o || foot) {
+          own = true; const v = len(q.vx, q.vy), sgn = m.L.lf ? 1 : -1, cb = m.clip && q.skill ? PA.clipBall(m.clip, m.cu, m.mir) : null;
+          if (q.isGK && m.clip === 'hold') { lz = 7.5; ly = 25; tau = 0.05; }
+          else if (cb) { lx = cb[0]; lz = cb[1] + rr * 0.6; tau = 0.035; }                          // in a skill the ball follows the feet
+          else if (foot || (m.clip && !q.skill)) { lx = sgn * 3; lz = 8.4 + rr * 0.7; tau = 0.05; }                     // under the striking foot until it is hit
+          else {
+            // the touch: his stronger foot meets the ball at u = 0 and sends it off a little faster than he runs; friction slows it and he runs onto it again for the next one
+            const u = ((q.gait || 0) - 0.47 + 1) % 1, go = v > 0.6 ? 4 * u * (1 - u) : 0; lz = 9.2 + rr * 0.8 + go * Math.min(12, 1.2 + v * 1.15); lx = sgn * 2.6 * (1 - 0.5 * go); tau = 0.03;
+          }
+          const X = lx * c + lz * sn, Z = -lx * sn + lz * c; z = Z; tx = m.sx + X * m.sc - g1.x * SC; ty = m.sy + (Z * Math.sin(T) - ly * Math.cos(T)) * m.sc - g1.y * SC;
         }
       }
-      const k = 1 - Math.exp(-dt / (tx || ty ? 0.05 : 0.09)); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.z += (z - B.z) * (1 - Math.exp(-dt / 0.04));
-      const X = g1.x * SC + B.x, Y = g1.y * SC + B.y - R * 0.93, hgt = Math.max(0, b.z), w = R / SC, sX = g0.x + B.x / SC + hgt * 0.17 * g0.k + w * 0.3, sY = g0.y + B.y / SC - hgt * 0.065 * g0.k, al = 0.5 / (1 + hgt * 0.35), gw = 1 + Math.min(1.4, hgt * 0.16);
+      if (this._bown !== own) { this._bown = own; B.t = 0; } B.t = (B.t || 0) + dt; const k = 1 - Math.exp(-dt / (own && B.t < 0.16 ? 0.06 : tau)); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.z += (z - B.z) * (1 - Math.exp(-dt / 0.03));
+      { const wx = b.x + B.x / (g0.k * SC), wy = b.y + B.y / (g0.k * SC * 0.42), dx = wx - B.wx, dy = wy - B.wy, d = Math.hypot(dx, dy); B.wx = wx; B.wy = wy; M = this._bM || [1, 0, 0, 0, 1, 0, 0, 0, 1]; if (d > 1e-4 && d < 3) M = rotM(M, -dy / d, dx / d, 0, Math.min(0.9, d / (R / (g0.k * SC)))); if (b.spin && !o) M = rotM(M, 0, 0, 1, b.spin * 3 * dt); this._bM = M; }
+      const X = g1.x * SC + B.x, Y = g1.y * SC + B.y - R * 0.93, held = own && m && m.clip === 'hold', hgt = Math.max(0, b.z) + (held ? 1 : 0), w = R / SC, sX = g0.x + B.x / SC + hgt * 0.17 * g0.k + w * 0.3, sY = held ? m.sy / SC + 1 : g0.y + B.y / SC - hgt * 0.065 * g0.k, al = 0.5 / (1 + hgt * 0.35), gw = 1 + Math.min(1.4, hgt * 0.16);
       ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.5).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX, sY, w * 1.25 * gw, w * 0.5 * gw, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX - w * 0.1, sY, w * 0.8 * gw, w * 0.3 * gw, 0, 0, Math.PI * 2); ctx.fill();
       G3.ball(X, Y, R, slab, M, clamp(B.z, -40, 40)); return;
@@ -5203,7 +5353,7 @@ void main(){
     if (this.phase === 'end') this.fcText(ctx, 'FULL TIME', VIEW_W / 2, 118 + VOFF, '#ffe14a', 'center', 26, 900);
     if (this.paused) this.fcText(ctx, 'PAUSED', VIEW_W / 2, 118 + VOFF, '#ffffff', 'center', 26, 900);
     if (this.net) {
-      if (this.net.desync) this.pixelText(ctx, 'OUT OF SYNC - QUIT AND REMATCH', VIEW_W / 2, 126 + VOFF, '#ff6060', 'center', 1, 10);
+      if (this.net.desync) this.pixelText(ctx, 'SYNCING...', VIEW_W / 2, 126 + VOFF, '#ff6060', 'center', 1, 10);
       else if (this.net.stall > 0.6) this.pixelText(ctx, 'WAITING FOR OPPONENT...', VIEW_W / 2, 126 + VOFF, '#ffe14a', 'center', 1, 10);
     }
   };
@@ -5670,10 +5820,11 @@ void main(){
   /** net = { me: 0|1, send(msg) }. D = input delay in ticks (8 = 133 ms). */
   P.netSetup = function (net) {
     const n = this.net = Object.assign({ D: 8, tick: 0, frames: [{}, {}], acts: [], cur: { up: 0, down: 0, left: 0, right: 0, sprint: 0 }, pad: null, rx: [-1, -1], peerAck: -1,
-      hashes: {}, theirHash: {}, desync: false, stall: 0, lastRx: performance.now(), sentAt: 0 }, net);
+      hashes: {}, theirHash: {}, desync: false, stall: 0, lastRx: performance.now(), sentAt: 0,
+      fill: 0, ahead: 0, low: 99, lowT: 0, theirLow: null, okT: 0, fix: null, snaps: {}, fixes: 0 }, net);   // v416: fill = my last scheduled tick, ahead = ticks I run in front of the other side, low = the thinnest their inputs' buffer got lately
     this.ctls.forEach((c, i) => { if (c) c.keys = i === n.me ? 'all' : 'none'; });
     for (let k = 0; k < n.D; k++) { n.frames[0][k] = 0; n.frames[1][k] = 0; }
-    n.rx = [n.D - 1, n.D - 1]; this.speed = 1; this.paused = false;
+    n.rx = [n.D - 1, n.D - 1]; n.fill = n.D - 1; this.speed = 1; this.paused = false;
   };
   P.netIn = function (a, down) {
     const n = this.net; if (!n) return;
@@ -5702,29 +5853,63 @@ void main(){
   };
   /** One simulation tick, or false when the opponent's input for it hasn't arrived. */
   P.netStep = function (step) {
-    const n = this.net;
-    if (n.frames[0][n.tick] === undefined || n.frames[1][n.tick] === undefined) { n.stall += step; return false; }
-    n.stall = 0;
-    n.frames[n.me][n.tick + n.D] = this.netCapture();
+    const n = this.net, peer = 1 - n.me;
+    if (n.fix && n.tick === n.fix.at && !this.netFix()) { n.stall += step; if (n.stall > 5) { n.fixedAt = n.fix.at; n.fix = null; } return false; }                  // both sides stop on the same tick until the host's picture of the match has arrived
+    if (n.frames[0][n.tick] === undefined || n.frames[1][n.tick] === undefined) { n.stall += step; n.low = Math.min(n.low, -1); return false; }
+    n.stall = 0; n.low = Math.min(n.low, n.rx[peer] - n.tick);
+    while (n.fill < n.tick + n.D) n.frames[n.me][++n.fill] = this.netCapture();                       // a bigger delay schedules an extra tick, a smaller one skips a turn: the other side just plays what was scheduled
     this.ctls.forEach((c, i) => this.netApply(c, n.frames[i][n.tick]));
     this.update(step);
     n.tick++;
     if (n.tick % 60 === 0) {
-      const h = this.netHash(); n.hashes[n.tick] = h;
-      if (n.theirHash[n.tick] != null && n.theirHash[n.tick] !== h) n.desync = true;
+      const h = this.netHash(); n.hashes[n.tick] = h; this.netCheck(n.tick);
       delete n.hashes[n.tick - 600]; delete n.theirHash[n.tick - 600];
     }
     for (let i = 0; i < 2; i++) { const old = n.tick - 2; if (i !== n.me && n.frames[i][old] !== undefined) delete n.frames[i][old]; }
     return true;
   };
-  /** Send my inputs the other side hasn't acknowledged, about 22 times a second. */
+  /** Two different matches (should not happen since v416): both sides agree on a tick a moment ahead, and there the host's players, ball, score and clock replace the guest's. */
+  P.netCheck = function (k) {
+    const n = this.net; if (n.hashes[k] == null || n.theirHash[k] == null || n.hashes[k] === n.theirHash[k]) return;
+    if (n.fix || k <= (n.fixedAt || 0)) return; n.desync = true; n.fix = { at: k + 240 };
+  };
+  P.netFix = function () {
+    const n = this.net, at = n.fix.at; let st = n.snaps[at];
+    if (n.me === 0) { if (!st) { st = n.snaps[at] = this.netState(); n.snapAt = at; } } else if (!st) return false;
+    this.netLoad(st, at); n.fix = null; n.fixedAt = at; n.desync = false; n.fixes++; if (n.me === 1) n.snaps = {}; return true;
+  };
+  const plain = o => { const q = {}; for (const k in o) { const v = o[k]; if (k[0] === '_') continue; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string' || v === null) q[k] = v; } return q; };
+  P.netState = function () {
+    const idx = q => q ? this.players.indexOf(q) : -1, b = this.ball;
+    return { p: this.players.map(q => { const o = plain(q); return { o, c: plain(q.cool || {}) }; }), b: plain(b), w: idx(b.owner), l: idx(b.last), ph: this.phase, pt: this.phaseT, t: this.t, sc: this.score.slice(), h: this.half, c: this.ctls.map(c => c ? idx(c.controlled) : -1) };
+  };
+  P.netLoad = function (st, at) {
+    const own = q => q >= 0 ? this.players[q] : null, set = (o, v) => { for (const k in v) if (k !== '__proto__' && (typeof o[k] === typeof v[k] || o[k] == null)) o[k] = v[k]; };
+    st.p.forEach((q, i) => { const p = this.players[i]; if (!p) return; for (const k in p) if (k[0] === '_' && !/^_(mo|look|sty|wol)$/.test(k)) delete p[k]; p.skill = null; set(p, q.o); for (const k in p.cool) p.cool[k] = 0; set(p.cool, q.c); });
+    const b = this.ball; for (const k in b) if (k[0] === '_') delete b[k]; set(b, st.b); b.owner = own(st.w); b.last = own(st.l); this.phase = st.ph; this.phaseT = st.pt; this.t = st.t; this.score[0] = st.sc[0]; this.score[1] = st.sc[1]; if (st.h != null) this.half = st.h;
+    this.ctls.forEach((c, i) => { if (c) { c.controlled = own(st.c[i]); c.hold = null; c.strike = null; c.charge = 0; } }); this.rng = RUT.DB.rng((at * 7919 + 17) >>> 0);
+  };
+  /** Runs an online match for dt seconds: paced so both sides stay on the same moment, caught up smoothly, and drawn between ticks. Returns how far into the next tick we are (0..1). */
+  P.netRun = function (dt) {
+    const n = this.net, step = 1 / 60; n.acc = (n.acc || 0);
+    const buf = n.rx[1 - n.me] - n.tick;                                                            // their inputs that are already here, in ticks
+    // pace: whoever is in front eases off, whoever is behind picks up, never by more than 6%, which nobody can see. A long hiccup is caught up at up to 2x.
+    let rate = 1 - clamp(n.ahead * 0.012, -0.06, 0.06); if (n.ahead < -10) rate = Math.min(2, 1 + (-n.ahead - 6) * 0.05); else if (buf <= 0) rate *= 0.9; n.rate = rate;
+    n.acc = Math.min(n.acc + dt * rate, step * 6); let did = 0;
+    while (n.acc >= step && did < 6 && !this.over) { if (n.acc < step * 2 || did === 5) this.lerpSave(); if (!this.netStep(step)) { n.acc = Math.min(n.acc, step * 1.5); break; } n.acc -= step; did++; }
+    // the input delay follows the link: thin buffer on their side = schedule a little earlier; comfortably full for a while = give the time back
+    n.lowT += dt; if (n.lowT > 1) { n.lowT = 0; n.myLow = n.low; n.low = 99; if (n.theirLow != null) { if (n.theirLow < 1 && n.D < (n.maxD || 30)) { n.D += n.theirLow < 0 ? 2 : 1; n.okT = 0; } else if (n.theirLow > 3) { if (++n.okT >= 4 && n.D > (n.minD || 3)) { n.D--; n.okT = 2; } } else n.okT = 0; n.theirLow = null; } }
+    return n.stall > 0 ? 1 : clamp(n.acc / step, 0, 1);
+  };
+  /** Send my newest inputs plus every one they have not confirmed yet, so a lost message costs nothing. */
   P.netPump = function (now) {
-    const n = this.net; if (now - n.sentAt < (n.pumpMs || 40)) return; n.sentAt = now;   // v209: through the website relay, about 14 a second (each message carries every unacknowledged frame)
-    const peer = 1 - n.me, from = n.peerAck + 1, latest = n.tick + n.D - 1, f = [];
-    for (let k = from; k <= latest && f.length < 60; k++) { const x = n.frames[n.me][k]; f.push(x === undefined ? 0 : x); }
+    const n = this.net, gap = typeof n.pumpMs === 'function' ? n.pumpMs() : n.pumpMs || 40; if (now - n.sentAt < gap - 2) return; n.sentAt = now;
+    const peer = 1 - n.me, from = n.peerAck + 1, f = [];
+    for (let k = from; k <= n.fill && f.length < 90; k++) { const x = n.frames[n.me][k]; f.push(x === undefined ? 0 : x); }
     for (const k in n.frames[n.me]) if (+k < Math.min(n.peerAck, n.tick) - 2) delete n.frames[n.me][k];
-    const hk = n.tick - (n.tick % 60), msg = { s: from, f, a: n.rx[peer], t: n.tick };
+    const hk = n.tick - (n.tick % 60), msg = { s: from, f, a: n.rx[peer], t: n.tick }; if (n.myLow != null) msg.m = n.myLow;
     if (hk > 0 && n.hashes[hk] != null) msg.h = [hk, n.hashes[hk]];
+    if (n.me === 0 && n.snapAt && n.tick - n.snapAt < 240 && n.sendState && now - (n.snapSent || 0) > 500) { n.snapSent = now; n.sendState(n.snapAt, n.snaps[n.snapAt]); }
     n.send(msg);
   };
   /** Input from the other player (a message from netPump on their side). */
@@ -5738,8 +5923,11 @@ void main(){
       });
       while (n.frames[peer][n.rx[peer] + 1] !== undefined) n.rx[peer]++;
     }
-    if (Number.isInteger(msg.a)) n.peerAck = Math.max(n.peerAck, msg.a);
-    if (Array.isArray(msg.h) && msg.h.length === 2) { n.theirHash[msg.h[0]] = msg.h[1]; if (n.hashes[msg.h[0]] != null && n.hashes[msg.h[0]] !== msg.h[1]) n.desync = true; }
+    if (Number.isInteger(msg.a) && msg.a <= n.fill) n.peerAck = Math.max(n.peerAck, msg.a);
+    if (Number.isInteger(msg.m)) n.theirLow = n.theirLow == null ? msg.m : Math.min(n.theirLow, msg.m);
+    if (Number.isInteger(msg.t) && msg.t >= (n.peerTick || 0) && msg.t < n.tick + 6000) { n.peerTick = msg.t; const lag = clamp((n.rtt ? n.rtt() : 60) || 60, 0, 1500) / 2 / 16.667, a = n.tick - (msg.t + lag); n.ahead += (clamp(a, -60, 60) - n.ahead) * (Math.abs(a - n.ahead) > 20 ? 0.5 : 0.12); }
+    if (msg.S && n.me === 1 && Number.isInteger(msg.S.at) && msg.S.st && Array.isArray(msg.S.st.p)) n.snaps[msg.S.at] = msg.S.st;
+    if (Array.isArray(msg.h) && msg.h.length === 2) { n.theirHash[msg.h[0]] = msg.h[1]; this.netCheck(msg.h[0]); }
   };
 
   /** Attach to a canvas and run with requestAnimationFrame (fixed 60 Hz steps). */
@@ -5783,9 +5971,7 @@ void main(){
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!this.rec || this.rec.mode !== 'play') this.pollPads();
       if (this.net) {
-        acc = Math.min(acc + dt, step * 12);
-        for (let k = 0; k < 4 && acc >= step && !this.over && this.netStep(step); k++) acc -= step;       // catching up after a stall takes a few ticks a frame, not one big jump
-        this.netPump(now, dt);
+        lerpK = this.netRun(dt); this.netPump(now);
       } else if (this.reel) { if (!this.paused) this.reelFrame(dt);
       } else if (!this.paused) {
         acc += dt * this.speed * this.tempo;
@@ -5802,7 +5988,7 @@ void main(){
       if (this._ra < FT - 5.7) { this.raf = requestAnimationFrame(frame); return; }
       this._ra = Math.max(-6, this._ra - FT);
       const dtR = Math.min(0.1, (now - (this._lastR || now - 16.7)) / 1000); this._lastR = now;
-      if (this.net || this.reel || this.paused || this.phase === 'replay') this.render(ctx); else this.lerpDraw(ctx, lerpK);
+      if (this.reel || this.paused || this.phase === 'replay') this.render(ctx); else this.lerpDraw(ctx, lerpK);
       // adaptive resolution: if frames keep taking too long, step the canvas down (1440 -> 1080 -> 720 wide), never below 3/4 of that
       this._ft = (this._ft || 16.7) * 0.9 + dtR * 1000 * 0.1; this._fn = (this._fn || 0) + 1;
       if (this.gfx === 'auto' && this._fn > 40 && this._ft > 22 && this._q > 0.34) { const i0 = Q_STEPS.findIndex(v => v < this._q - 0.001); this._q = Q_STEPS[Math.min(Q_STEPS.length - 1, i0 + (this._ft > 36 ? 1 : 0))]; this._fn = 0; this._ft = 16.7; }
@@ -5815,8 +6001,9 @@ void main(){
     let bg = null;
     const bgStop = () => { if (bg) { try { bg.terminate(); } catch (e) { /* gone */ } bg = null; } };
     const bgTick = () => {
-      if (this.stopped || this.net || this.reel || !document.hidden) return;
+      if (this.stopped || this.reel || !document.hidden) return;
       const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now;
+      if (this.net) { this.netRun(Math.min(dt, 0.1)); this.netPump(now); return; }                    // v416: online, a hidden tab keeps playing its part, so the other player never waits for it
       if (this.paused) return;
       acc = Math.min(acc + dt * this.speed, step * 40);
       if (this.rec && this.rec.mode === 'rec' && this.rec.brk == null) this.rec.brk = this.tk;                           // v108: the hidden-tab shortcut changes the sim path, so the recording is only exact up to here
@@ -5824,7 +6011,7 @@ void main(){
       try { for (let n = 0; acc >= step && n < 40; n++) { this.update(step); acc -= step; } } finally { this.headless = hl; }
     };
     this.onVis = () => {
-      if (this.net || this.stopped || this.reel) return;
+      if (this.stopped || this.reel) return;
       if (document.hidden) {
         last = performance.now();
         if (!bg) { try { bg = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},40)'], { type: 'text/javascript' }))); bg.onmessage = bgTick; } catch (e) { bg = null; this._bgFallback = setInterval(bgTick, 250); } }
@@ -6019,5 +6206,5 @@ void main(){
     }
   };
 
-  RUT.Engine = { KEYS, SYS_FORM, Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
+  RUT.Engine = { dims: () => [PITCH_W, PITCH_H], KEYS, SYS_FORM, Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
 })();

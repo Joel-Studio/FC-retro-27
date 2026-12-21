@@ -151,17 +151,129 @@ window.RUT = window.RUT || {};
     ctrllong: { cad: 0.95, stride: 1.08, lift: 1.05, arm: 1, elbow: 0.95, lean: -0.03, drive: 0.1, bob: 1.1 },
     lengthy: { cad: 0.89, stride: 1.17, lift: 1.12, arm: 1.08, elbow: 0.88, lean: -0.06, low: -0.5, drive: 0.09, bob: 1.25 },
   };
-  const RUN_OF = {
-    'Erling Haaland': ['lengthy', { cad: 0.98, stride: 1.2, lift: 1.16, arm: 1.32, elbow: 1.05, drive: 0.36, low: 0.4, wide: 0.14, twist: 1.3 }],     // big stride with quick turnover, deep lean off the mark, arms pumping
-    'Kylian Mbappé': ['explosive', { cad: 1.2, stride: 0.97, lift: 1.12, arm: 1.2, drive: 0.32, low: 1.1, stance: 0.84, lean: 0.03 }],                  // low start, piston strides, then upright
-    'Vinícius Jr.': ['explosive', { cad: 1.17, arm: 0.92, wide: 0.24, sway: 0.03, lean: 0.09 }], 'Lionel Messi': ['controlled', { cad: 1.2, stride: 0.82, lift: 0.8, arm: 0.72, low: 0.9, lean: 0.05 }],
-    'Mohamed Salah': ['explosive', { cad: 1.12, elbow: 1.25, wide: 0.12, lean: 0.03 }], 'Cristiano Ronaldo': ['ctrllong', { lift: 1.16, arm: 1.15, elbow: 1.08, lean: -0.05, drive: 0.18 }],
-    'Lamine Yamal': ['ctrlexp', { arm: 0.8, wide: 0.2, sway: 0.025, lift: 0.94 }], 'Rafael Leão': ['lengthy', { arm: 0.86, wide: 0.12, lift: 1.05 }], 'Virgil van Dijk': ['lengthy', { cad: 0.84, arm: 0.86, lean: -0.1 }],
-    'Jude Bellingham': ['ctrllong', { lean: -0.05, arm: 1.05 }], 'Harry Kane': ['controlled', { cad: 0.94, arm: 0.82, lift: 0.88 }], 'Achraf Hakimi': ['ctrlexp', { cad: 1.13, stride: 1.04, arm: 1.18, drive: 0.24 }],
-    'Ousmane Dembélé': ['explosive', { arm: 0.88, wide: 0.18 }], 'Bukayo Saka': ['explosive', { low: 1, lean: 0.07 }], 'Phil Foden': ['controlled', { cad: 1.14, stride: 0.9, low: 0.5 }],
+  /** v416: the 100-odd best-known players: [how he runs, his own touches on it, the way he strikes a ball, how he celebrates]. */
+  const PLAYERS = {
+    "Kylian Mbappé": ["explosive", {"cad": 1.2, "stride": 0.97, "lift": 1.12, "arm": 1.2, "drive": 0.32, "low": 1.1, "stance": 0.84, "lean": 0.03}, "curl", {"back": 0.8, "follow": 0.9, "hips": 1.15, "hop": 0.6}, "cross"],
+    "Erling Haaland": ["lengthy", {"cad": 0.98, "stride": 1.2, "lift": 1.16, "arm": 1.32, "elbow": 1.05, "drive": 0.36, "low": 0.4, "wide": 0.14, "twist": 1.3}, "shot", {"back": 1.25, "follow": 1.15, "hop": 1.6, "arms": 1.15}, "med"],
+    "Harry Kane": ["controlled", {"cad": 0.94, "arm": 0.82, "lift": 0.88, "lean": 0.02}, "shot", {"back": 1.15, "follow": 0.95, "lean": 0.1, "arms": 1.25, "hop": 0.5}, "slide"],
+    "Michael Olise": ["ctrlexp", {"cad": 1.04, "arm": 0.7, "wide": 0.1, "lift": 0.9, "sway": 0.02, "lean": -0.04}, "curl", {"back": 0.85, "follow": 1.1, "tilt": 0.08, "hips": 1.25, "hop": 0.3}, "calm"],
+    "Vinícius Jr.": ["explosive", {"cad": 1.17, "arm": 0.92, "wide": 0.24, "sway": 0.03, "lean": 0.09}, "curl", {"back": 0.9, "hips": 1.1}, "dance"],
+    "Lionel Messi": ["controlled", {"cad": 1.2, "stride": 0.82, "lift": 0.8, "arm": 0.72, "low": 0.9, "lean": 0.05}, "curl", {"back": 0.7, "follow": 0.9, "hop": 0.0, "arms": 0.8}, "sky"],
+    "Cristiano Ronaldo": ["ctrllong", {"lift": 1.16, "arm": 1.15, "elbow": 1.08, "lean": -0.05, "drive": 0.18}, "shot", {"back": 1.2, "follow": 0.85, "lean": -0.06, "arms": 1.35, "hop": 1.2}, "siu"],
+    "Mohamed Salah": ["explosive", {"cad": 1.12, "elbow": 1.25, "wide": 0.12, "lean": 0.03}, "curl", {"back": 0.95, "tilt": 0.06, "follow": 1.1}, "kneel"],
+    "Lamine Yamal": ["ctrlexp", {"arm": 0.8, "wide": 0.2, "sway": 0.025, "lift": 0.94}, "curl", {"back": 0.8, "tilt": 0.1, "follow": 1.15, "hop": 0.2}, "mask"],
+    "Jude Bellingham": ["ctrllong", {"lean": -0.05, "arm": 1.05}, "shot", {"back": 1.0, "follow": 1.0, "lean": -0.02}, "wide"],
+    "Rafael Leão": ["lengthy", {"arm": 0.86, "wide": 0.12, "lift": 1.05}, "curl", {"back": 1.0, "follow": 1.0}, "dance"],
+    "Ousmane Dembélé": ["explosive", {"arm": 0.88, "wide": 0.18}, "shot", {"back": 0.75, "follow": 0.9, "hop": 0.4}, "calm"],
+    "Bukayo Saka": ["explosive", {"low": 1.0, "lean": 0.07}, "curl", {"back": 0.85, "follow": 1.0}, "slide"],
+    "Phil Foden": ["controlled", {"cad": 1.14, "stride": 0.9, "low": 0.5}, "shot", {"back": 0.85, "follow": 0.95, "hop": 0.5}, "sleep"],
+    "Cole Palmer": ["controlled", {"cad": 0.98, "arm": 0.68, "lean": -0.05, "lift": 0.9}, "curl", {"back": 0.75, "follow": 0.85, "hop": 0.0}, "cold"],
+    "Florian Wirtz": ["controlled", {"cad": 1.1, "stride": 0.93, "arm": 0.85}, "curl", {"back": 0.8}, "bow"],
+    "Jamal Musiala": ["ctrlexp", {"cad": 1.13, "stride": 0.9, "wide": 0.16, "sway": 0.03}, "shot", {"back": 0.7, "follow": 0.85}, "bow"],
+    "Kevin De Bruyne": ["controlled", {"arm": 0.9, "lean": 0.03}, "shot", {"back": 1.1, "follow": 1.15, "tilt": 0.12}, "wide"],
+    "Heung Min Son": ["ctrlexp", {"cad": 1.08, "arm": 1.05}, "curl", {"back": 1.0, "follow": 1.05}, "camera"],
+    "Son Heung-min": ["ctrlexp", {"cad": 1.08, "arm": 1.05}, "curl", {"back": 1.0, "follow": 1.05}, "camera"],
+    "Neymar": ["ctrlexp", {"cad": 1.12, "wide": 0.26, "sway": 0.03, "arm": 0.85}, "curl", {"back": 0.75, "hop": 0.4}, "dance"],
+    "Raphinha": ["explosive", {"arm": 1.05, "lean": 0.06}, "shot", {"back": 1.1, "hop": 1.1}, "heart"],
+    "Pedri": ["controlled", {"cad": 1.12, "stride": 0.88, "arm": 0.78}, "pass", {"back": 0.9}, "sky"],
+    "Gavi": ["explosive", {"low": 0.8, "lean": 0.08, "arm": 1.1}, "shot", {"back": 0.9}, "fistpump"],
+    "Rodri": ["ctrllong", {"arm": 0.85, "lean": -0.06, "cad": 0.94}, "shot", {"back": 1.05, "lean": 0.05}, "sky"],
+    "Virgil van Dijk": ["lengthy", {"cad": 0.84, "arm": 0.86, "lean": -0.1}, "shot", {"back": 1.1}, "wide"],
+    "Achraf Hakimi": ["ctrlexp", {"cad": 1.13, "stride": 1.04, "arm": 1.18, "drive": 0.24}, "shot", {"back": 1.0}, "badge"],
+    "Khvicha Kvaratskhelia": ["ctrlexp", {"wide": 0.2, "sway": 0.035, "lean": 0.07}, "curl", {"back": 0.9, "tilt": 0.08}, "dance"],
+    "Désiré Doué": ["explosive", {"wide": 0.15, "arm": 0.9}, "curl", {"back": 0.85}, "phone"],
+    "Bradley Barcola": ["lengthy", {"cad": 1.02, "arm": 0.9, "lift": 1.06}, "curl", {"back": 0.85}, "calm"],
+    "Nico Williams": ["explosive", {"cad": 1.15, "wide": 0.14}, "shot", {"back": 0.85}, "dance"],
+    "Alexander Isak": ["lengthy", {"cad": 0.97, "arm": 0.8, "lift": 0.98}, "curl", {"back": 0.8, "hop": 0.3}, "archer"],
+    "Viktor Gyökeres": ["ctrllong", {"arm": 1.25, "lean": 0.05, "drive": 0.28}, "shot", {"back": 1.2, "hop": 1.4}, "mask"],
+    "Robert Lewandowski": ["ctrllong", {"arm": 0.95, "lean": -0.04}, "shot", {"back": 1.0, "follow": 0.9, "lean": 0.04}, "cross"],
+    "Lautaro Martínez": ["explosive", {"low": 0.7, "arm": 1.1, "lean": 0.05}, "shot", {"back": 1.1, "hop": 1.2}, "badge"],
+    "Julián Álvarez": ["ctrlexp", {"cad": 1.1, "arm": 1.0}, "shot", {"back": 1.0, "follow": 1.05}, "ear"],
+    "Victor Osimhen": ["lengthy", {"arm": 1.2, "lift": 1.12, "drive": 0.28}, "shot", {"back": 1.15, "hop": 1.5}, "cartwheel"],
+    "Marcus Rashford": ["ctrllong", {"arm": 0.95, "lift": 1.08}, "shot", {"back": 1.1, "follow": 0.8}, "calm"],
+    "Martin Ødegaard": ["controlled", {"arm": 0.75, "lean": -0.02}, "curl", {"back": 0.75, "follow": 0.9}, "heart"],
+    "Bruno Fernandes": ["controlled", {"arm": 1.0, "cad": 1.04}, "shot", {"back": 1.05, "follow": 1.1}, "ear"],
+    "Federico Valverde": ["ctrllong", {"arm": 1.15, "drive": 0.24}, "shot", {"back": 1.2, "follow": 1.2, "hop": 1.3}, "fistpump"],
+    "Declan Rice": ["ctrllong", {"arm": 1.05, "lean": -0.02}, "curl", {"back": 1.05, "tilt": 0.06}, "fistpump"],
+    "Trent Alexander-Arnold": ["controlled", {"arm": 0.85}, "curl", {"back": 1.05, "tilt": 0.12, "follow": 1.2}, "calm"],
+    "Vitinha": ["controlled", {"cad": 1.14, "stride": 0.88, "arm": 0.85}, "curl", {"back": 0.75}, "heart"],
+    "Rodrygo": ["ctrlexp", {"cad": 1.1, "wide": 0.1}, "curl", {"back": 0.8}, "dance"],
+    "Antoine Griezmann": ["controlled", {"cad": 1.06, "arm": 0.9}, "curl", {"back": 0.85}, "phone"],
+    "Luka Modrić": ["controlled", {"cad": 1.06, "stride": 0.9, "arm": 0.85}, "curl", {"back": 0.8}, "badge"],
+    "Paulo Dybala": ["controlled", {"cad": 1.1, "stride": 0.9}, "curl", {"back": 0.75}, "mask"],
+    "Jack Grealish": ["controlled", {"cad": 1.0, "stride": 0.92, "arm": 0.75, "lean": -0.05}, "curl", {"back": 0.75}, "dance"],
+    "Darwin Núñez": ["lengthy", {"arm": 1.25, "drive": 0.3}, "shot", {"back": 1.25, "hop": 1.5}, "archer"],
+    "Luis Díaz": ["explosive", {"cad": 1.14, "wide": 0.18}, "curl", {"back": 0.85}, "dance"],
+    "Omar Marmoush": ["explosive", {"cad": 1.1}, "curl", {"back": 0.9}, "kneel"],
+    "Hugo Ekitiké": ["lengthy", {"arm": 0.82, "lift": 1.05}, "curl", {"back": 0.8}, "calm"],
+    "Eberechi Eze": ["ctrlexp", {"arm": 0.8, "wide": 0.14, "sway": 0.02}, "curl", {"back": 0.8}, "cold"],
+    "Jérémy Doku": ["explosive", {"cad": 1.22, "low": 1.1, "wide": 0.22}, "shot", {"back": 0.75}, "robot"],
+    "Kaoru Mitoma": ["ctrlexp", {"cad": 1.1, "arm": 0.85}, "curl", {"back": 0.8}, "bow"],
+    "Serhou Guirassy": ["ctrllong", {"arm": 0.9}, "shot", {"back": 1.0}, "salute"],
+    "Ollie Watkins": ["ctrlexp", {"arm": 1.05}, "shot", {"back": 0.95}, "salute"],
+    "Alphonso Davies": ["explosive", {"cad": 1.2, "stride": 1.05, "arm": 1.15, "drive": 0.3}, "shot", {"back": 0.95}, "robot"],
+    "Theo Hernández": ["ctrllong", {"cad": 1.05, "arm": 1.2, "drive": 0.3}, "shot", {"back": 1.2, "hop": 1.3}, "ear"],
+    "Nuno Mendes": ["explosive", {"cad": 1.15, "arm": 1.1}, "shot", {"back": 1.0}, "heart"],
+    "Jules Koundé": ["ctrlexp", {"arm": 0.95}, "pass", {"back": 1.0}, "sleep"],
+    "William Saliba": ["ctrllong", {"cad": 0.95, "arm": 0.9, "lean": -0.06}, "pass", {"back": 1.0}, "wide"],
+    "Eduardo Camavinga": ["ctrlexp", {"wide": 0.12}, "shot", {"back": 0.9}, "dance"],
+    "Thibaut Courtois": ["lengthy", {"cad": 0.9}, "shot", {"back": 1.0}, "calm"],
+    "Gianluigi Donnarumma": ["lengthy", {"cad": 0.9, "arm": 1.1}, "shot", {"back": 1.1}, "fistpump"],
+    "Jan Oblak": ["controlled", {"arm": 0.85}, "shot", {"back": 0.9}, "sky"],
+    "Alisson": ["ctrllong", {"arm": 0.95}, "shot", {"back": 1.0}, "sky"],
+    "Mike Maignan": ["ctrlexp", {"arm": 1.1}, "shot", {"back": 1.1}, "salute"],
+    "Gregor Kobel": ["ctrllong", {"arm": 1.0}, "shot", {"back": 1.0}, "fistpump"],
+    "Emiliano Martínez": ["ctrllong", {"arm": 1.15}, "shot", {"back": 1.0}, "dance"],
+    "Joan García": ["ctrlexp", {"arm": 1.0}, "shot", {"back": 1.0}, "badge"],
+    "Manuel Neuer": ["ctrllong", {"arm": 1.0, "lean": -0.04}, "shot", {"back": 1.1}, "wide"],
+    "Lucas Chevalier": ["ctrlexp", {"arm": 0.95}, "shot", {"back": 1.0}, "fistpump"],
+    "Gabriel Magalhães": ["ctrllong", {"arm": 1.05, "lean": -0.05}, "shot", {"back": 1.1}, "fistpump"],
+    "Willian Pacho": ["ctrlexp", {"arm": 0.95}, "pass", {"back": 1.0}, "calm"],
+    "Rúben Dias": ["controlled", {"arm": 1.05}, "shot", {"back": 1.0}, "fistpump"],
+    "Dayot Upamecano": ["explosive", {"cad": 1.02, "arm": 1.15}, "shot", {"back": 1.1}, "salute"],
+    "Jonathan Tah": ["lengthy", {"arm": 0.9}, "pass", {"back": 1.0}, "wide"],
+    "Nico Schlotterbeck": ["ctrllong", {"arm": 1.1}, "shot", {"back": 1.1}, "badge"],
+    "Marquinhos": ["ctrlexp", {"arm": 0.9}, "pass", {"back": 1.0}, "heart"],
+    "Josko Gvardiol": ["ctrllong", {"arm": 1.1, "drive": 0.2}, "shot", {"back": 1.1}, "archer"],
+    "Antonio Rüdiger": ["lengthy", {"lift": 1.25, "arm": 1.35, "cad": 1.02, "wide": 0.15}, "shot", {"back": 1.3, "hop": 1.5}, "dance"],
+    "Pau Cubarsí": ["controlled", {"arm": 0.85}, "pass", {"back": 1.0}, "sky"],
+    "Alessandro Bastoni": ["lengthy", {"arm": 0.85}, "curl", {"back": 1.0}, "calm"],
+    "Gleison Bremer": ["explosive", {"arm": 1.1}, "shot", {"back": 1.0}, "bow"],
+    "Éder Militão": ["ctrlexp", {"arm": 1.05}, "shot", {"back": 1.0}, "sky"],
+    "Cristian Romero": ["ctrlexp", {"arm": 1.1}, "shot", {"back": 1.1}, "badge"],
+    "Micky van de Ven": ["lengthy", {"cad": 1.02, "arm": 1.2, "drive": 0.3, "stride": 1.2}, "shot", {"back": 1.1}, "plane"],
+    "Federico Dimarco": ["explosive", {"arm": 1.0}, "curl", {"back": 1.15, "follow": 1.2}, "ear"],
+    "Joshua Kimmich": ["controlled", {"cad": 1.08, "arm": 0.95}, "curl", {"back": 1.0}, "fistpump"],
+    "João Neves": ["explosive", {"cad": 1.18, "stride": 0.88, "arm": 1.05}, "shot", {"back": 0.9}, "kneel"],
+    "Alexis Mac Allister": ["controlled", {"arm": 0.85}, "curl", {"back": 0.85}, "heart"],
+    "Nicolò Barella": ["explosive", {"cad": 1.14, "arm": 1.1}, "shot", {"back": 1.05}, "fistpump"],
+    "Moisés Caicedo": ["explosive", {"arm": 1.1, "low": 0.8}, "shot", {"back": 1.0}, "cold"],
+    "Ryan Gravenberch": ["lengthy", {"arm": 0.8, "wide": 0.12, "cad": 1.0}, "curl", {"back": 0.9}, "calm"],
+    "Bruno Guimarães": ["controlled", {"arm": 1.0, "cad": 1.05}, "shot", {"back": 1.0}, "heart"],
+    "Enzo Fernández": ["controlled", {"arm": 0.85}, "curl", {"back": 1.0}, "badge"],
+    "Frenkie de Jong": ["ctrlexp", {"arm": 0.75, "lean": -0.06, "cad": 1.08}, "pass", {"back": 1.0}, "wide"],
+    "Hakan Çalhanoğlu": ["controlled", {"arm": 0.85}, "curl", {"back": 1.1, "tilt": 0.08}, "camera"],
+    "Scott McTominay": ["ctrllong", {"arm": 1.1, "lean": 0.04}, "shot", {"back": 1.0}, "wide"],
+    "Fabián Ruiz": ["ctrllong", {"arm": 0.8, "lean": -0.05}, "curl", {"back": 0.9}, "sky"],
+    "Tijjani Reijnders": ["ctrllong", {"arm": 0.9}, "shot", {"back": 0.95}, "salute"],
+    "Sandro Tonali": ["explosive", {"arm": 1.1, "lean": 0.06}, "shot", {"back": 1.1}, "slide"],
+    "Aurélien Tchouaméni": ["ctrllong", {"arm": 0.95, "lean": -0.04}, "shot", {"back": 1.15}, "salute"],
+    "Dani Olmo": ["explosive", {"cad": 1.12, "arm": 0.95}, "curl", {"back": 0.85}, "phone"],
+    "Marcus Thuram": ["lengthy", {"arm": 1.05, "lift": 1.08}, "shot", {"back": 1.0}, "cartwheel"],
+    "Dominik Szoboszlai": ["ctrllong", {"arm": 1.05, "lift": 1.05}, "shot", {"back": 1.25, "follow": 1.2, "hop": 1.4}, "wide"],
+    "Martín Zubimendi": ["controlled", {"arm": 0.8}, "pass", {"back": 1.0}, "calm"],
+    "João Pedro": ["ctrlexp", {"arm": 0.9}, "curl", {"back": 0.85}, "dance"],
+    "Xavi Simons": ["explosive", {"cad": 1.15, "arm": 0.95, "wide": 0.14}, "curl", {"back": 0.9}, "mask"],
   };
+  const CELEB_POOL = ['wide', 'slide', 'sky', 'kneel', 'dance', 'bow', 'med', 'plane', 'shush', 'cradle', 'flex', 'heart', 'salute', 'ear', 'badge', 'robot', 'cartwheel', 'sleep', 'phone', 'archer', 'camera', 'fistpump', 'calm', 'mask'];
+  /** How a player strikes the ball and celebrates. Everyone has his own: the famous ones by hand, the rest from his name, build and stats, always the same. */
+  function playerStyle(card) {
+    if (card._sty) return card._sty; const P = PLAYERS[card.name], u = card.sub || {}, h = hashStr(card.name) >>> 0, v = i => ((h >>> (i * 5)) & 31) / 31;
+    if (P) return (card._sty = { shot: P[2], sty: P[3], celeb: P[4], star: true });
+    const curl = (u.curve || 55) + v(0) * 16 > (u.shotPower || 60) + 4; return (card._sty = { shot: curl ? 'curl' : 'shot', sty: { back: 0.8 + 0.4 * v(1), follow: 0.85 + 0.3 * v(2), lean: (v(3) - 0.5) * 0.12, arms: 0.8 + 0.5 * v(4), hop: 0.3 + 1.1 * v(5), hips: 0.9 + 0.3 * v(1) }, celeb: CELEB_POOL[h % CELEB_POOL.length], star: false });
+  }
   function runFor(card) {
-    const u = card.sub || {}, h = (card.details && card.details.height) || 180, hs = hashStr(card.name), v = i => (((hs >>> (i * 5)) & 31) / 31 - 0.5), known = RUN_OF[card.name];
+    const u = card.sub || {}, h = (card.details && card.details.height) || 180, hs = hashStr(card.name), v = i => (((hs >>> (i * 5)) & 31) / 31 - 0.5), known = PLAYERS[card.name];
     const ex = ((u.acceleration || 65) + (u.agility || 65)) / 2 - (h - 178) * 1.3, lg = (u.strength || 60) + (h - 182) * 1.6, d = ex - lg;
     const type = known ? known[0] : d > 26 ? 'explosive' : d > 13 ? 'ctrlexp' : d < -14 ? 'lengthy' : d < -3 ? 'ctrllong' : 'controlled', o = Object.assign({ type }, RUNS[type]);
     if (known) return Object.assign(o, known[1]);
@@ -210,6 +322,7 @@ window.RUT = window.RUT || {};
     else if (real && style === 'bald') style = 'short';
     const x = RUT.REAL && RUT.REAL[name];                                 // hand-made real-life look (hair style, accessories, full beards)
     if (x && x.style) style = x.style;
+    const cut = (x && x.cut) || null, tips = (x && x.tips) || null;
     const hair = x && x.hair ? x.hair : real ? real.hair : HAIRS[Math.floor(r() * HAIRS.length)];
     const beard = x && x.beard != null ? x.beard : real ? real.beard : r() < 0.3;
     const eye = x && x.eye || null;   // v195: real eye colour where known
@@ -230,8 +343,8 @@ window.RUT = window.RUT || {};
       : (lum(shirt) > 0.55 ? (lum(second) < 0.45 ? second : '#151515') : (lum(second) > 0.6 ? second : '#ffffff'));
     return {
       fseed: hashStr(name + '#face'),
-      key: [skin, hair, style, eye || '', beard ? 1 : 0, full ? 1 : 0, band || '', bw.toFixed(2), star ? star.id : '', shirt, pattern, pc, shorts, socks, boots, isGK ? 1 : 0, number].join('|'),
-      eye, full, band, bw, star, skin, skinL: shade(skin, 0.2), skinD: shade(skin, -0.24),
+      key: [skin, hair, cut || '', tips || '', style, eye || '', beard ? 1 : 0, full ? 1 : 0, band || '', bw.toFixed(2), star ? star.id : '', shirt, pattern, pc, shorts, socks, boots, isGK ? 1 : 0, number].join('|'),
+      eye, full, band, bw, star, cut, tips, skin, skinL: shade(skin, 0.2), skinD: shade(skin, -0.24),
       hair, hairL: shade(hair, 0.32), hairD: shade(hair, -0.35), style, beard,
       shirt, pat: makePattern(pattern, shirt, pc), pattern,
       trim, sponsor, number, numCol,
@@ -941,7 +1054,9 @@ window.RUT = window.RUT || {};
     });
     const up = vnorm(V(Math.sin(roll), Math.cos(P.lean), Math.sin(P.lean)));
     S.up = up; S.torsoYaw = P.twist;
-    S.neck = vadd(pel, vmul(up, B.torso));
+    S.upL = up; S.waist = null;
+    if (TR) { const l2 = P.lean * 0.42, r2 = roll * 0.4; S.upL = vnorm(V(Math.sin(r2), Math.cos(l2), Math.sin(l2))); S.waist = vadd(pel, vmul(S.upL, WAIST)); S.neck = vadd(S.waist, vmul(up, B.torso - WAIST)); }   // v416 (R15): the belly goes with the hips, the chest bends over it
+    else S.neck = vadd(pel, vmul(up, B.torso));
     const shc = vadd(S.neck, vmul(up, -2.2));
     const across = rotY(V(1, 0, 0), S.torsoYaw);
     const shOff = sg => vadd(vmul(across, sg * B.shW), V(0, sg * roll * B.shW * 0.4, 0));
@@ -954,6 +1069,7 @@ window.RUT = window.RUT || {};
       if (a.cross) df = vnorm(vadd(df, V(-sg * a.cross * 1.4, 0, 0)));
       df = rotY(df, armYaw);
       S['elbow' + sd] = vadd(sh, vmul(du, B.upper)); S['hand' + sd] = vadd(S['elbow' + sd], vmul(df, B.fore));
+      { const p3 = p2 + (a.wrist != null ? a.wrist : 0.22); let h3 = V(sg * Math.sin(a.roll) * 0.8, -Math.cos(a.roll) * Math.cos(p3), Math.cos(a.roll) * Math.sin(p3)); if (a.cross) h3 = vnorm(vadd(h3, V(-sg * a.cross * 1.4, 0, 0))); S['hdir' + sd] = rotY(h3, armYaw); }
     });
     const hd = P.head.down || 0, hu = vnorm(vadd(up, V(0, 1, 0)));     // the head stays more upright than the spine
     S.headC = vadd(vadd(S.neck, vmul(hu, B.neck + B.headR * 0.95 - Math.abs(hd) * 0.4)), V(0, 0, Math.sin(P.lean) * 1.2 + hd * 1.1));
@@ -964,6 +1080,7 @@ window.RUT = window.RUT || {};
   // ---------------------------------------------------------------------------
   // rasteriser: depth-buffered, toon-lit 3D volumes straight into pixels, at any scale
   // ---------------------------------------------------------------------------
+  const WAIST = 5.6;
   const LIGHT = vnorm(V(-0.6, 0.62, 0.5));
   const RGB = {};
   const rgb = hex => RGB[hex] || (RGB[hex] = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]);
@@ -1086,6 +1203,9 @@ window.RUT = window.RUT || {};
     smoothL = sm;
   }
 
+  /** v416: a head, not a ball: full at the back, flat at the temples, cheekbones, then a jaw that narrows to a chin. Same formula as skull() in figgl.js. */
+  function skullAt(l) { const st = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, jaw = st(0.05, -0.95, l.y), f = st(-0.2, 0.8, l.z);
+    return V(l.x * (0.935 - 0.17 * jaw + 0.035 * st(0.45, 0.0, Math.abs(l.y + 0.12)) * f), l.y * (l.y < 0 ? 1.13 : 1.02), l.z * (l.z < 0 ? 1.03 - 0.3 * jaw : 0.97 - 0.1 * jaw) + 0.1 * st(-0.45, -0.95, l.y) * f); }
   /** Hair coverage: the scalp is hair above this height (local unit sphere), by how far round the head we are. */
   const HAIRLINE = { afro: [-0.55, -0.1, 0.34], bun: [-0.45, 0.05, 0.5], slick: [-0.5, 0.15, 0.5], mohawk: [-0.5, 0.2, 0.47], dreads: [-0.55, -0.05, 0.4], short: [-0.45, 0.05, 0.5], fade: [0.15, 0.35, 0.52], buzz: [-0.5, 0.0, 0.47], curly: [-0.55, -0.05, 0.34], curlfade: [0.12, 0.3, 0.42], long: [-1.1, -0.3, 0.44] };
   function hairline(style, lz, lx) { const h = HAIRLINE[style], b = lz > 0 ? mix(h[1], h[2], lz) : mix(h[1], h[0], -lz); return lx === undefined ? b : b + 0.045 * Math.sin(lx * 12 + lz * 2) - (style === 'slick' || style === 'short' ? 0.07 * Math.exp(-lx * lx * 9) * Math.max(0, lz) : 0); }   // v268: a natural, uneven hairline with a little widow's peak
@@ -1205,7 +1325,7 @@ window.RUT = window.RUT || {};
     // ---- shirt: kit pattern wrapped round the torso, collar, crest, maker logo, sponsor, number on the back
     const tBase = view(vadd(S.pelvis, vmul(S.up, 1.0))), tLen = B.torso - 1.0;
     const nW = ds.length === 1 ? 3 * 1.45 : 7 * 1.45;
-    tube(R, tBase, J.neck, tyaw, 5.8 * L.bw, 7.4 * L.bw, 3.9, (bx, bz, tt) => {
+    const shirtAt = (bx, bz, tt) => {
       const v = (1 - tt) * tLen;                                                 // units down from the collar
       const front = bz > 1.4, rear = bz < -1.4;
       if (v < 1.0 && Math.abs(bx) < 3.8) return L.trim;                          // collar
@@ -1222,7 +1342,12 @@ window.RUT = window.RUT || {};
       if (HD && v > tLen - 0.8) return shade(base, lum(base) > 0.5 ? -0.1 : 0.1);                // v264: the shirt hem
       if (HD && v > 4 && bz > -0.8 && ((Math.floor(bx * 1.4 + v * 0.8) % 9) === 0)) return shade(base, lum(base) > 0.5 ? -0.07 : 0.07);   // soft fabric folds
       return base;
-    }, ID.body, true);
+    };
+    if (TR) {                                                                  // R15: LowerTorso (shirt hem over the hips) and UpperTorso, overlapping at the waist
+      const f = (WAIST - 1) / tLen, wy = yaw + S.torsoYaw * 0.55 + S.pelvisYaw * 0.45, ov = vmul(S.up, 1.2);
+      boxy(R, vadd(tBase, V(0, -0.5, 0)), vadd(J.waist, view(vmul(S.upL, 0.9))), wy, 7.42, 4.02, (bx, bz, tt) => shirtAt(bx, bz, tt * f), ID.body, 0.8);
+      boxy(R, vsub(J.waist, view(ov)), J.neck, tyaw, 7.6, 4.15, (bx, bz, tt) => shirtAt(bx, bz, f + (1 - f) * tt), ID.body, 1.9);
+    } else tube(R, tBase, J.neck, tyaw, 5.8 * L.bw, 7.4 * L.bw, 3.9, shirtAt, ID.body, true);
 
     // ---- arms: sleeve with a cuff, then skin (keepers: long sleeves and big gloves)
     const sleeve = L.pattern === 'halves' ? [L.pat(1, 3, 'sleeve'), L.pat(-2, 3, 'sleeve')] : [L.pat(0, 3, 'sleeve'), L.pat(0, 3, 'sleeve')];
@@ -1231,7 +1356,10 @@ window.RUT = window.RUT || {};
       if (r6 && TR) {   // v413: R6 arm: one even block from the top of the shoulder to the hand, flush with the torso, overlapping at the elbow
         const sh = J['sh' + sd], eb = J['elbow' + sd], ha = J['hand' + sd], ud = vnorm(vsub(eb, sh)), fd = vnorm(vsub(ha, eb)), sc = sleeve[k], w = 3.5;
         boxy(R, vsub(sh, vmul(ud, 2.3)), vadd(eb, vmul(ud, 2.2)), tyaw, w, w, (bx, bz, tt) => (isGK ? sc : tt < 0.6 ? sc : tt < 0.67 ? L.trim : sk), id, 1.5);
-        boxy(R, vsub(eb, vmul(fd, 2.2)), vadd(ha, vmul(fd, 1.6)), tyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (isGK ? (tt > 0.72 ? hand : tt > 0.65 ? L.trim : sc) : sk), id, 1.4);
+        const wr = vsub(ha, vmul(fd, 0.9)), hd = vnorm(view(S['hdir' + sd])), hw = isGK ? 3.75 : 3.2;
+        boxy(R, vsub(eb, vmul(fd, 2.2)), vadd(wr, vmul(fd, 0.7)), tyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (isGK ? (tt > 0.8 ? L.trim : sc) : sk), id, 1.2);
+        boxy(R, vsub(wr, vmul(hd, 0.6)), vadd(wr, vmul(hd, isGK ? 3.6 : 3.0)), tyaw, hw, hw * 0.86, () => hand, id, 1.5);             // the hand bends at the wrist
+        { const sg = sd === 'L' ? 1 : -1, tb = vadd(wr, vadd(vmul(hd, 0.7), view(rotY(V(-sg * 1.2, 0, 2.6), S.torsoYaw)))); capsule(R, tb, vadd(tb, vmul(hd, 1.5)), 0.95, 0.8, () => hand, id); }
         return;
       }
       if (r6) {
@@ -1273,24 +1401,25 @@ window.RUT = window.RUT || {};
       [1, -1].forEach(sg => ellipsoid(R, vadd(J.neck, vmul(view(V(sg * 3.6, -0.9, 0)), 1)), 3.5, 1.9, () => L.pat(0, 2, 'body'), ID.body));
       ellipsoid(R, vadd(J.neck, V(0, -1.6, 0.6)), 4.4, 2.4, () => L.trim, ID.body);                                  // collar ring round the base of the neck
     }
-    const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: fr() * 0.16, bw: 0.034 + fr() * 0.034, mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 };   // v268: every player gets his own face proportions
+    const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: TR ? fr() * 0.05 - 0.035 : fr() * 0.16, bw: (0.034 + fr() * 0.034) * (TR ? 0.72 : 1), mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 };   // v268: every player gets his own face proportions
     const hc = J.headC, hr = B.headR * (0.96 + FV.hw * 0.08), hry = hr * (1.02 + FV.hh * 0.08);   // v271 (JODIO): the old round head, with a little per-player width and height
     const hyaw = TR && TR.bake ? 0 : yaw + S.headYaw, hp = TR && TR.bake ? 0 : S.headPitch, ch = Math.cos(hyaw), sh = Math.sin(hyaw), cp = Math.cos(hp), sp = Math.sin(hp);
     const toLocal = n => { const lx = n.x * ch - n.z * sh, lz0 = n.x * sh + n.z * ch; return V(lx, n.y * cp + lz0 * sp, -n.y * sp + lz0 * cp); };
     const toView = l => { const y = l.y * cp - l.z * sp, z0 = l.y * sp + l.z * cp; return V(l.x * ch + z0 * sh, y, -l.x * sh + z0 * ch); };
     trYaw = hyaw; trPitch = hp;
+    const skull = l => TR ? skullAt(l) : l;
     const style = L.style;
     const mixHex = (a, b, k) => { const x = rgb(a), y = rgb(b); return '#' + [0, 1, 2].map(i => Math.round(x[i] + (y[i] - x[i]) * k).toString(16).padStart(2, '0')).join(''); };
     const gpu = !!TR;                                                                           // colours are read after the trace, so remember who asked
     const smo2 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     const headCol = l => {
       if (gpu && style !== 'bald') {                                                             // v413: short sides are stubble that thins out to skin; beards have an edge that follows the jaw
-        const hl = hairline(style, l.z, l.x), dn = hl - l.y, fd = style === 'fade' || style === 'curlfade' ? 0.62 : style === 'buzz' ? 0.16 : style === 'short' ? 0.4 : 0.3, ear = l.z < 0.42 ? 1 : 0;
+        const hl = hairline(style, l.z, l.x), dn = hl - l.y, fd = style === 'fade' ? (L.cut === 'crop' ? 0.03 : 0.4) : style === 'curlfade' ? 0.45 : style === 'buzz' ? 0.16 : style === 'short' ? 0.4 : 0.3, ear = l.z < 0.42 ? 1 : 0;
         if (dn <= 0) return L.hairD;
-        if (ear && dn < fd && l.y > -0.42) return mixHex(L.hairD, sk, Math.pow(dn / fd, 0.7) * 0.94 + 0.02);
+        if (ear && dn < fd && l.y > -0.42) return mixHex(L.hairD, sk, style === 'fade' && L.cut === 'crop' ? 0.55 + 0.45 * dn / fd : Math.pow(dn / fd, 0.7) * 0.94 + 0.02);
         if ((L.beard || L.full) && l.z > -0.05) {                                                  // beard: a line from the ear down along the jaw, a clear cheek, a moustache joining it round the mouth
           const ax = Math.abs(l.x), edge = -0.52 + 0.62 * smo2(0.42, 0.98, ax), mou = ax < 0.33 && l.y > -0.46 && l.y < -0.33 - ax * 0.12, lipz = ax < 0.2 && l.y > -0.62 && l.y < -0.43 && l.z > 0.5;
-          const k = mou ? 0.8 : lipz ? 0 : clamp((edge - l.y) * 9, 0, 1) * (L.full ? 0.94 : 0.78) * clamp((l.z + 0.05) * 8, 0, 1);
+          const k = L.beard === 'tache' ? (mou ? 0.55 : 0) : mou ? 0.8 : lipz ? 0 : clamp((edge - l.y) * 9, 0, 1) * (L.full ? 0.94 : 0.78) * clamp((l.z + 0.05) * 8, 0, 1);
           if (k > 0.02) return mixHex(sk, L.hairD, k);
         }
         return sk;
@@ -1298,7 +1427,7 @@ window.RUT = window.RUT || {};
       if (style !== 'bald') {
         const hl = hairline(style, l.z);
         if (l.y > hl) return style === 'buzz' ? L.hairD : L.hair;
-        if ((style === 'fade' || style === 'curlfade') && l.y > hl - 0.4 && l.z < 0.35) return l.y > hl - 0.2 ? L.hairD : L.skinD;   // v195: the fade goes from hair to skin
+        if ((style === 'fade' || style === 'curlfade') && l.y > hl - 0.4 && l.z < 0.35) return mixHex(L.hairD, sk, 0.62 + 0.38 * clamp((hl - l.y) / 0.3, 0, 1));   // v416: a clean fade: a soft shadow of stubble, no patch of hair over the ears
       }
       if (L.beard && l.z > 0.05 && l.y < -0.34 && !(l.y > -0.62 && Math.abs(l.x) < 0.28 && l.z > 0.6)) return L.hairD;
       return sk;
@@ -1311,7 +1440,8 @@ window.RUT = window.RUT || {};
       const c2 = style === 'afro' ? vadd(hc, V(0, 1.4, -0.3)) : style === 'curly' ? vadd(hc, V(0, 0.8, 0)) : hc;
       const hairSpec = JOINTS && !TR ? (n, c) => { if (!c) return c; const sp = -0.45 * n.x + 0.65 * n.y + 0.6 * n.z; return sp > 0.93 && c !== L.hairD ? shade(L.hairL, 0.14) : c; } : (n, c) => c;   // v408: glossy band where the light hits the top-left
       // v413 hair shape: [height on top, how much of it is left at the sides, extra lift at the front, extra at the back]. The cap is thickest on top and tapers to nothing at the hairline, so it grows out of the head instead of sitting on it like a helmet
-      const HS = { fade: [1.5, 0.16, 0.45, 0], short: [1.9, 0.3, 0.8, 0.15], slick: [1.9, 0.3, 1.5, 0.3], buzz: [0.4, 0.7, 0, 0], curly: [2.3, 0.7, 0.6, 0.3], curlfade: [2.1, 0.14, 0.6, 0], afro: [4.4, 1, 0, 0.4], long: [1.9, 0.8, 0.5, 0.8], bun: [0.9, 0.8, 0.2, 0.1], dreads: [1.6, 0.8, 0.3, 0.4], mohawk: [0.5, 0.5, 0, 0] }[style] || [1.6, 0.5, 0.5, 0];
+      const fs2 = (L.fseed || 1) % 4, cut = L.cut || { fade: ['crop', 'quiff', 'crop', 'sidepart'][fs2], short: ['sidepart', 'mop', 'quiff', 'mop'][fs2], buzz: 'buzz', curly: 'curly', curlfade: ['curlfade', 'twists', 'curlfade', 'curlfringe'][fs2], afro: 'afro', dreads: 'locs', slick: 'slickback', long: 'long', bun: 'tied', mohawk: 'mohawk' }[style] || 'crop';
+      const HS = { crop: [0.6, 0.3, 0.12, 0], buzz: [0.32, 0.75, 0, 0], quiff: [1.5, 0.12, 1.25, 0], sidepart: [1.55, 0.2, 0.7, 0.1], mop: [1.9, 0.5, 0.65, 0.35], slickback: [1.25, 0.3, 0.9, 0.35], long: [1.5, 0.75, 0.5, 0.7], tied: [0.7, 0.8, 0.15, 0.1], cornrows: [0.3, 1, 0, 0], locs: [1.2, 0.8, 0.2, 0.3], twists: [1.1, 0.12, 0.2, 0], curlfade: [1.35, 0.08, 0.3, 0], curlfringe: [1.7, 0.1, 0.75, 0], curly: [1.9, 0.6, 0.5, 0.35], afro: [3.6, 1, 0, 0.4], mohawk: [0.5, 0.5, 0, 0] }[cut];
       const smo = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
       const thick = l => { const h = l.y - hairline(style, l.z); return 0.12 + HS[0] * smo(0, 0.55, h) * mix(HS[1], 1, smo(0.1, 0.95, l.y)) + HS[2] * smo(0.2, 0.75, l.z) * smo(0.35, 0.7, l.y) + HS[3] * smo(0.2, 0.8, -l.z) * smo(-0.5, 0.2, h); };
       if (TR) TR.prim(0, { a: hc, r1: hr, r2: hry, id: ID.hair, yaw: hyaw, pitch: hp, shell: true, hs: HS, hl: HAIRLINE[style], col: l => (l.y <= hairline(style, l.z, l.x) || (style === 'mohawk' && Math.abs(l.x) > 0.3) ? null : l.y < hairline(style, l.z) + 0.06 ? shade(L.hair, -0.18) : L.hair) });
@@ -1339,45 +1469,49 @@ window.RUT = window.RUT || {};
         const bigHair = style === 'afro' || style === 'curly' || style === 'curlfade';
         if (style === 'short' || style === 'slick') { [-0.52, -0.05, 0.46].forEach((x, i) => tuft(x, 0.86 - Math.abs(x) * 0.25, 0.32 + (i === 1 ? 0.1 : 0), 2.2, 1.7, TR ? L.hair : i === 1 ? L.hairL : shade(L.hairL, -0.08))); tuft(0.15, 0.58, 0.84, 2.7, 1.2, L.hair); }
         if (style === 'curly' || style === 'curlfade') [-0.6, -0.2, 0.25, 0.65].forEach((x, i) => tuft(x, 0.78 + (i % 2) * 0.1, 0.45 - Math.abs(x) * 0.25, 2.0, 1.9, TR ? L.hair : i % 2 ? L.hairL : shade(L.hairL, -0.06)));
-        if (!bigHair && style !== 'buzz' && !TR) [1, -1].forEach(sg => capsule(R, vadd(hc, vmul(toView(V(sg * 0.94, 0.12, 0.2)), hr)), vadd(hc, vmul(toView(V(sg * 0.9, -0.38, 0.32)), hr)), 1.0, 0.7, () => L.hairD, ID.hair));
+// v416 (JODIO): no more lumps of hair in front of the ears
         if (style !== 'buzz' && style !== 'fade' && style !== 'long') ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.2, -0.8)), hr)), hr * 0.6, 2.0, () => L.hair, ID.hair);   // hair down the back of the neck
       }
       if (TR) {                                                                                // v413: real locks on top of the cap, each one following the head the way that cut is combed
-        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = thick(n) + (up || 0), q = 1; return vadd(hc, toView(V(n.x * (hr + t) * q, n.y * (hry + t) * q, n.z * (hr + t) * q))); };
+        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = thick(n) + (up || 0), k = skullAt(n); return vadd(hc, toView(V(k.x * hr + n.x * t, k.y * hry + n.y * t, k.z * hr + n.z * t))); };
         const tone = i => (i % 3 === 0 ? shade(L.hair, 0.06) : i % 3 === 1 ? L.hair : shade(L.hair, -0.12));
         const comb = (dirs, w, c, sink) => { const N = 6, P = []; for (let i = 0; i <= N; i++) { const u = i / N * (dirs.length - 1), j = Math.min(dirs.length - 2, Math.floor(u)), k = u - j, e = i / N; P.push(at(vadd(vmul(vnorm(dirs[j]), 1 - k), vmul(vnorm(dirs[j + 1]), k)), (sink || 0) - 0.42 * w - 0.35 * e * e)); } for (let i = 0; i < N; i++) { const wa = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, i / N + 0.2))) * (1 - 0.45 * (i / N) ** 2), wb = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, (i + 1) / N + 0.2))) * (1 - 0.45 * ((i + 1) / N) ** 2); capsule(R, P[i], P[i + 1], wa, wb, () => c, ID.hair); } };   // a strand combed over the head: it follows the surface and sinks into it at the tip
         const lock = (pts, w0, w1, c) => { for (let i = 0; i < pts.length - 1; i++) { const n = pts.length - 1; capsule(R, pts[i], pts[i + 1], mix(w0, w1, i / n), mix(w0, w1, (i + 1) / n), () => c, ID.hair); } };
-        if (style === 'curly' || style === 'curlfade' || style === 'afro') {                    // coils: many small rounds of different sizes, tight at the edge, loose on top
-          const N = style === 'afro' ? 84 : 74, lo = style === 'curlfade' ? 0.2 : 0.08;
-          for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 1.25, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (rr() - 0.5) * 0.5, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(), h = y - hairline(style, z); if (h < lo || (L.band && z > -0.2 && y < 0.66)) continue;
-            const sz = (style === 'afro' ? 1.0 : 0.85) + k * 0.4 + 0.2 * smo(0.2, 0.7, h); const c = at(V(x, y, z), -0.45 + k * 0.4); ellipsoid(R, c, sz, sz * 0.94, () => tone(i), ID.hair); }
-        } else if (style === 'short' || style === 'fade') {                                    // textured crop: locks fan out of the crown and fall forward, uneven at the fringe
-          const n = 11, fr1 = style === 'fade' ? 0.7 : 0.58;
-          for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.78, j = rr() - 0.5, w = (style === 'fade' ? 0.85 : 1.0) * (1 - Math.abs(u) * 0.25), y1 = fr1 + 0.06 * j - Math.abs(u) * 0.1;
-            comb([V(x * 0.3, 0.95, -0.32), V(x * 0.8, 0.9, 0.3), V(x * 0.95 + 0.07, y1, 0.8 - Math.abs(u) * 0.28)], w, tone(i), 0.18); }
-          for (let i = 0; i < 7; i++) { const a = Math.PI * (0.62 + i / 6 * 0.76), j = rr(); comb([V(Math.sin(a) * 0.3, 0.95, Math.cos(a) * 0.3 - 0.1), V(Math.sin(a) * 0.9, 0.42 - j * 0.12, Math.cos(a) * 0.9)], 0.9, tone(i + 1)); }
-        } else if (style === 'slick' || style === 'bun' || style === 'long') {                 // combed back from the forehead; long hair falls behind the ears to the neck
-          const n = 11, up = style === 'slick' ? 0.15 : -0.15;
-          for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.8, j = rr() - 0.5, part = style === 'long' ? 0.12 * Math.sign(u || 1) : 0;
-            comb([V(x * 0.8, 0.62 - Math.abs(u) * 0.12, 0.74 - Math.abs(u) * 0.3), V(x * 0.95 + part, 0.95 - Math.abs(u) * 0.2, 0.2), V(x * 0.8 + part, 0.78 - Math.abs(u) * 0.25, -0.62), V(x * 0.6, 0.12, -0.95)], 0.95, tone(i), up); }
-          if (style === 'long') for (let i = 0; i < 11; i++) { const a = Math.PI * (0.52 + i / 10 * 0.96), sx = Math.sin(a), cz = Math.cos(a), j = rr(), P0 = V(sx * 0.93, 0.35, cz * 0.93);
-            const top = at(P0, -0.4), mid2 = vadd(hc, vmul(toView(V(sx * 1.1, -0.35, cz * 1.08)), hr)), tip = vadd(hc, vmul(toView(V(sx * 1.02, -0.95 - j * 0.3, cz * 1.05)), hr)); lock([top, mid2, tip], 1.35, 0.55, tone(i)); }
-        } else if (style === 'dreads') {                                                        // locs of different lengths from the crown over the sides and back
-          for (let i = 0; i < 15; i++) { const a = Math.PI * (0.4 + i / 14 * 1.2), sx = Math.sin(a), cz = Math.cos(a), j = rr(), ln = -0.55 - j * 0.55;
-            lock([at(V(sx * 0.35, 0.95, cz * 0.35), -0.3), at(V(sx * 0.85, 0.45, cz * 0.85), 0.1), vadd(hc, vmul(toView(V(sx * 1.14, -0.1, cz * 1.1)), hr)), vadd(hc, vmul(toView(V(sx * (1.12 + j * 0.06), ln, cz * 1.08)), hr))], 0.9, 0.62, tone(i)); }
-          for (let i = 0; i < 6; i++) { const x = (i / 5 - 0.5) * 1.1; lock([at(V(x * 0.4, 0.95, -0.2), -0.3), at(V(x * 0.9, 0.8, 0.45), 0.1), at(V(x * 1.05, 0.56, 0.78), 0.1)], 0.85, 0.6, tone(i)); }
-        }
+        const hang = (a, y0, ln, w0, w1, c, out) => { const sx = Math.sin(a), cz = Math.cos(a), o = out || 1.04; lock([at(V(sx * 0.9, y0 + 0.25, cz * 0.9), -0.25), at(V(sx, y0 - 0.1, cz), 0.15), vadd(hc, vmul(toView(V(sx * o, y0 - 0.1 + ln * 0.55, cz * o)), hr)), vadd(hc, vmul(toView(V(sx * o * 0.95, y0 - 0.1 + ln, cz * o * 0.97)), hr))], w0, w1, c); };
+        const curls = (N, lo, sz0, amp, front) => { for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 1.3, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (rr() - 0.5) * 0.6, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(), h = y - hairline(style, z); if (h < lo || (L.band && z > -0.2 && y < 0.66)) continue;
+          const z2 = 0.75 + k * 0.5, lift = -0.42 + k * amp + (front ? front * smo(0.3, 0.8, z) * k : 0); ellipsoid(R, at(V(x, y, z), lift), sz0 * z2, sz0 * z2 * 0.9, () => (L.tips && k > 0.68 && y > 0.3 ? shade(L.tips, k > 0.86 ? -0.08 : -0.38) : tone(i)), ID.hair); } };
+        if (cut === 'curly') curls(120, 0.06, 0.92, 0.75); else if (cut === 'curlfade') curls(84, 0.22, 0.74, 0.45); else if (cut === 'afro') curls(150, 0.06, 0.9, 0.5);
+        else if (cut === 'curlfringe') { curls(96, 0.2, 0.86, 0.8, 0.5);                                   // loose curls that fall onto the forehead
+          for (let i = 0; i < 9; i++) { const u = (i / 8 - 0.5) * 2, j = rr(), x = u * 0.62; for (let e = 0; e < 6; e++) { const f = e / 5, w = Math.sin(e * 2.1 + i) * 0.07; ellipsoid(R, at(V(x * (0.8 + 0.25 * f) + w, 0.84 - f * (0.36 + 0.1 * j), 0.5 + 0.38 * f), 0.35 + 0.25 * Math.cos(e * 2.1 + i)), 0.72 - 0.16 * f, 0.62 - 0.12 * f, () => (L.tips && f > 0.55 && j > 0.45 ? shade(L.tips, -0.2) : tone(i + e)), ID.hair); } } }
+        else if (cut === 'twists') for (let i = 0; i < 52; i++) { const y = 1 - (i + 0.5) / 52 * 0.62, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(); if (y - hairline(style, z) < 0.18) continue; const n = V(x, y, z), g = V(x + (rr() - 0.5) * 0.35, y + 0.05, z + 0.18 * rr()); lock([at(n, -0.7), at(g, 0.1 + k * 0.4)], 0.66, 0.5, tone(i)); }      // short twists standing off the head
+        else if (cut === 'cornrows') {                                                                     // tight rows from the forehead over the head, hanging in braids at the neck
+          for (let i = 0; i < 9; i++) { const u = (i / 8 - 0.5) * 2, x = u * 0.9, P = []; for (let e = 0; e <= 9; e++) { const th = -0.98 + e / 9 * 2.75, w = Math.sqrt(Math.max(0.02, 1 - x * x * (0.55 + 0.45 * Math.abs(Math.sin(th))))); P.push(at(V(x * (1 - 0.35 * smo(1.2, 1.8, th)), Math.cos(th) * w, -Math.sin(th) * w), 0.12)); } lock(P, 0.52, 0.5, L.hair); }
+          for (let i = 0; i < 9; i++) hang(Math.PI * (0.66 + i / 8 * 0.68), 0.02, -1.05 - rr() * 0.25, 0.56, 0.42, tone(i), 1.0); }
+        else if (cut === 'locs') { for (let i = 0; i < 17; i++) hang(Math.PI * (0.4 + i / 16 * 1.2), 0.3, -0.75 - rr() * 0.5, 0.78, 0.6, tone(i), 1.08); for (let i = 0; i < 9; i++) { const x = (i / 8 - 0.5) * 1.3; comb([V(x * 0.3, 0.95, -0.3), V(x * 0.9, 0.85, 0.35), V(x * 1.02, 0.55 - rr() * 0.1, 0.8 - x * x * 0.3)], 0.85, tone(i), 0.35); } for (let i = 0; i < 10; i++) { const a = Math.PI * (0.45 + i / 9 * 1.1); comb([V(Math.sin(a) * 0.25, 0.97, Math.cos(a) * 0.25 - 0.1), V(Math.sin(a) * 0.95, 0.35, Math.cos(a) * 0.95)], 0.85, tone(i), 0.35); } }
+        else if (cut === 'crop' || cut === 'mop') {                                                       // forward from the crown; the mop is longer, looser and covers the forehead
+          const mop = cut === 'mop', n = 13; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.8, j = rr() - 0.5, e = mop ? 0.42 + 0.1 * j - Math.abs(u) * 0.12 : 0.62; comb([V(x * 0.25, 0.96, -0.32), V(x * 0.8 + 0.05, 0.9, 0.28), V(x + (mop ? 0.1 + j * 0.12 : 0), e, 0.84 - Math.abs(u) * 0.3)], mop ? 1.0 : 0.55, tone(i), mop ? 0.35 : 0.02); }
+          for (let i = 0; i < (mop ? 11 : 8); i++) { const a = Math.PI * (0.5 + i / (mop ? 10 : 7)), j = rr(); comb([V(Math.sin(a) * 0.25, 0.97, Math.cos(a) * 0.25 - 0.1), V(Math.sin(a) * 0.92, mop ? 0.16 - j * 0.16 : 0.5, Math.cos(a) * 0.92)], mop ? 0.95 : 0.5, tone(i + 1), mop ? 0.25 : 0.02); } }
+        else if (cut === 'sidepart') {                                                                     // a parting on one side, the top swept across and a little back
+          const n = 12; for (let i = 0; i < n; i++) { const v = i / (n - 1), z = 0.78 - v * 1.35, j = rr() - 0.5, z0 = Math.max(-0.75, z); comb([V(-0.5, 0.8 - 0.12 * Math.abs(z0), z0 * 0.75), V(-0.02, 0.98, z0 * 0.8 - 0.05), V(0.5, 0.82, z0 * 0.8 - 0.12 + j * 0.06), V(0.8, 0.5 + 0.05 * j, z0 * 0.72 - 0.16)], 0.98 * (1 - 0.2 * v), tone(i), 0.32 * (1 - v * 0.6)); }
+          for (let i = 0; i < 5; i++) { const x = -0.42 + i * 0.21, j = rr(); comb([V(-0.45, 0.72, 0.62), V(x, 0.86, 0.58), V(x + 0.34, 0.72, 0.66 - Math.abs(x) * 0.3)], 0.85, tone(i + 1), 0.45 + j * 0.15); } }
+        else if (cut === 'quiff') { const n = 11; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.62, j = rr() - 0.5; comb([V(x * 0.95, 0.6 - Math.abs(u) * 0.05, 0.8 - Math.abs(u) * 0.2), V(x, 0.86, 0.55), V(x * 1.02 + 0.03, 0.98, 0.12 + j * 0.05), V(x * 0.9, 0.88, -0.45)], 0.92, tone(i), 0.5 - Math.abs(u) * 0.25); } }
+        else if (cut === 'slickback' || cut === 'long' || cut === 'tied') {
+          const n = 13, up = cut === 'slickback' ? 0.2 : cut === 'long' ? 0.12 : 0; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.84, part = cut === 'long' ? 0.14 * Math.sign(u || 1) : 0; comb([V(x * 0.82, 0.62 - Math.abs(u) * 0.14, 0.74 - Math.abs(u) * 0.32), V(x * 0.95 + part, 0.95 - Math.abs(u) * 0.22, 0.2), V(x * 0.82 + part, 0.78 - Math.abs(u) * 0.28, -0.62), V(x * 0.6, cut === 'tied' ? 0.55 : 0.05, -0.95)], cut === 'tied' ? 0.6 : 0.88, tone(i), up); }
+          if (cut === 'long') for (let i = 0; i < 15; i++) hang(Math.PI * (0.5 + i / 14), 0.25, -0.95 - rr() * 0.3, 1.15, 0.5, tone(i), 1.06);
+          if (cut === 'slickback') for (let i = 0; i < 9; i++) hang(Math.PI * (0.68 + i / 8 * 0.64), 0.0, -0.5 - rr() * 0.18, 0.85, 0.4, tone(i), 1.0);
+          if (cut === 'tied') { ellipsoid(R, at(V(0, 0.72, -0.8), 1.5), 2.1, 1.9, () => L.hair, ID.hair); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; lock([at(V(0, 0.72, -0.8), 0.6), vadd(at(V(0, 0.72, -0.8), 1.9), toView(V(Math.cos(a) * 1.7, Math.sin(a) * 1.5, -0.2)))], 0.8, 0.5, tone(i)); } } }
+        else if (cut === 'mohawk') for (let i = 0; i < 12; i++) { const th = -0.9 + i / 11 * 2.3; lock([at(V((rr() - 0.5) * 0.2, Math.cos(th), -Math.sin(th)), -0.4), at(V((rr() - 0.5) * 0.2, Math.cos(th), -Math.sin(th)), 1.7)], 1.0, 0.5, tone(i)); }
       }
-      if (style === 'bun') { ellipsoid(R, vadd(hc, vmul(toView(V(0, 0.95, -0.45)), hr)), 3.4, 3.1, () => L.hair, ID.hair); ellipsoid(R, vadd(hc, vmul(toView(V(0, 1.05, -0.4)), hr)), 2.0, 1.6, () => L.hairL, ID.hair); }   // top knot, seen from the front too
-      if (style === 'mohawk') capsule(R, vadd(hc, vmul(toView(V(0, 0.95, 0.5)), hr)), vadd(hc, vmul(toView(V(0, 0.8, -0.7)), hr)), 1.7, 1.5, () => L.hairL, ID.hair);
+      if (style === 'bun' && !TR) { ellipsoid(R, vadd(hc, vmul(toView(V(0, 0.95, -0.45)), hr)), 3.4, 3.1, () => L.hair, ID.hair); ellipsoid(R, vadd(hc, vmul(toView(V(0, 1.05, -0.4)), hr)), 2.0, 1.6, () => L.hairL, ID.hair); }   // top knot, seen from the front too
+      if (style === 'mohawk' && !TR) capsule(R, vadd(hc, vmul(toView(V(0, 0.95, 0.5)), hr)), vadd(hc, vmul(toView(V(0, 0.8, -0.7)), hr)), 1.7, 1.5, () => L.hairL, ID.hair);
       if (style === 'dreads' && !TR) [-0.7, -0.35, 0, 0.35, 0.7].forEach(x => capsule(R, vadd(hc, vmul(toView(V(x, 0.2, -0.78)), hr)), vadd(hc, vmul(toView(V(x * 1.15, -1.1, -0.72)), hr)), 1.5, 1.2, () => L.hair, ID.hair));
       if (style === 'long' && !TR) capsule(R, vadd(hc, vmul(toView(V(0, -0.1, -0.8)), hr)), vadd(hc, vmul(toView(V(0, -1.25, -0.6)), hr)), 4.0, 3.4, () => L.hair, ID.hair);
     }
     if (L.band && TR) { const bp = i => { const a = i / 14 * TAU, z = Math.cos(a), y = 0.42 + 0.12 * z; return vadd(hc, vmul(toView(vmul(vnorm(V(Math.sin(a), y, z)), 1.07)), hr)); }; for (let i = 0; i < 14; i++) capsule(R, bp(i), bp(i + 1), 0.95, 0.95, () => L.band, ID.hair); }   // v413: one band all the way round
     else if (L.band) [-0.78, -0.4, 0, 0.4, 0.78].forEach(x => ellipsoid(R, vadd(hc, vmul(toView(V(x, 0.5 - Math.abs(x) * 0.12, Math.sqrt(Math.max(0.05, 1 - x * x - 0.25)))), hr * 1.01)), 1.5, 1.3, () => L.band, ID.hair));   // headband
     if (L.full && !TR) ellipsoid(R, vadd(hc, vmul(toView(TR ? V(0, -0.74, 0.34) : V(0, -0.72, 0.5)), hr)), TR ? 3.7 : 4.4, TR ? 2.5 : 3.4, () => L.hairD, ID.hair);   // full beard
-    const lp = (x, y, z) => vadd(hc, vmul(toView(V(x, y, z)), hr));
-    if (TR) { [1, -1].forEach(sg => ellipsoid(R, lp(sg * 0.97, -0.04, -0.08), 1.0, 1.4, () => sk, ID.head)); ellipsoid(R, lp(0, -0.15, 0.97), 0.85, 0.95, () => sk, ID.head); }
+    const lp = (x, y, z) => vadd(hc, vmul(toView(skull(V(x, y, z))), hr));
+    if (TR) { [1, -1].forEach(sg => ellipsoid(R, lp(sg * 1.0, -0.06, -0.1), 0.85, 1.35, () => sk, ID.head)); ellipsoid(R, lp(0, -0.17, 0.99), 0.72, 0.8, () => sk, ID.head); capsule(R, lp(0, 0.06, 0.95), lp(0, -0.12, 0.985), 0.42, 0.55, () => sk, ID.head); }
     else [1, -1].forEach(sg => ellipsoid(R, vadd(hc, vmul(toView(V(sg * 0.98, -0.05, -0.08)), hr)), 1.25, 1.55, () => sk, ID.head));
     if (!TR) ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.14, 1)), hr)), FV.nrx, FV.nry * 1.15, () => sk, ID.head);
     if (HD && !TR && !(L.beard || L.full)) ellipsoid(R, vadd(J.neck, V(0, B.neck * 0.55, 0.35)), 2.0, 1.1, () => shade(sk, -0.2), ID.head);   // v264: the jaw's shadow on the neck
@@ -1404,7 +1538,7 @@ window.RUT = window.RUT || {};
       }
     };
     if (TR && !TR.bake) return null;
-    const fpx = TR ? 64 : hr * scale;                                                   // head radius in pixels: big heads (cards, close-ups) get a full face
+    const fpx = TR ? 150 : hr * scale;                                                   // head radius in pixels: big heads (cards, close-ups) get a full face
     if (fpx >= 7) {
       // v194 (JODIO: "more realistic faces with a mouth and details"): every feature is painted pixel by pixel on the visible face surface
       const dot = (lx, ly, hex) => { const lz2 = 1 - lx * lx - ly * ly; if (lz2 <= 0.05) return; if (TR) { if (lx * lx + ly * ly < 0.74) TR.face(lx, ly, hex); return; } const n = toView(V(lx, ly, Math.sqrt(lz2)));
@@ -1474,6 +1608,7 @@ window.RUT = window.RUT || {};
     walk: [[0, 23, 4, -0.22], [0.14, 14, 14, 0], [0.32, 0, 6, 0], [0.5, -16, 10, 0.18], [0.62, -14, 40, 0.62], [0.76, 12, 58, 0.3], [0.89, 26, 24, -0.12]],
     jog: [[0, 27, 14, -0.12], [0.14, 14, 34, 0], [0.32, -14, 18, 0.28], [0.42, -22, 34, 0.8], [0.57, -6, 84, 0.9], [0.72, 26, 88, 0.35], [0.86, 41, 48, -0.05]],
     sprint: [[0, 30, 18, 0.04], [0.11, 13, 32, 0.05], [0.26, -18, 16, 0.42], [0.36, -31, 34, 0.95], [0.5, -12, 104, 1.0], [0.66, 34, 116, 0.5], [0.82, 63, 74, 0.08], [0.92, 48, 32, -0.08]],
+    reach: [[0, 38, 8, 0.1], [0.14, 18, 36, 0], [0.32, -10, 28, 0.25], [0.43, -18, 42, 0.7], [0.58, -2, 80, 0.7], [0.74, 30, 78, 0.2], [0.86, 50, 44, 0.05], [0.95, 48, 10, 0.25]],
     dribble: [[0, 25, 20, -0.05], [0.14, 14, 42, 0], [0.32, -10, 28, 0.25], [0.43, -18, 42, 0.7], [0.58, -2, 78, 0.7], [0.74, 27, 76, 0.2], [0.88, 36, 44, -0.1]],
   };
   const BODY = { walk: { lean: 0.03, fly: 0, arm: 0.42, mid: 0.02, elbow: 0.42, twist: 0.13, sway: 0.5, wide: 0.1 }, jog: { lean: 0.13, fly: 1.5, arm: 0.72, mid: -0.05, elbow: 1.55, twist: 0.2, sway: 0.4, wide: 0.15 },
@@ -1482,19 +1617,88 @@ window.RUT = window.RUT || {};
     const n = K.length; ph = ((ph % 1) + 1) % 1; let i = n - 1; while (i > 0 && K[i][0] > ph) i--; const g = q => K[((q % n) + n) % n], T = q => g(q)[0] + Math.floor(q / n), t0 = T(i), t1 = T(i + 1), h = t1 - t0, u = (ph - t0) / h;
     const m0 = (g(i + 1)[j] - g(i - 1)[j]) / (T(i + 1) - T(i - 1)) * h, m1 = (g(i + 2)[j] - g(i)[j]) / (T(i + 2) - T(i)) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * g(i)[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * g(i + 1)[j] + (u3 - u2) * m1; };
   function runPose(name, t, L) {
-    const K = CYC[name], b = BODY[name], q = L.run || {}, w = name === 'sprint' ? 1 : name === 'walk' ? 0.35 : 0.6, m = f => 1 + ((f || 1) - 1) * w, D = Math.PI / 180;
-    const leg = off => { const ph = t + off, a = cyc(K, ph, 1) * D * m(q.stride), k = Math.max(0.03, cyc(K, ph, 2) * D * m(q.lift)); return { y: -Math.cos(a) * B.thigh - Math.cos(a - k) * B.shin, z: Math.sin(a) * B.thigh + Math.sin(a - k) * B.shin, p: cyc(K, ph, 3), a }; };
+    const b = BODY[name], q = L.run || {}, w = name === 'sprint' ? 1 : name === 'walk' ? 0.35 : 0.6, m = f => 1 + ((f || 1) - 1) * w, D = Math.PI / 180;
+    const leg = off => { const K = off && name === 'dribble' ? CYC.reach : CYC[name], ph = t + off, a = cyc(K, ph, 1) * D * m(q.stride), k = Math.max(0.03, cyc(K, ph, 2) * D * m(q.lift)); return { y: -Math.cos(a) * B.thigh - Math.cos(a - k) * B.shin, z: Math.sin(a) * B.thigh + Math.sin(a - k) * B.shin, p: cyc(K, ph, 3), a }; };
     const l = leg(0), r = leg(0.5), low = -Math.log(Math.exp(-l.y * 1.4) + Math.exp(-r.y * 1.4)) / 1.4, fl = b.fly * m(q.bob) * Math.max(0, Math.sin(2 * TAU * (t - (name === 'sprint' ? 0.33 : 0.36)))) , hipY = Math.min(B.hipH, B.ankle - low + fl);
     const c = Math.cos(TAU * t), sd = Math.cos(TAU * (t - 0.14)), dr = name === 'dribble', tw = b.twist * m(q.twist);
     const swL = Math.cos(TAU * (t + 0.5 - 0.8)), swR = -swL, arm = (s, o) => { const A = b.arm * m(q.arm), pitch = b.mid + (s > 0 ? A * 0.78 : A) * s + b.lean * 0.4; return { pitch, roll: b.wide + (q.wide || 0) * w + 0.05 * o, elbow: Math.max(0.12, b.elbow * m(q.elbow) + (s > 0 ? 0.32 : -0.22) * s * s * (name === 'walk' ? 0.4 : 1)) }; };
     const foot = (o, s) => ({ x: s * (B.hipW + (dr ? 0.6 : 0.05)), y: hipY + o.y, z: o.z, pitch: o.p, yaw: s * 0.06 });
     return { pelvis: V(b.sway * sd, hipY, 0), lean: b.lean + (q.lean || 0) * w, roll: 0.03 * sd + (q.sway || 0) * w * sd, yaw: -tw * 0.7 * c, twist: tw * c, head: { down: (dr ? 0.55 : 0.02) + 0.03 * Math.cos(2 * TAU * t) - b.lean * 0.3 }, footL: foot(l, 1), footR: foot(r, -1), armL: arm(swL, 1), armR: arm(swR, 1) };
   }
+
+  /* ============================ CLIPS (v416) ============================
+   * Whole-body moves on the 15-part rig. A clip is a few key poses; every joint follows a smooth curve through them (monotone, so nothing overshoots).
+   * Leg angles in degrees: a = thigh forward, k = knee bent, o = leg out to the side, f = toes down, w = foot turned out. l/r = left/right leg, arms: p = forward, r = out, e = elbow, h = wrist.
+   * The hips always ride on the lower foot, plus `up` when he leaves the ground. Written for a right-footer; mirrored for left-footers.
+   */
+  const C0 = { x: 0, z: 0, up: 0, ln: 0.06, rl: 0, yw: 0, tw: 0, hd: 0.05, sp: 0, fl: 0, la: 4, lk: 8, lo: 5, lf: 0, lw: 8, ra: 4, rk: 8, ro: 5, rf: 0, rw: 8, Lp: 0.12, Lr: 0.24, Le: 0.4, Lh: 0.2, Rp: 0.12, Rr: 0.24, Re: 0.4, Rh: 0.2, Lc: 0, Rc: 0 };
+  const CLIPS = {
+    pass: { d: 0.5, c: 0.34, k: [[0, { ra: -14, rk: 42, ro: 8, rw: 30, la: 16, lk: 16, tw: -0.28, yw: 0.12, Lp: 0.5, Lr: 0.55, Rp: -0.45, Rr: 0.5, ln: 0.12, hd: 0.55 }], [0.18, { ra: -30, rk: 60, tw: -0.4, la: 8, lk: 24, Lp: 0.7, Rp: -0.7 }], [0.34, { ra: 18, rk: 12, ro: 5, rw: 62, la: -3, lk: 22, tw: 0.15, Lp: -0.1, Rp: 0.25, ln: 0.14 }], [0.54, { ra: 50, rk: 14, ro: -6, rw: 40, tw: 0.42, la: -16, lk: 12, ln: 0.02, hd: -0.05, Lp: -0.5, Rp: 0.6, up: 0.3 }], [0.78, { ra: 30, rk: 34, rw: 14, tw: 0.15, la: -12, lk: 20 }], [1, { ra: 12, rk: 20, la: -8, lk: 16, tw: 0, ln: 0.1, Lp: 0.1, Rp: 0.1, Lr: 0.3, Rr: 0.3, hd: 0.05 }]] },
+    drive: { d: 0.52, c: 0.36, k: [[0, { ra: -20, rk: 58, ro: 8, la: 18, lk: 14, tw: -0.4, Lp: 0.6, Lr: 0.75, Rp: -0.6, Rr: 0.4, ln: 0.16, hd: 0.6 }], [0.2, { ra: -40, rk: 88, tw: -0.6, la: 8, lk: 28, Lp: 0.85, Rp: -0.9 }], [0.36, { ra: 14, rk: 18, rf: 0.7, la: -4, lk: 26, tw: 0.2, ln: 0.3, Lp: -0.2, Rp: 0.3 }], [0.56, { ra: 52, rk: 22, ro: -4, rf: 0.5, tw: 0.5, la: -20, lk: 18, ln: 0.22, hd: 0.05, Lp: -0.6, Rp: 0.65, up: 0.6 }], [1, { ra: 14, rk: 24, rf: 0, la: -8, lk: 16, tw: 0, ln: 0.12, Lp: 0.1, Rp: 0.1, Lr: 0.3, Rr: 0.3 }]] },
+    long: { d: 0.68, c: 0.42, k: [[0, { ra: -18, rk: 46, ro: 14, la: 24, lk: 8, rl: 0.1, tw: -0.5, yw: 0.2, Lp: 0.3, Lr: 0.95, Le: 0.3, Rp: -0.5, Rr: 0.55, ln: 0, hd: 0.5 }], [0.24, { ra: -48, rk: 100, ro: 20, la: 9, lk: 26, tw: -0.85, Lp: 0.75, Lr: 1.4, Rp: -1.05, ln: 0.12 }], [0.42, { ra: 24, rk: 10, ro: 12, rf: 0.65, la: -5, lk: 20, rl: 0.22, tw: 0.15, Lp: 0, Lr: 1.35, Rp: 0.35, ln: -0.16 }], [0.62, { ra: 82, rk: 8, ro: -2, tw: 0.62, la: -18, lk: 8, ln: -0.28, hd: -0.35, Lp: -0.6, Rp: 0.9, up: 1.1 }], [0.82, { ra: 44, rk: 36, rf: 0.1, tw: 0.3, ln: -0.08, la: -14, lk: 18 }], [1, { ra: 14, rk: 22, ro: 5, la: -8, lk: 16, rl: 0, tw: 0, ln: 0.08, Lp: 0.1, Lr: 0.3, Rp: 0.1, Rr: 0.3, hd: 0 }]] },
+    cross: { d: 0.66, c: 0.42, k: [[0, { ra: -12, rk: 52, ro: 24, la: 22, lk: 10, rl: 0.16, yw: 0.45, tw: -0.5, Lp: 0.4, Lr: 1.05, Rp: -0.5, Rr: 0.6, hd: 0.45 }], [0.24, { ra: -40, rk: 104, ro: 30, la: 8, lk: 30, tw: -0.8, Lp: 0.8, Lr: 1.4, Rp: -0.95 }], [0.42, { ra: 22, rk: 16, ro: 18, rw: 40, rf: 0.4, la: -4, lk: 24, rl: 0.32, yw: 0.1, tw: 0.2, ln: 0 }], [0.64, { ra: 62, rk: 18, ro: -20, tw: 0.75, yw: -0.4, la: -14, lk: 16, rl: 0.14, Lp: -0.7, Lr: 0.8, Rp: 0.85, up: 0.8, hd: -0.15 }], [1, { ra: 14, rk: 22, ro: 5, rw: 8, rf: 0, la: -8, lk: 16, rl: 0, yw: 0, tw: 0, ln: 0.1, Lp: 0.1, Lr: 0.3, Rp: 0.1, Rr: 0.3, hd: 0 }]] },
+    trivela: { d: 0.52, c: 0.36, k: [[0, { ra: -16, rk: 50, ro: 2, rw: -24, la: 16, lk: 16, tw: -0.3, rl: -0.06, Lp: 0.4, Lr: 0.6, Rp: -0.5, Rr: 0.5, hd: 0.5 }], [0.2, { ra: -34, rk: 84, ro: -6, tw: -0.5, la: 7, lk: 26 }], [0.36, { ra: 18, rk: 16, ro: -6, rw: -46, rf: 0.5, la: -4, lk: 24, rl: -0.18, tw: 0.05 }], [0.58, { ra: 54, rk: 24, ro: 26, rw: -30, tw: -0.25, rl: -0.12, la: -16, lk: 14, Lp: -0.4, Rp: 0.2, Rr: 1.1, hd: 0 }], [1, { ra: 14, rk: 22, ro: 5, rw: 8, rf: 0, la: -8, lk: 16, rl: 0, tw: 0, Lp: 0.1, Lr: 0.3, Rp: 0.1, Rr: 0.3 }]] },
+    chip: { d: 0.5, c: 0.36, k: [[0, { ra: -16, rk: 54, la: 14, lk: 18, tw: -0.3, Lp: 0.5, Lr: 0.8, Rp: -0.5, Rr: 0.6, ln: 0.1, hd: 0.6 }], [0.2, { ra: -28, rk: 80, la: 6, lk: 30 }], [0.36, { ra: 16, rk: 34, rf: 0.1, la: -3, lk: 34, ln: -0.1, tw: 0.05 }], [0.52, { ra: 34, rk: 46, ln: -0.24, la: -10, lk: 22, hd: -0.2, Lr: 1.1, Rr: 1.0 }], [1, { ra: 12, rk: 20, la: -8, lk: 16, ln: 0.06, tw: 0, Lp: 0.1, Lr: 0.3, Rp: 0.1, Rr: 0.3, hd: 0 }]] },
+    heel: { d: 0.42, c: 0.4, k: [[0, { ra: 22, rk: 14, la: 2, lk: 18, ln: 0.12, hd: 0.5, tw: 0.2, Lp: 0.3, Lr: 0.6, Rp: 0.2, Rr: 0.6 }], [0.4, { ra: -14, rk: 52, tw: -0.35, ln: 0.2, la: 6, lk: 26 }], [0.62, { ra: -20, rk: 92, tw: -0.45, hd: 0.1 }], [1, { ra: 6, rk: 24, la: 0, lk: 14, tw: 0, ln: 0.08, Lp: 0.1, Lr: 0.3, Rp: 0.1, Rr: 0.3, hd: 0 }]] },
+    shot: { d: 0.68, c: 0.4, k: [[0, { ra: -20, rk: 60, ro: 10, la: 26, lk: 10, tw: -0.55, yw: 0.15, Lp: 0.7, Lr: 1.0, Le: 0.35, Rp: -0.7, Rr: 0.5, ln: 0.06, hd: 0.6 }], [0.22, { ra: -54, rk: 116, ro: 14, tw: -0.95, la: 10, lk: 30, Lp: 1.0, Lr: 1.4, Rp: -1.2, ln: 0.1 }], [0.4, { ra: 18, rk: 14, ro: 7, rf: 0.8, la: -4, lk: 28, tw: 0.25, ln: 0.3, Lp: 0, Lr: 1.2, Rp: 0.35 }], [0.6, { ra: 76, rk: 16, ro: -5, rf: 0.6, tw: 0.7, la: -26, lk: 26, ln: 0.3, up: 2.4, hd: 0.25, Lp: -0.8, Rp: 0.95 }], [0.78, { ra: 34, rk: 26, rf: 0, tw: 0.4, la: -34, lk: 60, ln: 0.26, up: 0.4 }], [1, { ra: 6, rk: 22, ro: 5, la: 10, lk: 30, tw: 0, yw: 0, ln: 0.14, up: 0, hd: 0.02, Lp: 0.1, Lr: 0.35, Rp: 0.1, Rr: 0.35 }]] },
+    curl: { d: 0.68, c: 0.4, k: [[0, { ra: -12, rk: 56, ro: 26, la: 22, lk: 12, rl: 0.2, yw: 0.55, tw: -0.45, Lp: 0.5, Lr: 1.2, Rp: -0.5, Rr: 0.6, ln: 0.04, hd: 0.5 }], [0.22, { ra: -40, rk: 108, ro: 34, tw: -0.85, la: 9, lk: 32, rl: 0.32, Lp: 0.8, Lr: 1.55, Rp: -1.0 }], [0.4, { ra: 20, rk: 18, ro: 20, rw: 56, rf: 0.25, la: -4, lk: 28, rl: 0.4, yw: 0.15, tw: 0.1, ln: 0.02, Lp: 0.1 }], [0.62, { ra: 66, rk: 26, ro: -26, rw: 30, tw: 0.75, yw: -0.5, la: -16, lk: 18, rl: 0.24, ln: -0.02, up: 0.7, hd: 0, Lp: -0.6, Lr: 1.0, Rp: 0.7 }], [1, { ra: 12, rk: 22, ro: 5, rw: 8, rf: 0, la: -6, lk: 18, rl: 0, yw: 0, tw: 0, ln: 0.1, up: 0, Lp: 0.1, Lr: 0.35, Rp: 0.1, Rr: 0.35 }]] },
+    volley: { d: 0.56, c: 0.4, k: [[0, { ra: 0, rk: 80, ro: 30, la: 0, lk: 22, rl: 0.3, yw: 0.4, tw: -0.5, Lr: 1.4, Lp: 0.3, Rr: 0.9, Rp: -0.4, hd: 0.2 }], [0.22, { ra: -10, rk: 110, ro: 52, rl: 0.5, tw: -0.8 }], [0.4, { ra: 44, rk: 22, ro: 46, rf: 0.6, rl: 0.62, tw: 0.2, yw: 0, la: -4, lk: 26 }], [0.62, { ra: 74, rk: 30, ro: 4, rl: 0.3, tw: 0.8, yw: -0.4, up: 0.8 }], [1, { ra: 8, rk: 22, ro: 5, rf: 0, rl: 0, tw: 0, yw: 0, up: 0, la: -4, lk: 16, Lr: 0.35, Lp: 0.1, Rr: 0.35, Rp: 0.1, hd: 0 }]] },
+    header: { d: 0.6, c: 0.4, k: [[0, { la: 10, lk: 46, ra: 6, rk: 40, ln: 0.2, Lp: -0.5, Rp: -0.5, Lr: 0.5, Rr: 0.5, hd: -0.2 }], [0.2, { la: -14, lk: 34, ra: -18, rk: 46, up: 5.5, ln: -0.34, Lp: 0.9, Rp: 0.9, Lr: 1.0, Rr: 1.0, Le: 1.0, Re: 1.0, hd: -0.45 }], [0.4, { ln: 0.42, up: 6.2, hd: 0.55, Lp: -0.5, Rp: -0.5, la: 24, lk: 40, ra: 14, rk: 30 }], [0.7, { ln: 0.3, up: 0, la: 18, lk: 44, ra: 2, rk: 36, hd: 0.1 }], [1, { ln: 0.1, la: 4, lk: 14, ra: 2, rk: 14, Lp: 0.1, Rp: 0.1, Lr: 0.3, Rr: 0.3, Le: 0.4, Re: 0.4 }]] },
+    // ---- skills; b = the ball's path in front of him [time, x (left +), z (forward), height]
+    croqueta: { d: 0.46, b: [[0, -3.6, 9], [0.16, -3.2, 8.6], [0.42, 5.2, 9.2], [0.5, 5.0, 9.4], [1, 3.0, 17]], k: [[0, { ra: 20, rk: 34, ro: 6, rw: 26, la: -6, lk: 24, ln: 0.22, hd: 0.7, Lr: 0.9, Rr: 0.9, Lp: 0.2, Rp: 0, rl: -0.12, x: -1.2 }], [0.18, { ra: 28, rk: 30, ro: 1, rw: 48, rl: -0.05, tw: 0.15 }], [0.4, { ra: 26, rk: 30, ro: -24, rw: 40, la: 4, lk: 30, lo: 12, rl: 0.16, x: 1.6, tw: 0.32, up: 0.5, Lr: 1.2 }], [0.54, { ra: 2, rk: 26, ro: 2, rw: 8, la: 30, lk: 32, lo: 2, lw: 48, rl: 0.05, tw: -0.12, up: 0 }], [0.76, { la: 48, lk: 14, lo: -2, lw: 20, ra: -16, rk: 26, ln: 0.32, tw: -0.25, x: 0.6 }], [1, { la: 18, lk: 20, lw: 8, lo: 5, ra: -14, rk: 34, ln: 0.26, rl: 0, tw: 0, x: 0, hd: 0.25, Lr: 0.4, Rr: 0.4 }]] },
+    stepover: { d: 0.54, b: [[0, 0.5, 9.4], [0.62, 0.6, 10.4], [0.72, 0.8, 10], [1, 6.5, 16]], k: [[0, { ra: 8, rk: 40, ro: -4, la: -4, lk: 28, ln: 0.24, hd: 0.65, Lr: 0.8, Rr: 0.9, rl: 0 }], [0.18, { ra: 44, rk: 34, ro: -18, rw: -10, up: 0.4, rl: 0.1, x: 0.8, tw: 0.25 }], [0.36, { ra: 52, rk: 22, ro: 14, rl: -0.18, x: -1.6, tw: -0.25, Rr: 1.2 }], [0.52, { ra: 20, rk: 26, ro: 30, rl: -0.3, x: -3.2, tw: -0.45, la: 4, lk: 34, lo: 14, ln: 0.3, up: 0 }], [0.72, { la: 34, lk: 26, lo: 8, lw: -28, ra: -4, rk: 40, ro: 22, rl: 0.05, x: -1.4, tw: 0.1 }], [1, { la: 24, lk: 14, lo: 6, lw: 8, ra: -20, rk: 30, ro: 6, rl: 0.18, x: 0, tw: 0, ln: 0.3, hd: 0.2, Lr: 0.4, Rr: 0.4 }]] },
+    double: { d: 0.54, b: [[0, 0, 9.4], [0.7, 0.4, 11], [0.78, 0.8, 10.6], [1, 6, 16.5]], k: [[0, { ra: 24, rk: 40, ro: -14, la: -6, lk: 30, ln: 0.26, hd: 0.65, Lr: 0.9, Rr: 0.9 }], [0.14, { ra: 50, rk: 24, ro: 8, rl: -0.12, x: -1, tw: -0.2, up: 0.4 }], [0.27, { ra: 16, rk: 28, ro: 26, rl: -0.22, x: -2.2, up: 0, la: 14, lk: 40, lo: -10 }], [0.42, { la: 50, lk: 24, lo: 10, rl: 0.12, x: 1, tw: 0.22, ra: 0, rk: 34, ro: 12, up: 0.4 }], [0.56, { la: 16, lk: 28, lo: 28, rl: 0.24, x: 2.4, up: 0 }], [0.74, { ra: -2, rk: 40, la: 32, lk: 26, lo: 8, lw: -26, x: 0.6, rl: 0.05, tw: 0 }], [1, { la: 24, lk: 14, lo: 6, lw: 8, ra: -20, rk: 32, ro: 6, rl: 0.16, x: 0, ln: 0.3, hd: 0.2, Lr: 0.4, Rr: 0.4 }]] },
+    elastico: { d: 0.5, b: [[0, -2.5, 9.4], [0.12, -2.8, 9.2], [0.34, -9, 10.4], [0.42, -9, 10.6], [0.66, 4.5, 11.5], [1, 6, 17]], k: [[0, { ra: 26, rk: 36, ro: 0, rw: -20, la: -6, lk: 30, ln: 0.24, hd: 0.7, Lr: 0.9, Rr: 1.0 }], [0.34, { ra: 32, rk: 26, ro: 26, rw: -44, rl: -0.24, x: -2, tw: -0.3, up: 0.3 }], [0.44, { ra: 34, rk: 24, ro: 26, rw: 50, rl: -0.16 }], [0.62, { ra: 34, rk: 28, ro: -10, rw: 44, rl: 0.12, x: 0.8, tw: 0.3 }], [0.78, { la: 26, lk: 30, ra: 4, rk: 26, ro: 4, rw: 8, rl: 0.16 }], [1, { la: 16, lk: 18, ra: -18, rk: 32, rl: 0.08, x: 0, tw: 0, ln: 0.3, hd: 0.2, Lr: 0.4, Rr: 0.4 }]] },
+    dropshoulder: { d: 0.42, b: [[0, 0, 9.6], [0.55, 0.6, 11], [1, 6.5, 15.5]], k: [[0, { ra: 12, rk: 26, la: -4, lk: 24, ln: 0.2, hd: 0.55, Lr: 0.6, Rr: 0.6 }], [0.36, { ra: 10, rk: 44, ro: 30, la: -4, lk: 34, lo: 10, rl: -0.42, x: -4.2, tw: -0.55, yw: -0.25, ln: 0.34, Lr: 1.2, Rr: 0.4, hd: 0.3 }], [0.62, { ra: -2, rk: 24, ro: 26, la: 30, lk: 36, lo: 10, lw: -24, rl: 0.05, x: -1.6, tw: 0.1, yw: 0.1 }], [1, { la: 26, lk: 12, lo: 8, lw: 8, ra: -24, rk: 26, ro: 8, rl: 0.28, x: 0, tw: 0.15, yw: 0, ln: 0.34, hd: 0.15, Lr: 0.4, Rr: 0.4 }]] },
+    spin: { d: 0.58, b: [[0, -1, 9], [0.16, -1, 8], [0.4, 1.5, 0], [0.6, 3.5, -5], [0.8, 4.5, 4], [1, 2, 15]], k: [[0, { ra: 26, rk: 40, la: -4, lk: 28, ln: 0.2, hd: 0.7, sp: 0, Lr: 1.0, Rr: 1.0 }], [0.18, { ra: 30, rk: 46, rf: 0.2, sp: 0.4 }], [0.42, { ra: -6, rk: 30, la: 14, lk: 40, sp: 2.6, rl: 0.14, up: 0.8, Lr: 1.3, Rr: 1.3 }], [0.62, { la: 26, lk: 44, ra: 2, rk: 26, sp: 4.4, rl: 0.1, up: 0.2 }], [0.84, { la: 8, lk: 20, ra: 20, rk: 40, sp: 6.0, up: 0 }], [1, { la: -14, lk: 26, ra: 26, rk: 22, sp: 6.2832, rl: 0, ln: 0.28, hd: 0.2, Lr: 0.4, Rr: 0.4 }]] },
+    knock: { d: 0.4, c: 0.12, k: [[0, { ra: 30, rk: 22, la: -14, lk: 26, ln: 0.22, hd: 0.4, Lp: -0.5, Rp: 0.4, Lr: 0.4, Rr: 0.4, Le: 1.2, Re: 1.2 }], [0.3, { ra: 52, rk: 10, rf: 0.5, la: -28, lk: 24, ln: 0.34, up: 0.8, tw: 0.3 }], [1, { ra: 10, rk: 24, rf: 0, la: 30, lk: 70, ln: 0.42, up: 0, tw: 0, hd: 0.05 }]] },
+    // ---- goalkeeper
+    hold: { d: 1.4, k: [[0, { la: 6, lk: 14, ra: 2, rk: 12, lo: 7, ro: 7, ln: 0.08, Lp: 0.62, Rp: 0.62, Lr: 0.12, Rr: 0.12, Le: 1.3, Re: 1.3, Lc: 0.35, Rc: 0.35, Lh: 0.3, Rh: 0.3, hd: -0.05 }], [0.5, { la: 8, lk: 18, ra: 4, rk: 16, ln: 0.1 }], [1, { la: 6, lk: 14, ra: 2, rk: 12, ln: 0.08 }]] },
+    throw: { d: 0.66, c: 0.42, k: [[0, { la: 22, lk: 14, ra: -14, rk: 26, ln: -0.08, tw: -0.7, Rp: -1.2, Rr: 0.9, Re: 0.5, Lp: 1.1, Lr: 0.4, Le: 0.3, hd: -0.05 }], [0.24, { la: 34, lk: 18, ra: -18, rk: 30, tw: -0.95, ln: -0.18, Rp: -2.1, Rr: 1.0, Re: 0.9, Lp: 1.4 }], [0.42, { la: 18, lk: 26, ra: -22, rk: 24, tw: 0.35, ln: 0.18, Rp: 2.4, Rr: 0.5, Re: 0.2, Lp: 0.2, Rh: 0.6 }], [0.62, { la: 6, lk: 34, ra: 6, rk: 40, tw: 0.75, ln: 0.42, Rp: 0.7, Lp: -0.6 }], [1, { la: 4, lk: 14, ra: 4, rk: 14, tw: 0, ln: 0.12, Rp: 0.2, Lp: 0.2, Rr: 0.35, Lr: 0.35, Re: 0.5, Le: 0.5 }]] },
+    punt: { d: 0.8, c: 0.46, k: [[0, { la: 16, lk: 10, ra: -14, rk: 30, ln: 0.04, Lp: 0.9, Rp: 0.9, Le: 0.5, Re: 0.5, hd: 0.5 }], [0.26, { la: 12, lk: 18, ra: -50, rk: 106, tw: -0.6, ln: 0.02, Lp: 0.7, Lr: 1.2, Rp: -0.8, Rr: 0.7 }], [0.46, { la: -6, lk: 14, ra: 44, rk: 10, rf: 0.7, tw: 0.2, ln: -0.16, Rp: 0.3 }], [0.64, { la: -16, lk: 6, ra: 104, rk: 8, tw: 0.6, ln: -0.3, up: 1.8, Lp: -0.5, Rp: 1.0, hd: -0.4 }], [1, { la: 0, lk: 16, ra: 12, rk: 24, rf: 0, tw: 0, ln: 0.08, up: 0, Lp: 0.2, Rp: 0.2, Lr: 0.35, Rr: 0.35, hd: -0.1 }]] },
+    // ---- celebrations; loop = goes round while he stands there
+    heart: { d: 2, loop: 1, k: [[0, { la: 8, lk: 10, ra: -4, rk: 10, lo: 7, ro: 7, Lp: 2.35, Rp: 2.35, Lr: 0.55, Rr: 0.55, Le: 0.7, Re: 0.7, Lc: 1.0, Rc: 1.0, Lh: 0.2, Rh: 0.2, hd: -0.1, rl: 0.07 }], [0.5, { rl: -0.07, up: 0.5, Lp: 2.55, Rp: 2.55, hd: -0.25 }], [1, { rl: 0.07, up: 0, Lp: 2.35, Rp: 2.35, hd: -0.1 }]] },
+    salute: { d: 2.4, loop: 1, k: [[0, { la: 0, lk: 2, ra: 0, rk: 2, lo: 3, ro: 3, ln: -0.06, Rp: 2.15, Rr: 0.95, Re: 0.9, Rc: 1.05, Rh: 0.1, Lp: 0, Lr: 0.08, Le: 0.05, hd: -0.12 }], [0.66, { ln: -0.08 }], [0.8, { Rp: 2.0, Re: 0.5, Rr: 1.15, Rc: 0.15 }], [1, { Rp: 2.15, Re: 0.9, Rr: 0.95, Rc: 1.05, ln: -0.06 }]] },
+    ear: { d: 1.8, loop: 1, k: [[0, { la: 10, lk: 10, ra: -6, rk: 14, lo: 8, ro: 8, rl: -0.14, tw: 0.3, Rp: 2.0, Rr: 1.05, Re: 1.0, Rc: 0.85, Rh: 0.3, Lp: -0.2, Lr: 0.8, Le: 0.8, hd: 0 }], [0.5, { rl: -0.24, tw: 0.5, Lr: 1.1, Lp: 0.3 }], [1, { rl: -0.14, tw: 0.3, Lr: 0.8, Lp: -0.2 }]] },
+    badge: { d: 1.2, loop: 1, k: [[0, { la: 6, lk: 8, ra: -2, rk: 8, ln: -0.1, Lp: 0.6, Lr: 0.4, Le: 1.35, Lc: 1.5, Rp: 0.4, Rr: 1.3, Re: 0.3, hd: -0.3 }], [0.3, { Lp: 1.0, Le: 0.9, Lc: 0.8 }], [0.5, { Lp: 0.58, Le: 1.4, Lc: 1.55, ln: -0.18, up: 0.4 }], [1, { Lp: 0.6, Le: 1.35, Lc: 1.5, ln: -0.1, up: 0 }]] },
+    robot: { d: 2, loop: 1, k: [[0, { Lp: 0, Lr: 0.5, Le: 1.57, Rp: 0, Rr: 0.5, Re: 0, tw: 0.3, la: 0, lk: 4, ra: 0, rk: 20 }], [0.2, { Lp: 0, Le: 0, Re: 1.57, tw: 0.3 }], [0.28, { tw: -0.3 }], [0.5, { Le: 0, Re: 1.57, lk: 20, rk: 4 }], [0.7, { Le: 1.57, Re: 0, tw: -0.3 }], [0.78, { tw: 0.3 }], [1, { Le: 1.57, Re: 0, lk: 4, rk: 20 }]] },
+    cartwheel: { d: 1.9, k: [[0, { la: 16, lk: 10, ra: -14, rk: 18, Lp: 0.2, Rp: 0.2, Lr: 2.6, Rr: 2.6, Le: 0.1, Re: 0.1, fl: 0, hd: -0.1 }], [0.16, { la: 0, lk: 8, lo: 20, ra: 0, rk: 8, ro: 20, fl: 0.4 }], [0.34, { lo: 42, ro: 42, lk: 2, rk: 2, fl: 3.14, Lr: 2.9, Rr: 2.9 }], [0.52, { fl: 6.0, lo: 24, ro: 24 }], [0.6, { fl: 6.2832, lo: 10, ro: 10, lk: 34, rk: 34, la: 16, ra: 16, ln: 0.2 }], [0.76, { lk: 4, rk: 4, la: 0, ra: 0, ln: -0.12, Lr: 2.3, Rr: 2.3, up: 2.4, hd: -0.3 }], [0.9, { up: 0, Lr: 1.6, Rr: 1.6 }], [1, { Lr: 1.5, Rr: 1.5 }]] },
+    sleep: { d: 2.6, loop: 1, k: [[0, { la: 2, lk: 6, ra: 2, rk: 6, rl: 0.2, Lp: 2.05, Lr: 0.8, Le: 0.95, Lc: 1.0, Rp: 1.8, Rr: 0.05, Re: 1.05, Rc: -0.35, hd: 0.25 }], [0.5, { rl: 0.32, hd: 0.38 }], [1, { rl: 0.2, hd: 0.25 }]] },
+    phone: { d: 1.6, loop: 1, k: [[0, { la: 10, lk: 8, ra: -6, rk: 10, Rp: 2.0, Rr: 1.0, Re: 1.0, Rc: 0.85, Lp: 0.4, Lr: 0.9, Le: 0.9, tw: -0.2, hd: -0.05 }], [0.5, { tw: 0.2, Lp: 0.9, Lr: 1.2, Le: 0.4, rl: 0.08 }], [1, { tw: -0.2, Lp: 0.4, Lr: 0.9, Le: 0.9, rl: 0 }]] },
+    archer: { d: 2, loop: 1, k: [[0, { la: 16, lk: 14, ra: -14, rk: 18, tw: -0.9, Lp: 1.5, Lr: 0.5, Le: 0.05, Rp: 1.5, Rr: 0.4, Re: 0.4, hd: 0 }], [0.45, { Re: 2.3, Rr: 1.2, tw: -1.0, ln: -0.06 }], [0.55, { Re: 2.3, Rr: 1.2 }], [0.62, { Re: 0.6, Rr: 1.7, Rp: 0.6, tw: -0.8 }], [1, { Re: 0.4, Rr: 0.4, Rp: 1.5, tw: -0.9, ln: 0.06 }]] },
+    cold: { d: 0.7, loop: 1, k: [[0, { la: 2, lk: 12, ra: 2, rk: 12, lo: 3, ro: 3, ln: 0.14, Lp: 0.7, Lr: 0.2, Le: 1.1, Lc: 1.7, Rp: 0.85, Rr: 0.2, Re: 1.1, Rc: 1.7, hd: 0.15, rl: 0.02 }], [0.5, { Lp: 0.9, Rp: 0.65, rl: -0.02 }], [1, { Lp: 0.7, Rp: 0.85, rl: 0.02 }]] },
+    calm: { d: 2.6, loop: 1, k: [[0, { la: 4, lk: 6, ra: 0, rk: 6, ln: -0.05, Lp: 0.35, Rp: 0.35, Lr: 0.45, Rr: 0.45, Le: 1.0, Re: 1.0, Lh: -0.4, Rh: -0.4, hd: -0.05 }], [0.35, { Lp: 0.55, Rp: 0.55, Lr: 0.7, Rr: 0.7, hd: -0.18 }], [0.7, { Lp: 0.35, Rp: 0.35, Lr: 0.45, Rr: 0.45, hd: 0 }], [1, { hd: -0.05 }]] },
+    camera: { d: 1.8, loop: 1, k: [[0, { la: 12, lk: 16, ra: -8, rk: 18, Lp: 1.55, Rp: 1.55, Lr: 0.25, Rr: 0.25, Le: 1.0, Re: 1.0, Lc: 0.4, Rc: 0.4, Lh: 0.6, Rh: -0.5, hd: 0.02, tw: 0.15 }], [0.5, { tw: -0.15, lk: 26, rk: 28 }], [1, { tw: 0.15, lk: 16, rk: 18 }]] },
+    mask: { d: 2.2, loop: 1, k: [[0, { la: 6, lk: 8, ra: -2, rk: 8, Lp: 1.95, Rp: 1.95, Lr: 0.6, Rr: 0.6, Le: 1.0, Re: 1.0, Lc: 1.55, Rc: 0.95, Lh: 0.1, Rh: 0.1, hd: -0.05, ln: -0.05 }], [0.5, { ln: -0.12, hd: -0.2 }], [1, { ln: -0.05, hd: -0.05 }]] },
+    fistpump: { d: 0.9, loop: 1, k: [[0, { la: 14, lk: 26, ra: -8, rk: 24, ln: 0.2, Rp: 0.9, Rr: 0.3, Re: 1.9, Lp: 0.1, Lr: 0.5, Le: 1.4, hd: 0 }], [0.35, { ln: 0.05, up: 1.2, lk: 10, rk: 10, Rp: 2.1, Re: 1.1, hd: -0.3 }], [0.6, { Rp: 0.7, Re: 2.0, ln: 0.26, up: 0, lk: 28, rk: 26 }], [1, { Rp: 0.9, Re: 1.9, ln: 0.2, lk: 26, rk: 24, hd: 0 }]] },
+  };
+  for (const n in CLIPS) {                                                       // fill in what a key pose leaves out, then work out smooth slopes for every joint
+    const c = CLIPS[n], F = []; let cur = C0; c.k.forEach(([u, o]) => { cur = Object.assign({}, cur, o); F.push([u, cur]); }); c.T = F.map(f => f[0]); c.ch = {};
+    const slopes = v => { const T = c.T, m = v.length, d = [], out = new Array(m).fill(0); for (let i = 0; i < m - 1; i++) d.push((v[i + 1] - v[i]) / (T[i + 1] - T[i])); for (let i = 1; i < m - 1; i++) if (d[i - 1] * d[i] > 0) { const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; out[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]); } return out; };
+    for (const k in C0) { const v = F.map(f => f[1][k]); c.ch[k] = [v, slopes(v)]; }
+    if (c.b) { const T0 = c.T; c.T = c.b.map(q => q[0]); c.bt = c.T; c.bx = [1, 2].map(j => { const v = c.b.map(q => q[j]); return [v, slopes(v)]; }); c.T = T0; }
+  }
+  const herm = (T, q, u) => { const [v, m] = q; if (u <= T[0]) return v[0]; const n = T.length; if (u >= T[n - 1]) return v[n - 1]; let i = 0; while (u > T[i + 1]) i++; const h = T[i + 1] - T[i], t = (u - T[i]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * v[i] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * v[i + 1] + (t3 - t2) * h * m[i + 1]; };
+  /** One frame of a clip as a pose. mir: left-footed. sty: a player's own touch (bigger backswing, more lean ...). */
+  function clipPose(name, u, mir, sty) {
+    const c = CLIPS[name] || CLIPS.pass, g = k => herm(c.T, c.ch[k], u), D = Math.PI / 180, q = {}; for (const k in C0) q[k] = g(k);
+    if (sty) { const b = sty.back || 1, f = sty.follow || 1; if (q.ra < 0) q.ra *= b; if (q.ra > 30) q.ra = 30 + (q.ra - 30) * f; q.rk *= 0.5 + 0.5 * b; q.ln += sty.lean || 0; q.rl += sty.tilt || 0; q.Lr *= sty.arms || 1; q.Rr *= sty.arms || 1; q.up *= sty.hop != null ? sty.hop : 1; q.tw *= sty.hips || 1; }
+    const leg = (a, k, o) => { a *= D; k *= D; o *= D; const y = Math.cos(a) * B.thigh + Math.cos(a - k) * B.shin; return { y: y * Math.cos(o), x: y * Math.sin(o), z: Math.sin(a) * B.thigh + Math.sin(a - k) * B.shin }; };
+    const l = leg(q.la, q.lk, q.lo), r = leg(q.ra, q.rk, q.ro), hip = B.ankle + Math.log(Math.exp(l.y * 1.4) + Math.exp(r.y * 1.4)) / 1.4 - (Math.abs(l.y - r.y) < 1 ? 0.3 : 0), hy = Math.min(B.hipH, hip) + q.up, W = B.hipW;
+    const p = { pelvis: V(q.x, hy, q.z), lean: q.ln, roll: q.rl, yaw: q.yw, twist: q.tw, head: { down: q.hd }, footL: { x: q.x + W + l.x, y: hy - l.y, z: q.z + l.z, pitch: q.lf, yaw: q.lw * D }, footR: { x: q.x - W - r.x, y: hy - r.y, z: q.z + r.z, pitch: q.rf, yaw: -q.rw * D },
+      armL: { pitch: q.Lp, roll: q.Lr, elbow: q.Le, wrist: q.Lh, cross: q.Lc }, armR: { pitch: q.Rp, roll: q.Rr, elbow: q.Re, wrist: q.Rh, cross: q.Rc }, spin: q.sp, flip: q.fl };
+    if (!mir) return p;
+    const m = f => ({ x: -f.x, y: f.y, z: f.z, pitch: f.pitch, yaw: -f.yaw }); return Object.assign(p, { pelvis: V(-p.pelvis.x, hy, q.z), roll: -p.roll, yaw: -p.yaw, twist: -p.twist, spin: -q.sp, flip: -q.fl, footL: m(p.footR), footR: m(p.footL), armL: p.armR, armR: p.armL });
+  }
+  /** Where a skill keeps the ball, in body units: [left, forward]. */
+  const clipBall = (name, u, mir) => { const c = CLIPS[name]; if (!c || !c.bx) return null; const x = herm(c.bt, c.bx[0], u); return [mir ? -x : x, herm(c.bt, c.bx[1], u)]; };
+  const clipInfo = name => CLIPS[name] || null;
+
   /** The pose of an animation at a continuous time (no frame steps). */
   function poseAt(L, anim, t) {
     const sv = L.r6 !== false ? Object.assign({}, B) : null; if (sv) Object.assign(B, R6B);
     try {
-      if (CYC[anim]) return runPose(anim, t, L);
+      if (BODY[anim]) { const p = runPose(anim, t, L); if (!(L.lf && anim === 'dribble')) return p; const m = f => ({ x: -f.x, y: f.y, z: f.z, pitch: f.pitch, yaw: -f.yaw }); return Object.assign(p, { pelvis: V(-p.pelvis.x, p.pelvis.y, p.pelvis.z), roll: -p.roll, yaw: -p.yaw, twist: -p.twist, footL: m(p.footR), footR: m(p.footL), armL: p.armR, armR: p.armL }); }   // a left-footer pushes the ball with his left
       if (anim === 'gkready') {                                                  // v415: on his toes: knees soft, hands open in front, weight rocking from foot to foot with a small hop
         const s = Math.sin(TAU * t), h = Math.abs(Math.cos(TAU * t)); return { pelvis: V(1.1 * s, B.hipH - 4.4 + 0.9 * h, 0), lean: 0.34, roll: 0.05 * s, yaw: 0, twist: 0.05 * s, head: { down: -0.12 }, footL: { x: 6.0, y: B.ankle + Math.max(0, s) * 0.9, z: 0.8, pitch: 0.12, yaw: 0.34 }, footR: { x: -6.0, y: B.ankle + Math.max(0, -s) * 0.9, z: 0.8, pitch: 0.12, yaw: -0.34 }, armL: { pitch: 0.72 + 0.08 * h, roll: 0.62, elbow: 0.95 - 0.08 * s }, armR: { pitch: 0.72 + 0.08 * h, roll: 0.62, elbow: 0.95 + 0.08 * s } }; }
       const p = motionPose(anim, t, !!L.gloves, L.run ? Object.assign({ stride: 1, lean: 0, arm: 1 }, L.star, { run: L.run }) : L.star);
@@ -1629,5 +1833,5 @@ window.RUT = window.RUT || {};
     return (figCache[key] = sprite(L, anim, t, yaw, 77 * 2.5 / BASE).toDataURL());   // v164: drawn at 2.5x so the card shows a smooth figure, not big pixels
   }
 
-  RUT.PixelArt = { trace, runFor, poseAt, mixPose: numMix, setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
+  RUT.PixelArt = { trace, runFor, clipPose, clipBall, clipInfo, playerStyle, poseAt, mixPose: numMix, setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
 })();

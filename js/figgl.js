@@ -43,6 +43,9 @@ uniform vec4 uP[${MAXP}];           // screen x, y, px per unit, depth slab
 uniform vec4 uQ[${MAXP}];           // roll, offset x, offset y, highlight
 uniform vec2 uSize; uniform float uN, uMode, uLine, uTilt;
 out vec3 vL, vN, vCol; out vec2 vBox; flat out vec4 vTile; flat out vec4 vM; flat out vec3 vD; out float vT;
+vec3 skull(vec3 l){ float jaw = 1. - smoothstep(-.95, .05, l.y), f = smoothstep(-.2, .8, l.z);
+  return vec3(l.x * (.935 - .17 * jaw + .035 * (1. - smoothstep(0., .45, abs(l.y + .12))) * f), l.y * (l.y < 0. ? 1.13 : 1.02), l.z * (l.z < 0. ? 1.03 - .3 * jaw : .97 - .1 * jaw) + .1 * (1. - smoothstep(-.95, -.45, l.y)) * f); }
+vec3 back(vec3 l, float ch, float sh, float cp, float sp){ float y = l.y * cp - l.z * sp, z = l.y * sp + l.z * cp; return vec3(l.x * ch + z * sh, y, -l.x * sh + z * ch); }
 void main(){
   int pi = int(i1.w + .5); vec4 p = uP[pi], q = uQ[pi];
   vec3 a = i0.xyz, b = i1.xyz, P, N; float grow = uMode == 1. ? (uLine + q.w * 1.6) / p.z : 0.;
@@ -54,10 +57,10 @@ void main(){
     if (i5.z < -.5) {                                                            // the hair cap: thick on top, tapering into the skin at the hairline (same formula as thick() in pixelart.js)
       vec3 l = vL, H = b; float hl = l.z > 0. ? mix(H.y, H.z, l.z) : mix(H.y, H.x, -l.z), h = l.y - hl; vec4 k = i3;
       float t = .12 + k.x * smoothstep(0., .55, h) * mix(k.y, 1., smoothstep(.1, .95, l.y)) + k.z * smoothstep(.2, .75, l.z) * smoothstep(.35, .7, l.y) + i2.z * smoothstep(.2, .8, -l.z) * smoothstep(-.5, .2, h);
-      P = a + aP.xyz * (r + t + grow); }
-    if (i5.w > .5) {                                                             // block head: the ball pushed out towards a cube with soft edges, turned with the face
-      vec3 l = vL, l2 = l * l; float f = .95 * pow(dot(l2 * l2, vec3(1.)), -.25); P = a + (P - a) * f;
-      vec3 g = normalize(l * l2 / vec3(1.)), u = vec3(g.x, g.y * cp - g.z * sp, g.y * sp + g.z * cp); N = vec3(u.x * ch + u.z * sh, u.y, -u.x * sh + u.z * ch); }
+      P = a + back(skull(vL) * r + vL * (t + grow), ch, sh, cp, sp); }
+    if (i5.w > .5) {                                                             // the head: a skull, turned with the face; its normal from two small steps along the surface
+      vec3 l = normalize(vL), t1 = normalize(cross(l, abs(l.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.))), t2 = cross(l, t1); vec3 s0 = skull(l) * r, d1 = skull(normalize(l + t1 * .06)) * r - s0, d2 = skull(normalize(l + t2 * .06)) * r - s0, g = normalize(cross(d1, d2)); if (dot(g, l) < 0.) g = -g;
+      P = a + back(s0 + l * grow, ch, sh, cp, sp); N = back(g, ch, sh, cp, sp); }
   } else if (i0.w < 1.5) {
     vec3 ax = b - a; float l = length(ax); ax = l > 1e-3 ? ax / l : vec3(0., 1., 0.);
     vec3 up = abs(ax.y) > .985 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), sd = normalize(cross(ax, up)), u2 = cross(sd, ax);
@@ -217,15 +220,16 @@ void main(){
         : k === 1 ? (u, v) => { const ph = (u - 0.5) * Math.PI * 2; return col(v, { x: Math.cos(ph), y: Math.sin(ph), z: 0 }); }
           : (u, v) => { const p = perim(u); return col(p[0] * a.r1 * 0.985, p[1] * a.r2 * 0.985, v); };
       let first = null, flat = true; for (let i = 0; i < 24 && flat; i++) for (let j = 0; j < 24; j++) { const c = at((i + 0.5) / 24, (j + 0.5) / 24); if (first === null) first = c; else if (c !== first) { flat = false; break; } }
-      const hairy = id === 8 && first !== L.band, mat = hairy ? (HAIRMAT[L.style] || 3) : id === 7 ? (HAIRMAT[L.style] || 3) : boots.has(first) || false ? 2 : 1;
+      const hairy = id === 8 && first !== L.band, HM = L.cut ? ({ cornrows: 5, locs: 5, twists: 5, curly: 4, curlfade: 4, curlfringe: 4, afro: 4 }[L.cut] || 3) : (HAIRMAT[L.style] || 3), mat = hairy ? HM : id === 7 ? HM : boots.has(first) || false ? 2 : 1;
       const head = a.head === 1, q = { c: rgb(first || L.hair).map(v => v / 255), mat, skin: skins.has(first) ? 1 : 0, t: [0, 0, 0, 0], t2: null };
       if (flat && !head) return q;
-      const torso = k === 2 && id === 1, slot = head || torso ? big.shift() : a.shell ? shellAt : small.shift(), w = head || torso ? 256 : a.shell ? 128 : 64, h = head || torso ? 128 : a.shell ? 64 : 32;
+      const torso = k === 2 && id === 1 && a.r3 > 1.5, slot = head || torso ? big.shift() : a.shell ? shellAt : small.shift(), w = head || torso ? 256 : a.shell ? 128 : 64, h = head || torso ? 128 : a.shell ? 64 : 32;
       if (!slot) return q;
       fill(slot[0], slot[1], w, h, at, a.shell); if (a.shell) q.skin = -1; q.t = [slot[0] / PW, slot[1] / PH, w / PW, h / PH];
       if (head) {
         const s2 = big.shift(); fill(s2[0], s2[1], w, h, at); q.t2 = [s2[0] / PW, s2[1] / PH, w / PW, h / PH];
-        [slot, s2].forEach((s, i) => face[i].forEach(([x, y, c]) => { const X = Math.floor((x * 0.485 + 0.5) * 128), Y = Math.floor((0.5 - y * 0.485) * 128); if (X < 0 || Y < 0 || X > 127 || Y > 127) return; const o = ((s[1] + Y) * PW + s[0] + X) * 4, r = rgb(c); img[o] = r[0]; img[o + 1] = r[1]; img[o + 2] = r[2]; img[o + 3] = 255; }));
+        const Q = 4, FN = 128 * Q; [slot, s2].forEach((s, i) => { const fine = new Int32Array(FN * FN).fill(-1); face[i].forEach(([x, y, c]) => { const X = Math.floor((x * 0.485 + 0.5) * FN), Y = Math.floor((0.5 - y * 0.485) * FN), v = parseInt(c.slice(1), 16); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (X + a >= 0 && Y + b >= 0 && X + a < FN && Y + b < FN) fine[(Y + b) * FN + X + a] = v; });
+          for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { let n = 0, r = 0, g = 0, b = 0; for (let v = 0; v < Q; v++) for (let u = 0; u < Q; u++) { const c = fine[(y * Q + v) * FN + x * Q + u]; if (c < 0) continue; n++; r += c >> 16; g += (c >> 8) & 255; b += c & 255; } if (!n) continue; const o = ((s[1] + y) * PW + s[0] + x) * 4, k = n / (Q * Q); img[o] = img[o] * (1 - k) + r / n * k; img[o + 1] = img[o + 1] * (1 - k) + g / n * k; img[o + 2] = img[o + 2] * (1 - k) + b / n * k; if (k > 0.5) img[o + 3] = 255; } });
       }
       return q;
     });
@@ -271,7 +275,7 @@ void main(){
       RUT.PixelArt.trace(L, { bake: false, prim: (k, a) => {
         const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1, 0); return; }
         const R = Math.max(a.r1, a.r2) * s; const small = Math.max(a.r1, a.r2) < 1.7; if (R < (small ? 1.05 : 0.6)) return;     // what would be smaller than a pixel is skipped
-        push(k === 2 ? (small && s < 5 ? S.B[5] : S.B[2]) : small && s < 5 ? S.B[4] : S.B[a.head && s > 1.4 || R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin, 0);
+        push(k === 2 ? (small && s < 5 ? S.B[5] : S.B[2]) : small && s < 5 ? S.B[4] : S.B[a.head && s > 1.4 || R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin, a.head ? 1 : 0);
       } }, null, 0, yaw, pose);
       return true;
     },

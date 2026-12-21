@@ -187,7 +187,7 @@
       cy = Math.max(3, Math.min(97, cy)); cx = Math.max(4, Math.min(96, cx)); blobs.unshift([cx, cy, 1]);
       const g = []; let mx = 0;
       for (let r = 0; r < ZR; r++) for (let q = 0; q < ZC; q++) { const zx = (q + 0.5) / ZC * 100, zy = (ZR - r - 0.5) / ZR * 100; let v = 0;
-        blobs.forEach(([bx, by, w]) => { v = Math.max(v, w * Math.exp(-((zx - bx) ** 2) / (2 * sx * sx) - ((zy - by) ** 2) / (2 * sy * sy))); }); g.push(v); mx = Math.max(mx, v); }
+        blobs.forEach(([bx, by, w]) => { v = Math.max(v, w * (RUT.mexp || Math.exp)(-((zx - bx) ** 2) / (2 * sx * sx) - ((zy - by) ** 2) / (2 * sy * sy))); }); g.push(v); mx = Math.max(mx, v); }
       return g.map(v => mx ? v / mx : 0);
   };
   RUT.roleGroup = groupOf; RUT.rolesIn = rolesIn; RUT.bestRole = bestRole; RUT.roleOf = roleOf; RUT.effectiveTags = effectiveTags;
