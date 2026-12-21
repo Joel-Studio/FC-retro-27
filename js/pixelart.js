@@ -1110,13 +1110,13 @@ window.RUT = window.RUT || {};
 
   function renderFigure0(L, anim, t, yaw, gk, scale, r6) {
     // sprite-artist cheat: in profile the chest and face turn ~30 degrees toward the camera, so both arms and the face read
-    const P = Object.assign({}, trPose || motionPose(anim, t, gk, L.star)); P.cheat = -0.5 * Math.sin(yaw); P.twist = (P.twist || 0) + P.cheat;
+    const P = Object.assign({}, trPose || motionPose(anim, t, gk, L.star)); P.cheat = TR ? -0.12 * Math.sin(yaw) : -0.5 * Math.sin(yaw); P.twist = (P.twist || 0) + P.cheat;
     if (P.spin) yaw += P.spin;                                                 // whole-body turns (the SIUU leap)
     const S = skeleton(P), R = TR ? null : newRaster(scale); trYaw = yaw; trPitch = 0;
     const view = v => rotY(v, yaw);
     const J = {}; for (const k in S) if (S[k] && S[k].x !== undefined) J[k] = view(S[k]);
     const sk = L.skin, hand = L.gloves || L.skin, isGK = !!L.gloves;
-    const tube = r6 && TR ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? vadd(base, V(0, -0.5, 0)) : vadd(base, V(0, 0, 0.7)), round ? top : vadd(top, V(0, 0, 0.7)), yw, round ? 7.55 : 7.52, round ? 3.95 : 3.9, colorAt, id, 0.35) : r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
+    const tube = r6 && TR ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? vadd(base, V(0, -0.5, 0)) : vadd(base, V(0, 0, 0.7)), round ? top : vadd(top, V(0, 0, 0.7)), yw, round ? 7.55 : 7.52, round ? 4.1 : 4.0, colorAt, id, round ? 1.8 : 0.8) : r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
     const sole = lum(L.boots) > 0.55 ? '#3a3a3a' : '#e8e8e8';
     const ds = L.number ? L.number.split('').map(Number) : [];
     const seed = hashStr(L.shirt + L.pattern + L.trim);
@@ -1127,10 +1127,10 @@ window.RUT = window.RUT || {};
       const hip = J['hip' + sd], knee = J['knee' + sd], ank = J['ankle' + sd];
       if (r6 && TR) {   // v413: R6 blocks. Thigh and shin are the same width and overlap at the knee, so a bent leg stays one solid piece
         const lyaw = yaw + S.pelvisYaw, zo = V(0, 0, 0.4), H = vadd(hip, zo), K = vadd(knee, zo), A = vadd(ank, zo), kd = vnorm(vsub(K, H)), ad = vnorm(vsub(A, K)), fold6 = shade(L.socks, -0.2), w = 3.7;
-        boxy(R, vsub(H, vmul(kd, 1.2)), vadd(K, vmul(kd, 2.4)), lyaw, w, w, (bx, bz, tt) => (tt < 0.5 ? (tt > 0.43 ? L.trim : L.shorts) : sk), id, 0.35);
-        boxy(R, vsub(K, vmul(ad, 2.4)), vadd(A, vmul(ad, 0.4)), lyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (tt < 0.3 ? sk : tt < 0.37 ? fold6 : tt < 0.43 || (tt > 0.49 && tt < 0.55) ? L.trim : L.socks), id, 0.35);
+        boxy(R, vsub(H, vmul(kd, 1.2)), vadd(K, vmul(kd, 2.4)), lyaw, w, w, (bx, bz, tt) => (tt < 0.5 ? (tt > 0.43 ? L.trim : L.shorts) : sk), id, 1.1);
+        boxy(R, vsub(K, vmul(ad, 2.4)), vadd(A, vmul(ad, 0.4)), lyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (tt < 0.3 ? sk : tt < 0.37 ? fold6 : tt < 0.43 || (tt > 0.49 && tt < 0.55) ? L.trim : L.socks), id, 1.0);
         const he = J['heel' + sd], fd = vnorm(vsub(J['toe' + sd], he)), dn = V(0, -1, 0), b0 = vsub(he, vmul(fd, 2.4)), b1 = vadd(J['toe' + sd], vmul(fd, 0.9));
-        boxy(R, vadd(b0, V(0, 0.75, 0)), vadd(b1, V(0, 0.45, 0)), lyaw, w + 0.12, 1.75, (bx, bz, tt) => (tt > 0.45 && tt < 0.72 && Math.abs(bx) < 1.3 ? '#f0f0f0' : tt > 0.25 && tt < 0.42 && Math.abs(bx) > 2.8 ? L.bootsL : L.boots), id, 0.5);
+        boxy(R, vadd(b0, V(0, 0.75, 0)), vadd(b1, V(0, 0.45, 0)), lyaw, w + 0.12, 1.75, (bx, bz, tt) => (tt > 0.45 && tt < 0.72 && Math.abs(bx) < 1.3 ? '#f0f0f0' : tt > 0.25 && tt < 0.42 && Math.abs(bx) > 2.8 ? L.bootsL : L.boots), id, 1.5);
         boxy(R, vadd(b0, vmul(dn, 1.15)), vadd(b1, vmul(dn, 1.15)), lyaw, w + 0.2, 0.5, () => sole, id, 0.2);
         return;
       }
@@ -1204,8 +1204,8 @@ window.RUT = window.RUT || {};
       const id = sd === 'L' ? ID.armL : ID.armR;
       if (r6 && TR) {   // v413: R6 arm: one even block from the top of the shoulder to the hand, flush with the torso, overlapping at the elbow
         const sh = J['sh' + sd], eb = J['elbow' + sd], ha = J['hand' + sd], ud = vnorm(vsub(eb, sh)), fd = vnorm(vsub(ha, eb)), sc = sleeve[k], w = 3.5;
-        boxy(R, vsub(sh, vmul(ud, 2.3)), vadd(eb, vmul(ud, 2.2)), tyaw, w, w, (bx, bz, tt) => (isGK ? sc : tt < 0.6 ? sc : tt < 0.67 ? L.trim : sk), id, 0.35);
-        boxy(R, vsub(eb, vmul(fd, 2.2)), vadd(ha, vmul(fd, 1.6)), tyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (isGK ? (tt > 0.72 ? hand : tt > 0.65 ? L.trim : sc) : sk), id, 0.35);
+        boxy(R, vsub(sh, vmul(ud, 2.3)), vadd(eb, vmul(ud, 2.2)), tyaw, w, w, (bx, bz, tt) => (isGK ? sc : tt < 0.6 ? sc : tt < 0.67 ? L.trim : sk), id, 1.5);
+        boxy(R, vsub(eb, vmul(fd, 2.2)), vadd(ha, vmul(fd, 1.6)), tyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (isGK ? (tt > 0.72 ? hand : tt > 0.65 ? L.trim : sc) : sk), id, 1.4);
         return;
       }
       if (r6) {
@@ -1240,7 +1240,7 @@ window.RUT = window.RUT || {};
     });
 
     // ---- neck, head, hair shell, ears, nose, face
-    if (TR) boxy(R, vadd(J.neck, V(0, -0.8, 0)), view(vadd(S.neck, V(0, B.neck + 1.4, 0))), tyaw, 2.5, 2.4, () => sk, ID.head, 0.2);
+    if (TR) boxy(R, vadd(J.neck, V(0, -0.8, 0)), view(vadd(S.neck, V(0, B.neck + 1.4, 0))), tyaw, 2.5, 2.4, () => sk, ID.head, 0.4);
     else capsule(R, J.neck, view(vadd(S.neck, V(0, B.neck + 0.9, 0))), 2.05, 2.05, () => sk, ID.head);
     if (JOINTS && r6 && !TR) {   // v408: neck column and the slope of the trapezius into both shoulders
       capsule(R, vadd(J.neck, V(0, -0.6, 0)), view(vadd(S.neck, V(0, B.neck + 1.4, 0))), 2.7, 2.4, () => sk, ID.head);
@@ -1317,14 +1317,14 @@ window.RUT = window.RUT || {};
         if (style !== 'buzz' && style !== 'fade' && style !== 'long') ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.2, -0.8)), hr)), hr * 0.6, 2.0, () => L.hair, ID.hair);   // hair down the back of the neck
       }
       if (TR) {                                                                                // v413: real locks on top of the cap, each one following the head the way that cut is combed
-        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = thick(n) + (up || 0), q = 0.95 * Math.pow(Math.abs(n.x) ** 4 + Math.abs(n.y) ** 4 + Math.abs(n.z) ** 4, -0.25); return vadd(hc, toView(V(n.x * (hr + t) * q, n.y * (hry + t) * q, n.z * (hr + t) * q))); };
+        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = thick(n) + (up || 0), q = 1; return vadd(hc, toView(V(n.x * (hr + t) * q, n.y * (hry + t) * q, n.z * (hr + t) * q))); };
         const tone = i => (i % 3 === 0 ? shade(L.hair, 0.06) : i % 3 === 1 ? L.hair : shade(L.hair, -0.12));
         const comb = (dirs, w, c, sink) => { const N = 6, P = []; for (let i = 0; i <= N; i++) { const u = i / N * (dirs.length - 1), j = Math.min(dirs.length - 2, Math.floor(u)), k = u - j, e = i / N; P.push(at(vadd(vmul(vnorm(dirs[j]), 1 - k), vmul(vnorm(dirs[j + 1]), k)), (sink || 0) - 0.42 * w - 0.35 * e * e)); } for (let i = 0; i < N; i++) { const wa = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, i / N + 0.2))) * (1 - 0.45 * (i / N) ** 2), wb = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, (i + 1) / N + 0.2))) * (1 - 0.45 * ((i + 1) / N) ** 2); capsule(R, P[i], P[i + 1], wa, wb, () => c, ID.hair); } };   // a strand combed over the head: it follows the surface and sinks into it at the tip
         const lock = (pts, w0, w1, c) => { for (let i = 0; i < pts.length - 1; i++) { const n = pts.length - 1; capsule(R, pts[i], pts[i + 1], mix(w0, w1, i / n), mix(w0, w1, (i + 1) / n), () => c, ID.hair); } };
         if (style === 'curly' || style === 'curlfade' || style === 'afro') {                    // coils: many small rounds of different sizes, tight at the edge, loose on top
           const N = style === 'afro' ? 84 : 74, lo = style === 'curlfade' ? 0.2 : 0.08;
           for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 1.25, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (rr() - 0.5) * 0.5, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(), h = y - hairline(style, z); if (h < lo || (L.band && z > -0.2 && y < 0.66)) continue;
-            const sz = (style === 'afro' ? 1.0 : 0.85) + k * 0.4 + 0.2 * smo(0.2, 0.7, h); const c = at(V(x, y, z), -0.45 + k * 0.4); boxy(R, vadd(c, V(0, -sz * 0.85, 0)), vadd(c, V(0, sz * 0.85, 0)), hyaw + k * 1.2, sz, sz, () => tone(i), ID.hair, 0.15); }
+            const sz = (style === 'afro' ? 1.0 : 0.85) + k * 0.4 + 0.2 * smo(0.2, 0.7, h); const c = at(V(x, y, z), -0.45 + k * 0.4); ellipsoid(R, c, sz, sz * 0.94, () => tone(i), ID.hair); }
         } else if (style === 'short' || style === 'fade') {                                    // textured crop: locks fan out of the crown and fall forward, uneven at the fringe
           const n = 11, fr1 = style === 'fade' ? 0.7 : 0.58;
           for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.78, j = rr() - 0.5, w = (style === 'fade' ? 0.85 : 1.0) * (1 - Math.abs(u) * 0.25), y1 = fr1 + 0.06 * j - Math.abs(u) * 0.1;
@@ -1351,7 +1351,7 @@ window.RUT = window.RUT || {};
     else if (L.band) [-0.78, -0.4, 0, 0.4, 0.78].forEach(x => ellipsoid(R, vadd(hc, vmul(toView(V(x, 0.5 - Math.abs(x) * 0.12, Math.sqrt(Math.max(0.05, 1 - x * x - 0.25)))), hr * 1.01)), 1.5, 1.3, () => L.band, ID.hair));   // headband
     if (L.full && !TR) ellipsoid(R, vadd(hc, vmul(toView(TR ? V(0, -0.74, 0.34) : V(0, -0.72, 0.5)), hr)), TR ? 3.7 : 4.4, TR ? 2.5 : 3.4, () => L.hairD, ID.hair);   // full beard
     const lp = (x, y, z) => vadd(hc, vmul(toView(V(x, y, z)), hr));
-    if (TR) { [1, -1].forEach(sg => boxy(R, lp(sg * 0.99, -0.24, -0.08), lp(sg * 0.99, 0.16, -0.08), hyaw, 0.6, 1.0, () => sk, ID.head, 0.2)); boxy(R, lp(0, -0.27, 1.0), lp(0, -0.02, 0.97), hyaw, 0.75, 0.7, () => sk, ID.head, 0.2); }
+    if (TR) { [1, -1].forEach(sg => ellipsoid(R, lp(sg * 0.97, -0.04, -0.08), 1.0, 1.4, () => sk, ID.head)); ellipsoid(R, lp(0, -0.15, 0.97), 0.85, 0.95, () => sk, ID.head); }
     else [1, -1].forEach(sg => ellipsoid(R, vadd(hc, vmul(toView(V(sg * 0.98, -0.05, -0.08)), hr)), 1.25, 1.55, () => sk, ID.head));
     if (!TR) ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.14, 1)), hr)), FV.nrx, FV.nry * 1.15, () => sk, ID.head);
     if (HD && !TR && !(L.beard || L.full)) ellipsoid(R, vadd(J.neck, V(0, B.neck * 0.55, 0.35)), 2.0, 1.1, () => shade(sk, -0.2), ID.head);   // v264: the jaw's shadow on the neck

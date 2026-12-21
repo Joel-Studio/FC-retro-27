@@ -41,7 +41,7 @@ layout(location=6) in vec4 i4;      // tile
 layout(location=7) in vec4 i5;      // layer, pitch, skin, bump seed
 uniform vec4 uP[${MAXP}];           // screen x, y, px per unit, depth slab
 uniform vec4 uQ[${MAXP}];           // roll, offset x, offset y, highlight
-uniform vec2 uSize; uniform float uN, uMode, uLine;
+uniform vec2 uSize; uniform float uN, uMode, uLine, uTilt;
 out vec3 vL, vN, vCol; out vec2 vBox; flat out vec4 vTile; flat out vec4 vM; flat out vec3 vD; out float vT;
 void main(){
   int pi = int(i1.w + .5); vec4 p = uP[pi], q = uQ[pi];
@@ -67,15 +67,16 @@ void main(){
     float c = cos(i2.w), s = sin(i2.w); vec3 X = vec3(c, 0., -s), Z = vec3(s, 0., c), X2 = X - ax * dot(X, ax), Z2 = Z - ax * dot(Z, ax);
     if (dot(Z2, Z2) > dot(X2, X2)) { Z2 = normalize(Z2); X2 = cross(ax, Z2); if (dot(X2, X) < 0.) X2 = -X2; }
     else { X2 = normalize(X2); Z2 = cross(X2, ax); if (dot(Z2, Z) < 0.) Z2 = -Z2; }
-    float rr = min(i2.x, i2.y) * .14, e = aQ.y * i2.z, k = i2.z > 0. ? 1. - aQ.y : 0., f = sqrt(1. - k * k * .6) * (1. - aQ.z);
+    float rr = min(i2.x, i2.y) * .4, e = aQ.y * i2.z, k = i2.z > 0. ? 1. - aQ.y : 0., f = sqrt(1. - k * k * .6) * (1. - aQ.z);
     vec2 cs = (aP.xy * (i2.xy - rr) + aP.zw * rr) * f; float t = aQ.x < .5 ? e / l : 1. - e / l;
     float en = (aQ.x < .5 ? -1. : 1.) * (aQ.z > .5 ? 1. : k * .8);
     N = normalize((X2 * aP.z + Z2 * aP.w) * (1. - aQ.z) + ax * en);
     P = mix(a, b, t) + X2 * cs.x + Z2 * cs.y + N * grow; vL = vec3(cs, t); vBox = i2.xy; vT = t;
   }
   vec3 O = P;
-  if (uMode == 1.) P.z -= 3.4;
   float cr = cos(q.x), sr = sin(q.x); P.xy = vec2(P.x * cr - P.y * sr, P.x * sr + P.y * cr) + q.yz; N.xy = vec2(N.x * cr - N.y * sr, N.x * sr + N.y * cr);
+  float ct = cos(uTilt), st = sin(uTilt); if (uMode != 2. && i3.w < 8.5) { P.yz = vec2(P.y * ct - P.z * st, P.z * ct + P.y * st); N.yz = vec2(N.y * ct - N.z * st, N.z * ct + N.y * st); }   // looked down on from the match camera: shoulders, chest and head tops show as he turns
+  if (uMode == 1.) P.z -= 3.4;
   float z = (p.w + .5 - clamp(P.z, -44., 44.) / 90.) / uN;
   if (uMode == 2.) { float h = max(P.y, 0.); P.xy = vec2(P.x + h * .34 + .8, -P.z * .34 + h * .13); z = .9999; }   // flattened on the turf, falling away from the floodlights
   vec2 sc = p.xy + vec2(P.x, -P.y) * p.z;
@@ -177,7 +178,7 @@ void main(){
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    const U = {}; ['uP', 'uQ', 'uSize', 'uN', 'uMode', 'uLine', 'uTex', 'uBall'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+    const U = {}; ['uP', 'uQ', 'uSize', 'uN', 'uMode', 'uLine', 'uTilt', 'uTex', 'uBall'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
     const mesh = m => {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
@@ -187,7 +188,7 @@ void main(){
       for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(2 + k); gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, F * 4, k * 16); gl.vertexAttribDivisor(2 + k, 1); }
       return { vao, ib, n: m.ix.length, data: new Float32Array(1024 * F), c: 0 };
     };
-    const B = [mesh(sphere(10, 4)), mesh(sphere(24, 10)), mesh(box(1)), mesh(sphere(6, 2)), mesh(sphere(6, 2)), mesh(box(1))];   // near limbs, close-ups and heads, boxes, far limbs, and small details (locks, fingers) that need no outline or shadow of their own
+    const B = [mesh(sphere(10, 4)), mesh(sphere(24, 10)), mesh(box(2)), mesh(sphere(6, 2)), mesh(sphere(6, 2)), mesh(box(1))];   // near limbs, close-ups and heads, boxes, far limbs, and small details (locks, fingers) that need no outline or shadow of their own
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 4, gl.RGBA8, PW, PH, LAYERS);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -266,19 +267,19 @@ void main(){
       const g = pageFor(L); if (!g) return false;
       const pi = slot(x, y, s, depth, o && o.roll || 0, o && o.ox || 0, o && o.oy || 0, o && o.hl || 0), pr = g.prims, open = !!(o && o.open); let i = 0;
       RUT.PixelArt.trace(L, { bake: false, prim: (k, a) => {
-        const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1, 1); return; }
+        const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1, 0); return; }
         const R = Math.max(a.r1, a.r2) * s; const small = Math.max(a.r1, a.r2) < 1.7; if (R < (small ? 1.05 : 0.6)) return;     // what would be smaller than a pixel is skipped
-        push(k === 2 ? (small && s < 5 ? S.B[5] : S.B[2]) : small && s < 5 ? S.B[4] : S.B[a.head && s > 1.4 || R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin, a.head ? 1 : 0);
+        push(k === 2 ? (small && s < 5 ? S.B[5] : S.B[2]) : small && s < 5 ? S.B[4] : S.B[a.head && s > 1.4 || R > 9 ? 1 : R > 3.4 ? 0 : 3], a.a, a.b || a.a, k, pi, a.r1, a.r2, a.r3 || 0, a.yaw || 0, q.c, q.mat, open && q.t2 ? q.t2 : q.t, g.layer, a.pitch || 0, q.skin, 0);
       } }, null, 0, yaw, pose);
       return true;
     },
     ball(x, y, r, depth, M) { const pi = slot(x, y, r, depth, 0, 0, 0, 0), O = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 9; i++) S.ballM[i] = M[i]; push(S.B[1], O, O, 0, pi, 1, 1, 0, 0, [1, 1, 1], 9, [0, 0, 0, 0], 0, 0, 0); },
     /** Draw everything handed in since begin(): shadows, outlines, bodies. Returns the canvas. */
-    end(n) {
+    end(n, tilt) {
       const { gl, U, B, cv } = S;
       gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(S.pr); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.tex); gl.uniform1i(U.uTex, 0);
-      gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
+      gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uTilt, tilt || 0); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
       B.forEach(b => { if (!b.c) return; gl.bindBuffer(gl.ARRAY_BUFFER, b.ib); gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.c * F), gl.DYNAMIC_DRAW); });
       [2, 0, 1].forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i >= 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
       gl.bindVertexArray(null); return cv;

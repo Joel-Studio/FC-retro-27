@@ -4338,7 +4338,7 @@ window.RUT = window.RUT || {};
         { const bp = this.ballDrawPos(); items.push({ y: kOf(bp.x, bp.y) * 1.002, draw: d => this.drawBall3D(ctx, this.ball, proj, G3, d) }); }
         this.trWallItems(ctx, proj, kOf, G3).forEach(it => items.push(it)); items.sort((a, c) => a.y - c.y);
         if (!G3) items.forEach(it => it.draw());
-        else { const n = items.length, hud = []; items.forEach((it, i) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
+        else { const n = items.length, hud = []; items.forEach((it, i) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n, 0.4); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
       const b = this.ball, tc = { shot: '#ffffff' }[b.trailType];
       if (tc) b.trail.forEach((q, i) => { const s = proj(q.x, q.y, q.z + 0.11); ctx.globalAlpha = i / b.trail.length * 0.8; ctx.fillStyle = tc; const w = Math.max(2, Math.round(0.25 * s.k / ZOOM)); ctx.fillRect(Math.round(s.x - w / 2), Math.round(s.y - w / 2), w, w); });
       ctx.globalAlpha = 1;
@@ -4829,6 +4829,11 @@ void main(){
     let pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t);
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     m.pose = pose;
+    // weight: he leans into a turn, forward as he pushes off and back as he brakes, with the hips and shoulders working against each other
+    { const vx = p.vx || 0, vy = p.vy || 0, k = 1 - Math.exp(-dt / 0.11); if (m.vx == null) { m.vx = vx; m.vy = vy; m.ax = m.ay = 0; }
+      if (dt > 0) { m.ax += (clamp((vx - m.vx) / dt, -14, 14) - m.ax) * k; m.ay += (clamp((vy - m.vy) / dt, -14, 14) - m.ay) * k; } m.vx = vx; m.vy = vy;
+      if (/^(walk|jog|sprint|dribble|idle)/.test(anim)) { const fl = len(p.fx, p.fy) || 1, fx = p.fx / fl, fy = p.fy / fl, fwd = clamp((m.ax * fx + m.ay * fy) * 0.022, -0.2, 0.2), lat = clamp((m.ax * fy - m.ay * fx) * 0.026, -0.26, 0.26);
+        pose = Object.assign({}, pose, { lean: (pose.lean || 0) + fwd, roll: (pose.roll || 0) + lat, twist: (pose.twist || 0) * 1.35, pelvis: Object.assign({}, pose.pelvis, { x: pose.pelvis.x - lat * 5, y: pose.pelvis.y - Math.abs(lat) * 3 }) }); } }
     const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
     if (m.yaw == null) m.yaw = yaw; { const d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yaw += d * (1 - Math.exp(-dt / 0.06)); }
     m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
