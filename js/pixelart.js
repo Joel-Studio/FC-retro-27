@@ -143,6 +143,30 @@ window.RUT = window.RUT || {};
    * celeb: med (sits cross-legged), siu (jump, spin, land), cross (arms crossed), sky (points up), kneel (arms wide on the knees),
    * dance, wide (arms out), slide (knee slide), bow.
    */
+  /** v413: sprint styles in the spirit of FC's AcceleRATE types. cad = how fast the legs turn over, drive = how low he pushes off. Looks only: nobody gets faster. */
+  const RUNS = {
+    explosive: { cad: 1.14, stride: 0.9, lift: 0.98, arm: 1.12, elbow: 1.12, lean: 0.06, low: 0.7, drive: 0.24, stance: 0.92, twist: 1.1 },
+    ctrlexp: { cad: 1.07, stride: 0.96, lift: 1, arm: 1.02, elbow: 1.05, lean: 0.03, low: 0.4, drive: 0.17 },
+    controlled: { cad: 1, stride: 1, lift: 0.94, arm: 0.88, elbow: 1, lean: 0, drive: 0.1, bob: 0.85 },
+    ctrllong: { cad: 0.95, stride: 1.08, lift: 1.05, arm: 1, elbow: 0.95, lean: -0.03, drive: 0.1, bob: 1.1 },
+    lengthy: { cad: 0.89, stride: 1.17, lift: 1.12, arm: 1.08, elbow: 0.88, lean: -0.06, low: -0.5, drive: 0.09, bob: 1.25 },
+  };
+  const RUN_OF = {
+    'Erling Haaland': ['lengthy', { cad: 0.98, stride: 1.2, lift: 1.16, arm: 1.32, elbow: 1.05, drive: 0.36, low: 0.4, wide: 0.14, twist: 1.3 }],     // big stride with quick turnover, deep lean off the mark, arms pumping
+    'Kylian Mbappé': ['explosive', { cad: 1.2, stride: 0.97, lift: 1.12, arm: 1.2, drive: 0.32, low: 1.1, stance: 0.84, lean: 0.03 }],                  // low start, piston strides, then upright
+    'Vinícius Jr.': ['explosive', { cad: 1.17, arm: 0.92, wide: 0.24, sway: 0.03, lean: 0.09 }], 'Lionel Messi': ['controlled', { cad: 1.2, stride: 0.82, lift: 0.8, arm: 0.72, low: 0.9, lean: 0.05 }],
+    'Mohamed Salah': ['explosive', { cad: 1.12, elbow: 1.25, wide: 0.12, lean: 0.03 }], 'Cristiano Ronaldo': ['ctrllong', { lift: 1.16, arm: 1.15, elbow: 1.08, lean: -0.05, drive: 0.18 }],
+    'Lamine Yamal': ['ctrlexp', { arm: 0.8, wide: 0.2, sway: 0.025, lift: 0.94 }], 'Rafael Leão': ['lengthy', { arm: 0.86, wide: 0.12, lift: 1.05 }], 'Virgil van Dijk': ['lengthy', { cad: 0.84, arm: 0.86, lean: -0.1 }],
+    'Jude Bellingham': ['ctrllong', { lean: -0.05, arm: 1.05 }], 'Harry Kane': ['controlled', { cad: 0.94, arm: 0.82, lift: 0.88 }], 'Achraf Hakimi': ['ctrlexp', { cad: 1.13, stride: 1.04, arm: 1.18, drive: 0.24 }],
+    'Ousmane Dembélé': ['explosive', { arm: 0.88, wide: 0.18 }], 'Bukayo Saka': ['explosive', { low: 1, lean: 0.07 }], 'Phil Foden': ['controlled', { cad: 1.14, stride: 0.9, low: 0.5 }],
+  };
+  function runFor(card) {
+    const u = card.sub || {}, h = (card.details && card.details.height) || 180, hs = hashStr(card.name), v = i => (((hs >>> (i * 5)) & 31) / 31 - 0.5), known = RUN_OF[card.name];
+    const ex = ((u.acceleration || 65) + (u.agility || 65)) / 2 - (h - 178) * 1.3, lg = (u.strength || 60) + (h - 182) * 1.6, d = ex - lg;
+    const type = known ? known[0] : d > 26 ? 'explosive' : d > 13 ? 'ctrlexp' : d < -14 ? 'lengthy' : d < -3 ? 'ctrllong' : 'controlled', o = Object.assign({ type }, RUNS[type]);
+    if (known) return Object.assign(o, known[1]);
+    o.cad *= 1 + v(0) * 0.07; o.arm *= 1 + v(1) * 0.3; o.lift *= 1 + v(2) * 0.16; o.elbow *= 1 + v(3) * 0.24; o.wide = v(4) * 0.2; o.lean += v(5) * 0.05; return o;      // nobody runs exactly like the next man
+  }
   const STARS = {
     'Kylian Mbappé': { id: 'mb', stride: 1.1, lean: 0.07, arm: 1.1, kick: 'skim', celeb: 'cross' },
     'Erling Haaland': { id: 'ha', stride: 1.14, lean: 0.03, arm: 1.2, kick: 'power', celeb: 'med' },
@@ -279,6 +303,8 @@ window.RUT = window.RUT || {};
   function gaitPose(name, t, star) {
     let g = GAITS[name]; const dribble = name === 'dribble';
     if (star) g = Object.assign({}, g, { stride: g.stride * star.stride, lean: g.lean + (name === 'sprint' ? star.lean * 1.5 : star.lean * 0.5), arm: g.arm * star.arm, lift: g.lift * (0.94 + 0.06 * star.stride / 1.0) });
+    if (star && star.run && (name === 'sprint' || name === 'jog' || name === 'dribble')) { const q = star.run, k = name === 'sprint' ? 1 : 0.55, m = (v, f) => v * (1 + ((f || 1) - 1) * k);   // v413: his own running style
+      g = Object.assign({}, g, { stride: m(g.stride, q.stride), lift: m(g.lift, q.lift), arm: m(g.arm, q.arm), elbow: m(g.elbow, q.elbow), bob: m(g.bob, q.bob), twist: m(g.twist, q.twist), stance: m(g.stance, q.stance), lean: g.lean + (q.lean || 0) * k, crouch: g.crouch + (q.low || 0) * k, roll: g.roll + (q.wide || 0) * k, sway: g.sway + (q.sway || 0) * k }); }
     const mid = 0.5 + 0.5 * Math.cos(2 * TAU * (t - g.stance / 2));      // 1 at each mid-stance
     const side = Math.cos(TAU * (t - g.stance / 2));                      // +1 over the left foot, -1 over the right
     const foot = (sd, off) => {
@@ -1443,7 +1469,13 @@ window.RUT = window.RUT || {};
   /** The pose of an animation at a continuous time (no frame steps). */
   function poseAt(L, anim, t) {
     const sv = L.r6 !== false ? Object.assign({}, B) : null; if (sv) Object.assign(B, R6B);
-    try { return motionPose(anim, t, !!L.gloves, L.star); } finally { if (sv) Object.assign(B, sv); }
+    try {
+      const p = motionPose(anim, t, !!L.gloves, L.run ? Object.assign({ stride: 1, lean: 0, arm: 1 }, L.star, { run: L.run }) : L.star);
+      if (/^(pass|chip|outside|clear)/.test(anim)) {   // v413: a pass goes through the whole body: hips open, weight rolls over the standing foot, eyes up to follow the ball
+        const u = clamp(t, 0, 1), w = Math.sin(Math.PI * u), th = ease(clamp((u - 0.42) / 0.4, 0, 1)) * (1 - ease(clamp((u - 0.82) / 0.18, 0, 1)));
+        p.twist = (p.twist || 0) * 1.35; p.yaw = (p.yaw || 0) * 1.2; p.lean += 0.05 * w - 0.05 * th; p.pelvis.y += 0.9 * th; p.pelvis.z = (p.pelvis.z || 0) + 1.8 * th; p.head.down -= 0.5 * th; p.armL.roll += 0.22 * w; p.armR.roll += 0.12 * w; p.armL.pitch += 0.25 * th; p.armR.pitch -= 0.3 * th; }
+      return p;
+    } finally { if (sv) Object.assign(B, sv); }
   }
 
   /** Raster → canvas, with depth-edge lines between overlapping parts and the soft dark outline. */
@@ -1568,5 +1600,5 @@ window.RUT = window.RUT || {};
     return (figCache[key] = sprite(L, anim, t, yaw, 77 * 2.5 / BASE).toDataURL());   // v164: drawn at 2.5x so the card shows a smooth figure, not big pixels
   }
 
-  RUT.PixelArt = { trace, poseAt, mixPose: numMix, setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
+  RUT.PixelArt = { trace, runFor, poseAt, mixPose: numMix, setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
 })();

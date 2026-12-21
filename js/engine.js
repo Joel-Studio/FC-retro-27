@@ -4826,7 +4826,10 @@ void main(){
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
     if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; }
+    if (!L.run) L.run = PA.runFor(p.card); const run = L.run, gaitA = /^(walk|jog|sprint)$/.test(anim);
+    { const g = p.gait || 0; let dg = m.g0 == null ? 0 : g - m.g0; dg -= Math.round(dg); m.g0 = g; m.ph = gaitA ? (((m.ph == null ? g : m.ph) + dg * (1 + (run.cad - 1) * (anim === 'sprint' ? 1 : 0.5))) % 1 + 1) % 1 : g; if (gaitA) t = m.ph; }   // his own cadence (with the ball the stride stays tied to his touches)
     let pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t);
+    if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 5; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
     m.pose = pose;
     // weight: he leans into a turn, forward as he pushes off and back as he brakes, with the hips and shoulders working against each other
@@ -4897,7 +4900,7 @@ void main(){
   P.ballDrawPos = function () {
     const b = this.ball, o = b.owner;
     if (!o || o.skill || len(o.vx, o.vy) <= 0.6) return { x: b.x, y: b.y };
-    const u = ((o.gait || 0) - 0.47 + 1) % 1, f = u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88, d = -0.25 + 0.5 * f;
+    const u = ((o.gait || 0) - 0.47 + 1) % 1, e1 = q => q * q * (3 - 2 * q), f = u < 0.2 ? e1(u / 0.2) : 1 - e1((u - 0.2) / 0.8), d = -0.25 + 0.5 * f;
     return { x: b.x + o.fx * d, y: b.y + o.fy * d };
   };
   P.drawBall3D = function (ctx, b, proj, G3, depth) {
@@ -4913,7 +4916,7 @@ void main(){
     let M = this._ballM || [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const sp = len(b.vx, b.vy);
     if (sp > 0.05) {
-      const ang = Math.min(0.55, sp / 60 / BALL_R * 0.35);           // capped so the pattern stays readable
+      const ang = Math.min(0.6, sp * (G3 ? this._rdt || 0.0167 : 1 / 60) / BALL_R * 0.35);           // capped so the pattern stays readable
       M = rotM(M, -b.vy / sp, b.vx / sp, 0, ang);
     }
     if (b.spin) M = rotM(M, 0, 0, 1, b.spin * 0.05);
@@ -4922,7 +4925,7 @@ void main(){
       const g0 = proj(bx, by, 0), hgt = Math.max(0, b.z), w = n / SC * 0.33 * (1 + Math.min(1.6, hgt * 0.16)), al = 0.42 / (1 + hgt * 0.35), hx = hgt * 0.34 * g0.k * 0.5, hy = hgt * 0.13 * g0.k * 0.5;
       ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.55).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.25, g0.y - hy, w * 1.25, w * 0.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.2, g0.y - hy, w * 0.8, w * 0.32, 0, 0, Math.PI * 2); ctx.fill();
-      G3.ball(s.x * SC, s.y * SC, n * 0.3, depth, M); return;
+      G3.ball(s.x * SC, s.y * SC, n * 0.315, depth, M); return;
     }
     const N = n + 2;                                                  // 1 px margin for the soft edge
     if (ballCanvas.n !== N) { ballCanvas.c = document.createElement('canvas'); ballCanvas.c.width = ballCanvas.c.height = N; ballCanvas.g = ballCanvas.c.getContext('2d'); ballCanvas.n = N; }
