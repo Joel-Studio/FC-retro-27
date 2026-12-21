@@ -205,7 +205,7 @@
     const dock = d.xi.slice(0, 4).map((x, i) => `<button class="ax-dk${i === A.star ? ' on' : ''}" data-star="${i}" aria-label="Spotlight ${esc(x.c.name)}"><div class="ax-cs" style="--s:.62;--w:99px;--h:146px"><div class="ax-sc">${U.cardHTML(x.c, { mini: false })}</div></div></button>`).join('') + `<button class="ax-dkall" data-act="nav" data-v="club">${ic('shirt')}<span>MY<br>CLUB</span></button>`;
     return `<section class="ax ax-screen" data-sec="${A.sec}" data-stage="${A.stage}"><div class="ax-crt"><div class="ax-stars" aria-hidden="true"></div>
       <div class="ax-grid">
-        <div class="ax-col ax-left"><div class="ax-brand"><div class="ax-title">FC RETRO 27</div><div class="ax-sub">2D ARCADE EDITION</div></div>
+        <div class="ax-col ax-left"><div class="ax-brand"><div class="ax-title">FC RETRO 27</div><div class="ax-sub">3D ARCADE EDITION</div></div>
           <nav class="ax-rail" aria-label="Main menu">${rail}</nav>
           <button class="ax-kick" data-act="nav" data-v="play">${ic('play')}<span>KICK OFF</span></button></div>
         <div class="ax-col ax-mid"><div class="ax-stage">${slidePlay(d)}${slideClub(d)}${slideMarket(d)}${slideGoals(d)}</div>
@@ -233,7 +233,8 @@
     if (sec !== 'more') A.stage = sec;
     root.dataset.sec = sec; root.dataset.stage = A.stage;
     root.querySelectorAll('.ax-mi').forEach(b => { const on = b.dataset.sec === sec; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    const right = root.querySelector('.ax-right'); if (right) right.innerHTML = panel(sec, A.n);
+    const right = root.querySelector('.ax-right'); if (right) { right.innerHTML = panel(sec, A.n); right.classList.remove('m3-swing'); void right.offsetWidth; right.classList.add('m3-swing'); }
+    if (RUT.Menu3D) RUT.Menu3D.go(sec);
   }
   function spotlight(i) {
     const root = $('.ax-screen'); if (!root) return;
@@ -261,6 +262,8 @@
   // runs after every render()
   function after() {
     const was = A.lastView; A.lastView = U.App.view;
+    if (was != null && was !== U.App.view) { const v = $('#view'); if (v) { v.classList.remove('m3-in'); void v.offsetWidth; v.classList.add('m3-in'); clearTimeout(A.inT); A.inT = setTimeout(() => v.classList.remove('m3-in'), 450); } }   // v413: every screen opens by stepping forward into it
+    if (RUT.Menu3D) { if ($('.ax-screen')) { RUT.Menu3D.go(A.sec); RUT.Menu3D.mount(); } else RUT.Menu3D.stop(); }
     if (!$('.ax-screen')) { stopAuto(); return; }
     if (was !== U.App.view || !A.timer) startAuto();
   }

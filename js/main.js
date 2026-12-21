@@ -2290,13 +2290,14 @@
     const btnCam = `<button class="btn sm" data-mact="cam">Camera: ${camLabel(App.camMode)}</button>`, btnGfx = `<button class="btn sm" data-mact="gfx" title="Graphics quality. Auto lowers it by itself if the game runs slowly">Gfx: ${gfxLabel()}</button>`;
     const btnSpeed = o.online || o.noSpeed ? '' : '<button class="btn sm" data-mact="speed">Speed x1</button>', btnPause = o.online ? '' : '<button class="btn sm" data-mact="pause">Pause</button>';
     const SPV = { behind: 'Behind', high: 'High', side: 'Side', tv: 'Match cam' }, btnSp = `<button class="btn sm" data-mact="spv" title="Camera for penalties, corners and free kicks">Set pieces: ${SPV[SET.spView || 'behind']}</button>`;
+    const btnSnd = `<button class="btn sm" data-mact="snd">Sound: ${RUT.MatchFX && RUT.MatchFX.on() ? 'On' : 'Off'}</button>`;
     const btnFull = '<button class="btn sm" data-mact="full">Fullscreen</button>', btnQuit = '<button class="btn sm r" data-mact="quit">Quit</button>';
     const ping = o.online ? '<span class="ping" id="m-ping">...</span>' : '';
     const top = touch
-      ? `<div class="match-bar mb-top"><span></span><span></span><span class="mb-right">${ping}${o.online ? '' : '<button class="btn sm ic" data-mact="pause" aria-label="Pause">❚❚</button>'}<button class="btn sm ic" data-mact="menu" aria-label="Menu">☰</button></span><div class="mb-menu" hidden>${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnFull}${btnQuit}</div></div>`
+      ? `<div class="match-bar mb-top"><span></span><span></span><span class="mb-right">${ping}${o.online ? '' : '<button class="btn sm ic" data-mact="pause" aria-label="Pause">❚❚</button>'}<button class="btn sm ic" data-mact="menu" aria-label="Menu">☰</button></span><div class="mb-menu" hidden>${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnSnd}${btnFull}${btnQuit}</div></div>`
       : `<div class="match-bar mb-top"><span>${esc(o.home.name)} vs ${esc(o.away.name)}</span>
         <span>${o.live ? "" : hint}</span>
-        <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${btnFull}${btnQuit}</span></div>`;
+        <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"></div><div class="tc-stick"><i></i></div>
         <div class="tc-act">
           <button class="tb tb-thru p" data-pad="through"><b>THRU</b><small>switch</small></button><button class="tb tb-lob y" data-pad="lob"><b>LOB</b><small>call</small></button>
@@ -2316,6 +2317,7 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
+      hx: 1,   // v413: human-like AI
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: o.halfSeconds || App.halfSeconds, setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
@@ -2323,6 +2325,7 @@
       training: o.training || null, duel: !!o.duel, rush: !!o.rush, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
+        { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
         if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); playsLive(m); setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
@@ -2363,6 +2366,7 @@
       const a = b.dataset.mact;
       if (a === 'cam') { App.camMode = m.nextCamera(); b.textContent = 'Camera: ' + camLabel(m.camMode); }
       if (a === 'gfx') { b.textContent = 'Gfx: ' + gfxLabel(m.nextGfx()); }
+      if (a === 'snd' && RUT.MatchFX) b.textContent = 'Sound: ' + (RUT.MatchFX.toggle() ? 'On' : 'Off');
       if (a === 'speed') { m.speed = m.speed === 1 ? 4.5 : 1; b.textContent = 'Speed x' + m.speed; }
       if (a === 'pause') { m.paused = !m.paused; b.textContent = b.classList.contains('ic') ? (m.paused ? '▶' : '❚❚') : (m.paused ? 'Resume' : 'Pause'); }
       if (a === 'menu') { const mm = wrap.querySelector('.mb-menu'); if (mm) mm.hidden = !mm.hidden; }

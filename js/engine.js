@@ -458,6 +458,7 @@ window.RUT = window.RUT || {};
     this.ctls = [null, null];
     humans.forEach((t, i) => { this.ctls[t] = newCtl(t, humans.length > 1 ? (i ? 'p2' : 'p1') : 'all', i); });
     this.human = humans.length ? humans[0] : null;
+    this.hx = cfg.hx ? 1 : 0;   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
     this.cam = { x: PW2, y: PH2 }; this.camMode = CAMS[cfg.camera] ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
     this.speed = 1; this.tempo = 1; this.over = false;
     this.ticker = 'KICK OFF!'; this.tickerT = 3;
@@ -2860,7 +2861,10 @@ window.RUT = window.RUT || {};
         return;
       }
     }
-    if (p.cool.decide <= 0 && p.cool.kick <= 0) {
+    // v413: first a touch, then a look up. With time on the ball he takes a beat before he plays it; pressed, or in the box, it goes first time
+    const hum = this.hx && !this.ctlOf(p) && !p.isGK;
+    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
+    if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(hum && this.t < p._beat && nearOpp > 2.2)) {
       p.cool.decide = ((0.24 - 0.15 * iq) + this.rng() * (0.15 - 0.07 * iq)) * (this.t - p.warnT < 0.7 ? 0.65 : 1) * (p.isoT > 5 ? 1.5 : 1) * this.brainR * this.thinkK[p.team] * (LA ? 0.75 : 1);   // League A moves it quicker   // smart players make decisions faster; a warning speeds him up
       // wing-play: a wide carrier in the final third whips it into the box for the target man and the poacher
       // byline: pull it back low to a team-mate arriving at the penalty spot (the best chance in the game)
@@ -2953,10 +2957,40 @@ window.RUT = window.RUT || {};
       tx += ax / al * w; ty += ay / al * w * 1.3;
     }
     if (p.y < 4) ty += 0.5; if (p.y > PITCH_H - 4) ty -= 0.5;
+    if (hum && this.humanDribble(p, tx, ty, nearOpp, opp, dGoal, clear, iq, gx)) return;
     const L2 = len(tx, ty) || 1;
     p.sprinting = (nearOpp > 4 || (clear && isST && !p.isGK)) && (p.stamina > 25 || !this.ctlOf(p));
     const max = p.sprinting ? p.sprintMax : p.jogMax;
     p.tx = tx / L2 * max; p.ty = ty / L2 * max;
+  };
+
+  /**
+   * v413: dribbling like a person with a pad. He looks at the lanes in front of him (who is there, where they are heading, the touchline),
+   * picks one and sticks with it for a moment instead of correcting 60 times a second, and he changes pace: slows down to draw a man in,
+   * then bursts into the gap; with nobody near he carries it at a jog, head up, unless there is grass to attack.
+   */
+  P.humanDribble = function (p, tx, ty, nearOpp, opp, dGoal, clear, iq, gx) {
+    const L = len(tx, ty) || 1, want = Math.atan2(ty / L, tx / L), dir = this.teams[p.team].dir, h = p._hd;
+    const danger = nearOpp < 2.2 && h && !h.tight;                                                    // someone has arrived: think again now
+    if (!h || this.t >= h.until || danger) {
+      let best = -1e9, ba = want, bfree = 0;
+      for (let i = -5; i <= 5; i++) {
+        const a = want + i * 0.29, cx = Math.cos(a), cy = Math.sin(a); let free = 14;
+        for (const o of this.players) {
+          if (o.team === p.team) continue; const rx = o.x + o.vx * 0.45 - p.x, ry = o.y + o.vy * 0.45 - p.y, al = rx * cx + ry * cy; if (al < -1 || al > 14) continue;
+          const lat = Math.abs(rx * cy - ry * cx) - (o.isGK ? 0.5 : 0); if (lat < 1.5 + al * 0.13) free = Math.min(free, Math.max(0, al));
+        }
+        const ex = p.x + cx * 6, ey = p.y + cy * 6, out = ey < 1.5 || ey > PITCH_H - 1.5 || ex < 1 || ex > PITCH_W - 1 ? 7 : 0;
+        const sc = Math.cos(i * 0.29) * (3.2 + (dGoal < 30 ? 1.6 : 0)) + Math.min(free, 11) * (0.3 + 0.34 * iq) - out + (h ? 1.1 * Math.cos(a - h.a) : 0) + this.rng() * 1.5 * (1.15 - iq);
+        if (sc > best) { best = sc; ba = a; bfree = free; }
+      }
+      const front = opp && ((opp.x - p.x) * dir) > 0;
+      let pace = 'run'; if (clear || bfree > 9) pace = 'burst'; else if (front && nearOpp > 2.4 && nearOpp < 6.5 && !(h && h.pace === 'draw')) pace = 'draw'; else if (h && h.pace === 'draw' && bfree > 3) pace = 'burst'; else if (nearOpp > 9 && dGoal > 38) pace = 'look';
+      p._hd = { a: ba, pace, tight: nearOpp < 2.2, until: this.t + (pace === 'draw' ? 0.2 + 0.16 * this.rng() : pace === 'look' ? 0.4 + 0.5 * this.rng() : 0.24 + 0.26 * this.rng()) * (nearOpp < 3 ? 0.65 : 1) };
+    }
+    const q = p._hd; p.sprinting = q.pace === 'burst' && nearOpp > 1.5;
+    const max = p.sprinting ? p.sprintMax : p.jogMax * (q.pace === 'draw' ? 0.62 : q.pace === 'look' ? 0.85 : 1.08);
+    p.tx = Math.cos(q.a) * max; p.ty = Math.sin(q.a) * max; return true;
   };
 
   /* ------------------------------ skill moves ----------------------------- */
@@ -3074,8 +3108,12 @@ window.RUT = window.RUT || {};
     if (d < 0.4) { p.tx = 0; p.ty = 0; return; }
     // computer-controlled players (everyone the human isn't driving) run at their real top speed and never tire: any real distance is a sprint
     const ai = !this.ctlOf(p);
-    p.sprinting = ai ? (sprint || (d > 2.5 && !p.isGK)) : sprint && p.stamina > 20;
-    const max = (p.sprinting ? p.sprintMax : p.jogMax) * clamp(d / 3, 0.25, 1);
+    let ease1 = 1;
+    if (ai && this.hx && !p.isGK && this.phase === 'play') {   // v413: people don't sprint three metres. He runs when it matters, jogs into place, and strolls when the ball is far away
+      const db = dist(p, this.ball), urgent = sprint && !(db > 20 && d < 9); p._spr = urgent ? d > 1.6 : p._spr ? d > 3.5 : d > (db < 18 ? 5.5 : 9); p.sprinting = p._spr;
+      if (!p._spr && !urgent) ease1 = db > 32 && d < 7 ? 0.5 : db > 20 && d < 5 ? 0.72 : 1;
+    } else p.sprinting = ai ? (sprint || (d > 2.5 && !p.isGK)) : sprint && p.stamina > 20;
+    const max = (p.sprinting ? p.sprintMax : p.jogMax) * ease1 * clamp(d / 3, 0.25, 1);
     p.tx = dx / d * max; p.ty = dy / d * max;
   };
   P.face = function (p, dx, dy) { const L = len(dx, dy); if (L > 0.01) { p.fx = dx / L; p.fy = dy / L; } };
@@ -3295,6 +3333,8 @@ window.RUT = window.RUT || {};
         if (qx * qx + qy * qy < 0.04) { qx = -p.fy * 0.3 + nx * 0.1; qy = p.fx * 0.3 + ny * 0.1; }      // a full about-turn swings round instead of collapsing
         const ql = len(qx, qy) || 1; p.fx = qx / ql; p.fy = qy / ql;
       }
+      else if (this.hx && !p.isGK && b.owner !== p && this.phase === 'play' && p.cool.kick <= 0 && !p.skill) {   // v413: standing players watch the ball
+        const lx = b.x - p.x, ly = b.y - p.y, ll = len(lx, ly); if (ll > 1) { const f = 1 - Math.exp(-5 * dt); let qx = p.fx + (lx / ll - p.fx) * f, qy = p.fy + (ly / ll - p.fy) * f; const ql = len(qx, qy); if (ql > 0.2) { p.fx = qx / ql; p.fy = qy / ql; } } }
       p.moveT = sp2 > 1 ? p.moveT + dt : 0;
       p.anim += sp2 * dt;
       const g0 = p.gait || 0;
@@ -4277,23 +4317,28 @@ window.RUT = window.RUT || {};
       const U = this._u3, now = performance.now(), dt = clamp((now - (this._u3t || now)) / 1000, 0, 0.1); this._u3t = now;
       // too heavy for this machine? after a couple of seconds of slow frames drop to High so the game stays playable
       this._u3n = (this._u3n || 0) + 1; this._u3sum = (this._u3sum || 0) + dt;
-      if (this._u3n >= 150) { const av = this._u3sum / this._u3n, u = this._u3scale || 0.65; if (av > 0.024 && !window.RUT_KEEP3D && u > 0.34) this._u3scale = Math.max(0.34, u * 0.85); else if (av < 0.0175 && u < 0.9) this._u3scale = Math.min(0.9, u / 0.9); this._u3n = this._u3sum = 0; }   // v167: slow machine: fewer pixels, still full 3D
+      if (this._u3n >= 150) { const av = this._u3sum / this._u3n, u = this._u3scale || 0.65; if (av > 0.024 && !window.RUT_KEEP3D && u <= 0.36 && this._u2q > 0.42) this._u2q = Math.max(0.42, this._u2q * 0.85); else if (av > 0.024 && !window.RUT_KEEP3D && u > 0.34) this._u3scale = Math.max(0.34, u * 0.85); else if (av < 0.0175 && u < 0.9) this._u3scale = Math.min(0.9, u / 0.9); this._u3n = this._u3sum = 0; }   // v167: slow machine: fewer pixels, still full 3D
       const lowGPU = !!window.RUT_LOW_GPU, frame3D = this._u3frame = (this._u3frame || 0) + 1;
       const prior = this._stadiumCamera;
       const cameraMoved = !prior || Math.abs(prior.x - camX) > 0.08 || Math.abs(prior.y - this.cam.y) > 0.08 || prior.mode !== this.camMode;
       const draw3D = !lowGPU || cameraMoved || this.spCamera() || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
-      U.frame(this, { w: CW, h: CH, mode: this.camMode, camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, spCam: this.spView === 'tv' ? null : (c => c && Object.assign({ view: this.spView || 'behind' }, c))(this.spCamera()) });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
+      const gs = Math.min(1, (RUT.FigGL && RUT.FigGL.software() ? 0.34 : lowGPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65)) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
+      U.frame(this, { w: GW, h: GH, mode: this.camMode, camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: this.spView === 'tv' ? null : (c => c && Object.assign({ view: this.spView || 'behind' }, c))(this.spCamera()) });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
       const proj = (x, y, z) => U.proj(x, y, z, VIEW_W, VIEW_H);
       this.proj = proj; this._cv = ctx.canvas;
       this.drawGroundFx(ctx, proj); this.drawFcGround(ctx, proj);
       // v171 (JODIO: "the players look the same as normal mode, with the better 3D physics"): soft shadows, then the pixel players and the ball, far to near
-      this.players.forEach(p => { const ro = this.runOff(p), s = proj(p.x + (ro ? ro.x : 0) + 0.25 / ZOOM, p.y + (ro ? ro.y : 0), 0), a = s.k / ZOOM * PLAYER_BIG * this._sizeOf(p); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(s.x + 0.4 * a, s.y, 0.62 * a, 0.2 * a, 0, 0, Math.PI * 2); ctx.fill(); });
+      const G3 = RUT.FigGL && RUT.FigGL.begin(CW, CH) ? RUT.FigGL : null;   // v413: players, ball and shadows drawn live on the GPU (js/figgl.js); the painted sprites below are the fallback
+      this._rdt = dt;
+      if (!G3) this.players.forEach(p => { const ro = this.runOff(p), s = proj(p.x + (ro ? ro.x : 0) + 0.25 / ZOOM, p.y + (ro ? ro.y : 0), 0), a = s.k / ZOOM * PLAYER_BIG * this._sizeOf(p); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(s.x + 0.4 * a, s.y, 0.62 * a, 0.2 * a, 0, 0, Math.PI * 2); ctx.fill(); });
       { const kOf = (x, y) => proj(x, y, 0).k;   // v185: sorted by distance to the camera (the set-piece camera looks down the pitch, not across it)
-        const items = this.players.map(p => { const ro = this.runOff(p); return { y: kOf(p.x + (ro ? ro.x : 0), p.y + (ro ? ro.y : 0)), draw: () => this.drawPlayer3D(ctx, p, proj) }; });   // v177: the ball joins the depth sort so a player never hides it
-        { const bp = this.ballDrawPos(); items.push({ y: kOf(bp.x, bp.y) * 1.002, draw: () => this.drawBall3D(ctx, this.ball, proj) }); }
-        this.trWallItems(ctx, proj, kOf).forEach(it => items.push(it)); items.sort((a, c) => a.y - c.y).forEach(it => it.draw()); }
+        const items = this.players.map(p => { const ro = this.runOff(p); return { y: kOf(p.x + (ro ? ro.x : 0), p.y + (ro ? ro.y : 0)), draw: d => this.drawPlayer3D(ctx, p, proj, G3, d) }; });   // v177: the ball joins the depth sort so a player never hides it
+        { const bp = this.ballDrawPos(); items.push({ y: kOf(bp.x, bp.y) * 1.002, draw: d => this.drawBall3D(ctx, this.ball, proj, G3, d) }); }
+        this.trWallItems(ctx, proj, kOf, G3).forEach(it => items.push(it)); items.sort((a, c) => a.y - c.y);
+        if (!G3) items.forEach(it => it.draw());
+        else { const n = items.length, hud = []; items.forEach((it, i) => { const h = it.draw(n - 1 - i); if (typeof h === 'function') hud.push(h); }); const gc = G3.end(n); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(gc, 0, 0); ctx.restore(); hud.forEach(f => f()); } }
       const b = this.ball, tc = { shot: '#ffffff' }[b.trailType];
       if (tc) b.trail.forEach((q, i) => { const s = proj(q.x, q.y, q.z + 0.11); ctx.globalAlpha = i / b.trail.length * 0.8; ctx.fillStyle = tc; const w = Math.max(2, Math.round(0.25 * s.k / ZOOM)); ctx.fillRect(Math.round(s.x - w / 2), Math.round(s.y - w / 2), w, w); });
       ctx.globalAlpha = 1;
@@ -4388,7 +4433,7 @@ void main(){
     };
     this.proj = proj; this._cv = ctx.canvas;
     // full screen: the drawing space follows the window's aspect (4:3 up to ultra-wide) at 1080 lines (times the adaptive quality)
-    const weakScale = window.RUT_LOW_GPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65);
+    const gpuFig = !!(RUT.FigGL && RUT.FigGL.ready()) && this.gfx === '3d' && !this._u3Fail, weakScale = gpuFig ? (this._u2q || (this._u2q = RUT.FigGL.software() ? 0.46 : window.RUT_LOW_GPU ? 0.75 : 1)) : window.RUT_LOW_GPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65);   // v413: the players, ball and HUD get a sharp canvas of their own size; only the stadium behind them is drawn at the adaptive scale
     if (this.gfx !== 'auto') this._q = GFX_Q[this.gfx] * weakScale;
     else this._q = Math.min(this._q || 1, weakScale);   // v394: weak GPUs cap the internal resolution while keeping the high-quality materials and lighting
     const LQ = this._q || 1, lite = LQ <= 0.85, lite2 = LQ <= 0.5, lite3 = LQ <= 0.35;      // cheaper drawing on weak machines
@@ -4688,19 +4733,19 @@ void main(){
     return false;
   };
   /** v188: the Testing Ground wall drawn as four pixel defenders in the opponents' kit (they jump as the ball is struck). */
-  P.trWallItems = function (ctx, proj, kOf) {
+  P.trWallItems = function (ctx, proj, kOf, G3) {
     const w = this.trWall; if (!w) return [];
     const PA = RUT.PixelArt; if (!w.look) w.look = PA.lookFor('Wall Man', this.teams[1].kit, false, 1, { club: this.teams[1].club });
     const out = [], jt = w.jumpT == null ? 0 : clamp((this.t - w.jumpT) / 0.6, 0, 1), hop = Math.sin(jt * Math.PI) * 0.5;
     const yaw = Math.atan2(-w.uy, -w.ux);
     for (let i = 0; i < w.n; i++) {
       const o = (i - (w.n - 1) / 2) * w.w, x = w.x - w.uy * o, y = w.y + w.ux * o;
-      out.push({ y: kOf(x, y), draw: () => { const s = proj(x, y, hop), sc = Math.min(s.k / ZOOM / 12.5 * PLAYER_BIG * SC, 4); const c = PA.sprite(w.look, jt > 0 && jt < 1 ? 'header' : 'idle_cb', jt, Math.PI / 2 - yaw, sc);
+      out.push({ y: kOf(x, y), draw: d => { const s = proj(x, y, hop), sc = Math.min(s.k / ZOOM / 12.5 * PLAYER_BIG * SC, 4); if (G3 && G3.figure(w.look, PA.poseAt(w.look, jt > 0 && jt < 1 ? 'header' : 'idle_cb', jt), Math.PI / 2 - yaw, s.x * SC, s.y * SC, sc, d)) return; const c = PA.sprite(w.look, jt > 0 && jt < 1 ? 'header' : 'idle_cb', jt, Math.PI / 2 - yaw, sc);
         ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(s.x * SC - c.ox), Math.round(s.y * SC - c.oy)); ctx.restore(); } });
     }
     return out;
   };
-  P.drawPlayer3D = function (ctx, p, proj) {
+  P.drawPlayer3D = function (ctx, p, proj, G3, depth) {
     const PA = RUT.PixelArt;
     const kit = this.teams[p.team].kit;
     if (!p._look || p._lookKit !== kit) {
@@ -4758,6 +4803,7 @@ void main(){
     const big = PLAYER_BIG * this._sizeOf(p);
     if ((anim === 'shot' || anim === 'pass' || anim === 'chip') && this.leftFoot(p)) anim += '_m';
     const ayaw = anim === 'up' || anim === 'cross' || anim.startsWith('celeb_') ? 0 : yaw, ascale = s.k / ZOOM / 12.5 * big * SC;
+    if (G3 && this.figure3D(G3, p, anim, t, anim === 'down' ? null : ayaw === 0 && yaw !== 0 ? 0 : anim.startsWith('dive_') ? yaw : ayaw === yaw ? p._vf : ayaw, s, ascale, depth)) return () => this.drawPlayerHud(ctx, p, s, sc, cc);
     const R2 = RUT.Rig2DGame, spr = (R2 && R2.sprite(p, p._look, anim, t, ayaw === yaw && !/^(up|cross|celeb_|dive_)/.test(anim) ? p._vf : ayaw, ascale, this.t)) || PA.sprite(p._look, anim, t, ayaw, ascale);   // v403: the supplied 2.5D players (all 484 models); the old sprite is only the fallback for cards without supplied art
     const flip = anim === 'down' && p.fx < 0 && !spr.rig;
     const dxd = Math.round(s.x * SC - spr.ox), dyd = Math.round(s.y * SC - spr.oy);   // device pixels
@@ -4774,6 +4820,20 @@ void main(){
     ctx.drawImage(spr, dxd, dyd);
     ctx.restore();
     this.drawPlayerHud(ctx, p, s, sc, cc);
+  };
+
+  /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
+  P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
+    const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0 });
+    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.16 : 0.07; m.anim = anim; }
+    let pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t);
+    if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
+    m.pose = pose;
+    const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
+    if (m.yaw == null) m.yaw = yaw; { const d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yaw += d * (1 - Math.exp(-dt / 0.045)); }
+    m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
+    const f = Math.abs(m.roll) / (Math.PI / 2), hl = p.hlUntil > this.t && this.ball.owner !== p ? Math.min(1, (p.hlUntil - this.t) / 0.5) : 0;
+    return G3.figure(L, pose, m.yaw, s.x * SC, s.y * SC, scale, depth, { roll: m.roll, ox: Math.sign(m.roll) * 24 * f, oy: 4.5 * f, hl, open: anim === 'up' || anim === 'cross' || anim.startsWith('celeb') });
   };
 
   /** Screen-space extras for one player: cards, tag, control arrow, power bar. `s` = his feet on screen, `sc` = on-screen size. */
@@ -4835,7 +4895,7 @@ void main(){
     const u = ((o.gait || 0) - 0.47 + 1) % 1, f = u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88, d = -0.25 + 0.5 * f;
     return { x: b.x + o.fx * d, y: b.y + o.fy * d };
   };
-  P.drawBall3D = function (ctx, b, proj) {
+  P.drawBall3D = function (ctx, b, proj, G3, depth) {
     // dribbling (drawn only, physics keep the ball at the feet): each stride the right foot pushes it ahead and the player runs onto it
     const { x: bx, y: by } = this.ballDrawPos();
     const s = proj(bx, by, b.z + BALL_R);
@@ -4853,6 +4913,12 @@ void main(){
     }
     if (b.spin) M = rotM(M, 0, 0, 1, b.spin * 0.05);
     this._ballM = M;
+    if (G3) {                                                          // v413: a real sphere in the same scene as the players, with a soft shadow that spreads as it climbs
+      const g0 = proj(bx, by, 0), hgt = Math.max(0, b.z), w = n / SC * 0.55 * (1 + Math.min(1.6, hgt * 0.16)), al = 0.42 / (1 + hgt * 0.35), hx = hgt * 0.34 * g0.k * 0.5, hy = hgt * 0.13 * g0.k * 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.55).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.25, g0.y - hy, w * 1.25, w * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(g0.x + hx + w * 0.2, g0.y - hy, w * 0.8, w * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+      G3.ball(s.x * SC, s.y * SC, n / 2, depth, M); return;
+    }
     const N = n + 2;                                                  // 1 px margin for the soft edge
     if (ballCanvas.n !== N) { ballCanvas.c = document.createElement('canvas'); ballCanvas.c.width = ballCanvas.c.height = N; ballCanvas.g = ballCanvas.c.getContext('2d'); ballCanvas.n = N; }
     const g = ballCanvas.g, r = n / 2, c0 = N / 2 - 0.5;
@@ -5006,6 +5072,7 @@ void main(){
   };
 
   P.drawHUD = function (ctx) {
+    if (RUT.MatchFX) { try { RUT.MatchFX.tick(this, ctx, VIEW_W, VIEW_H); } catch (e) { RUT.MatchFX = null; } }   // v413: sound and the hype bar (looks at the match, never changes it)
     const T = this.teams;
     if (this.training) this.drawTrainHUD(ctx);
     else {
@@ -5604,7 +5671,7 @@ void main(){
     this.setGfx('3d'); // Full 3D is the match default, including touch devices.
     const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });   // GPU-composited canvas, low-latency presentation
     const step = 1 / 60;
-    let acc = 0, last = performance.now();
+    let acc = 0, last = performance.now(), lerpK = 1;
     this.onKeyDown = e => {
       if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing in the testing-ground panel is not play
       let used = false;
@@ -5646,7 +5713,8 @@ void main(){
       } else if (!this.paused) {
         acc += dt * this.speed * this.tempo;
         acc = Math.min(acc, step * (this.speed * this.tempo > 1 ? 8 : 4));              // a slow frame never snowballs into a burst of catch-up steps: the game just runs a touch slower
-        while (acc >= step) { this.update(step); acc -= step; }
+        while (acc >= step) { if (acc < step * 2) this.lerpSave(); this.update(step); acc -= step; }
+        lerpK = clamp(acc / step, 0, 1);
       }
       // v105: the simulation runs at 60 Hz, so drawing more often than 60 times a second on a 90 / 120 / 144 Hz screen only repeats the same picture:
       // draw at most ~60 fps (a 120 Hz screen draws every 2nd frame, 144 Hz about every 2.4th). Half the drawing work there, same look.
@@ -5657,7 +5725,7 @@ void main(){
       if (this._ra < FT - 5.7) { this.raf = requestAnimationFrame(frame); return; }
       this._ra = Math.max(-6, this._ra - FT);
       const dtR = Math.min(0.1, (now - (this._lastR || now - 16.7)) / 1000); this._lastR = now;
-      this.render(ctx);
+      if (this.net || this.reel || this.paused || this.phase === 'replay') this.render(ctx); else this.lerpDraw(ctx, lerpK);
       // adaptive resolution: if frames keep taking too long, step the canvas down (1440 -> 1080 -> 720 wide), never below 3/4 of that
       this._ft = (this._ft || 16.7) * 0.9 + dtR * 1000 * 0.1; this._fn = (this._fn || 0) + 1;
       if (this.gfx === 'auto' && this._fn > 40 && this._ft > 22 && this._q > 0.34) { const i0 = Q_STEPS.findIndex(v => v < this._q - 0.001); this._q = Q_STEPS[Math.min(Q_STEPS.length - 1, i0 + (this._ft > 36 ? 1 : 0))]; this._fn = 0; this._ft = 16.7; }
@@ -5689,8 +5757,29 @@ void main(){
     this._bgStop = bgStop;
   };
 
+  /** v413: the match runs in fixed 1/60 s steps but screens don't refresh in time with them (and matches play at 1.1x), which showed as judder.
+   *  The picture is drawn between the last two steps; every value is put back afterwards, so the simulation never sees it. */
+  P.lerpSave = function () {
+    const q = this._lrP || (this._lrP = new Map()); q.clear();
+    for (const p of this.players) q.set(p, [p.x, p.y, p.gait || 0]);
+    const b = this.ball; this._lrB = [b.x, b.y, b.z, b.owner];
+  };
+  P.lerpDraw = function (ctx, k) {
+    const q = this._lrP, lb = this._lrB, b = this.ball, keep = [];
+    if (!q || !lb || k >= 1) return this.render(ctx);
+    for (const p of this.players) {
+      const a = q.get(p); if (!a) continue; const dx = p.x - a[0], dy = p.y - a[1]; if (dx * dx + dy * dy > 4) continue;     // a jump (kick-off, substitution) is not smoothed
+      keep.push([p, p.x, p.y, p.gait]); p.x = a[0] + dx * k; p.y = a[1] + dy * k;
+      if (p.gait != null) { let dg = p.gait - a[2]; dg -= Math.round(dg); p.gait = ((a[2] + dg * k) % 1 + 1) % 1; }
+    }
+    const bx = b.x, by = b.y, bz = b.z, jump = (bx - lb[0]) ** 2 + (by - lb[1]) ** 2 > 9;
+    if (!jump) { b.x = lb[0] + (bx - lb[0]) * k; b.y = lb[1] + (by - lb[1]) * k; b.z = lb[2] + (bz - lb[2]) * k; }
+    const x1 = b.x, y1 = b.y, z1 = b.z;
+    try { this.render(ctx); } finally { for (const s of keep) { s[0].x = s[1]; s[0].y = s[2]; s[0].gait = s[3]; } if (b.x === x1 && b.y === y1 && b.z === z1) { b.x = bx; b.y = by; b.z = bz; } }
+  };
+
   P.stop = function () {
-    this.stopped = true; cancelAnimationFrame(this.raf);
+    this.stopped = true; cancelAnimationFrame(this.raf); if (RUT.MatchFX) RUT.MatchFX.end();
     if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
     if (this._bgStop) this._bgStop(); if (this._bgFallback) clearInterval(this._bgFallback);
     if (this._u3) { try { this._u3.dispose(); } catch (e) { /* gone */ } this._u3 = null; }
@@ -5717,7 +5806,7 @@ void main(){
   /** Headless full match: AI vs AI, fixed 30 Hz steps, returns the result. */
   function simulate(home, away, opts) {
     opts = opts || {};
-    const m = new Match({ home, away, humanTeam: null, halfSeconds: opts.halfSeconds || 90, seed: opts.seed, styles: opts.styles, tacGain: opts.tacGain, pitch: opts.pitch, coach: opts.coach, plays: opts.plays, train: opts.train });
+    const m = new Match({ home, away, humanTeam: null, halfSeconds: opts.halfSeconds || 90, seed: opts.seed, styles: opts.styles, tacGain: opts.tacGain, pitch: opts.pitch, coach: opts.coach, plays: opts.plays, train: opts.train, hx: opts.hx });
     m.headless = true;
     const step = 1 / 30;
     let guard = 0;

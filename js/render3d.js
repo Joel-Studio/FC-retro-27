@@ -365,7 +365,7 @@
       crowdU.uTime.value += view.dt || 1 / 60; crowdU.uCheer.value += ((view.crowd ? 1 : 0) - crowdU.uCheer.value) * Math.min(1, (view.dt || 1 / 60) * 4);   // v170: 3D fans sway, and jump on a cheer
       updateCloth(m);
       // ball
-      ball.visible = !view.sprites;   // v177: in sprite mode the pixel ball is drawn depth-sorted with the players
+      ball.visible = !view.sprites; blob.visible = !view.gpuBall;   // v177: in sprite mode the pixel ball is drawn depth-sorted with the players
       const b = m.ball, bd = m.ballDrawPos(), bx = bd.x - PW2, bz = bd.y - PH2, by = BR + Math.max(0, b.z);
       const rv = b.owner ? b.owner : b; let vx = rv.vx || 0, vz = rv.vy || 0; const sp = Math.hypot(vx, vz);
       if (sp > 0.05) { tmpAxis.set(vz, 0, -vx).normalize(); tmpQ.setFromAxisAngle(tmpAxis, sp * view.dt / BR); ballQ.premultiply(tmpQ); }

@@ -36,7 +36,9 @@ window.RUT = window.RUT || {};
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  function shade(hex, f) {
+  const SHM = new Map();
+  function shade(hex, f) { const k = hex + f; let v = SHM.get(k); if (v === undefined) { if (SHM.size > 6000) SHM.clear(); v = shade0(hex, f); SHM.set(k, v); } return v; }   // v413: remembered, it runs dozens of times per figure
+  function shade0(hex, f) {
     const n = parseInt(hex.slice(1), 16);
     const ch = s => clamp(Math.round(f >= 0 ? s + (255 - s) * f : s * (1 + f)), 0, 255);
     return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(ch).map(v => v.toString(16).padStart(2, '0')).join('');
@@ -941,6 +943,7 @@ window.RUT = window.RUT || {};
   const rgb = hex => RGB[hex] || (RGB[hex] = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]);
   /** Four light bands: core shadow, shade, lit, highlight. */
   let smoothL = false, flatL = false;
+  let TR = null, trYaw = 0, trPitch = 0, trPose = null;   // v413: when set, the solids go to js/figgl.js (GPU) instead of being painted here
   function band(n) { const d = vdot(n, LIGHT); if (flatL) return d > 0.3 ? 1.02 : 0.9; if (smoothL) return 0.8 + 0.38 * clamp((d + 0.25) / 1.15, 0, 1); return d > 0.62 ? 1.16 : d > 0.22 ? 1.0 : d > -0.2 ? 0.8 : 0.63; }
   const ID = { body: 1, shorts: 2, legL: 3, legR: 4, armL: 5, armR: 6, head: 7, hair: 8 };
 
@@ -957,6 +960,7 @@ window.RUT = window.RUT || {};
   }
   /** Tapered capsule from a to b (view space, units). colorAt(t along the bone, normal) → hex. */
   function capsule(R, a, b, ra, rb, colorAt, id) {
+    if (TR) return TR.prim(1, { a, b, r1: ra, r2: rb, col: colorAt, id });
     const { W, H, s } = R;
     const ax = R.ox + a.x * s, ay = R.oy - a.y * s, bx = R.ox + b.x * s, by = R.oy - b.y * s, r = Math.max(ra, rb) * s;
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx) + r));
@@ -972,7 +976,8 @@ window.RUT = window.RUT || {};
     }
   }
   /** Ellipsoid (vertical radius ry, horizontal rx, units). colorAt(view normal) → hex or null to leave the pixel. */
-  function ellipsoid(R, c, rx, ry, colorAt, id) {
+  function ellipsoid(R, c, rx, ry, colorAt, id, tag) {
+    if (TR) return TR.prim(0, { a: c, r1: rx, r2: ry, col: colorAt, id, yaw: trYaw, pitch: trPitch, head: tag === 'head' ? 1 : 0, shell: tag === 'shell' });
     const { W, H, s } = R, cx = R.ox + c.x * s, cy = R.oy - c.y * s, Rx = rx * s, Ry = ry * s;
     for (let py = Math.max(0, Math.floor(cy - Ry)); py <= Math.min(H - 1, Math.ceil(cy + Ry)); py++)
       for (let px = Math.max(0, Math.floor(cx - Rx)); px <= Math.min(W - 1, Math.ceil(cx + Rx)); px++) {
@@ -1019,6 +1024,7 @@ window.RUT = window.RUT || {};
    * colorAt(bx, bz, t) gets the body-space point on the visible face (front or a side). bev rounds the ends a little.
    */
   function boxy(R, base, top, yaw, a, b, colorAt, id, bev) {
+    if (TR) return TR.prim(2, { a: base, b: top, r1: a, r2: b, r3: bev || 0, yaw, col: colorAt, id });
     const { W, H, s } = R;
     const ax = R.ox + base.x * s, ay = R.oy - base.y * s, tx = R.ox + top.x * s, ty = R.oy - top.y * s;
     const dx = tx - ax, dy = ty - ay, dd = dx * dx + dy * dy || 1e-6, dl = Math.sqrt(dd), len = dl / s;
@@ -1104,13 +1110,13 @@ window.RUT = window.RUT || {};
 
   function renderFigure0(L, anim, t, yaw, gk, scale, r6) {
     // sprite-artist cheat: in profile the chest and face turn ~30 degrees toward the camera, so both arms and the face read
-    const P = Object.assign({}, motionPose(anim, t, gk, L.star)); P.cheat = -0.5 * Math.sin(yaw); P.twist = (P.twist || 0) + P.cheat;
+    const P = Object.assign({}, trPose || motionPose(anim, t, gk, L.star)); P.cheat = -0.5 * Math.sin(yaw); P.twist = (P.twist || 0) + P.cheat;
     if (P.spin) yaw += P.spin;                                                 // whole-body turns (the SIUU leap)
-    const S = skeleton(P), R = newRaster(scale);
+    const S = skeleton(P), R = TR ? null : newRaster(scale); trYaw = yaw; trPitch = 0;
     const view = v => rotY(v, yaw);
     const J = {}; for (const k in S) if (S[k] && S[k].x !== undefined) J[k] = view(S[k]);
     const sk = L.skin, hand = L.gloves || L.skin, isGK = !!L.gloves;
-    const tube = r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
+    const tube = r6 && TR ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? vadd(base, V(0, -0.5, 0)) : vadd(base, V(0, 0, 0.7)), round ? top : vadd(top, V(0, 0, 0.7)), yw, Math.max(aB, aT) * (aB === aT ? 1.24 : 1.03), b * (round ? 1.18 : 1.12), colorAt, id, round ? 2.6 : 1.7) : r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
     const sole = lum(L.boots) > 0.55 ? '#3a3a3a' : '#e8e8e8';
     const ds = L.number ? L.number.split('').map(Number) : [];
     const seed = hashStr(L.shirt + L.pattern + L.trim);
@@ -1119,6 +1125,16 @@ window.RUT = window.RUT || {};
     ['L', 'R'].forEach(sd => {
       const id = sd === 'L' ? ID.legL : ID.legR;
       const hip = J['hip' + sd], knee = J['knee' + sd], ank = J['ankle' + sd];
+      if (r6 && TR) {   // v413: one connected limb: thigh and shin share the knee, the boot grows out of the sock. Same lengths and widths as before, no box ends
+        const kd = vsub(knee, hip), ad = vsub(ank, knee), zo = V(0, 0, 0.9), H = vadd(hip, zo), K = vadd(knee, zo), A = vadd(ank, V(0, 0.4, 0.5)), fold6 = shade(L.socks, -0.2);
+        capsule(R, H, K, 3.85, 3.35, tt => (tt < 0.5 ? (tt > 0.41 ? L.trim : L.shorts) : sk), id);
+        capsule(R, H, vadd(H, vmul(kd, 0.36)), 4.15, 4.1, () => L.shorts, ID.shorts);                                    // the leg of the shorts hangs a little wider than the thigh
+        capsule(R, K, A, 3.32, 2.55, tt => (tt < 0.16 ? sk : tt < 0.24 ? fold6 : tt < 0.3 || (tt > 0.35 && tt < 0.4) ? L.trim : L.socks), id);
+        ellipsoid(R, vadd(vadd(K, vmul(ad, 0.34)), V(0, 0, -0.5)), 3.2, 4.4, () => L.socks, id);                          // calf
+        capsule(R, vadd(J['heel' + sd], vmul(vsub(J['heel' + sd], J['toe' + sd]), 0.08)), vadd(J['toe' + sd], vmul(vsub(J['toe' + sd], J['heel' + sd]), 0.18)), 2.75, 2.35, (tt, n) => n.y < -0.35 ? sole : (tt > 0.45 && tt < 0.75 && n.y > 0.55 ? '#f0f0f0' : (tt > 0.3 && tt < 0.5 && Math.abs(n.x) > 0.5 ? L.bootsL : L.boots)), id);
+        capsule(R, A, vadd(J['heel' + sd], V(0, 0.6, 0.5)), 2.55, 2.5, () => L.boots, id);                               // ankle collar
+        return;
+      }
       if (r6) {
         const lyaw = yaw + S.pelvisYaw, kd = vnorm(vsub(knee, hip)), ad = vnorm(vsub(ank, knee)), fold6 = shade(L.socks, -0.2);
         boxy(R, vadd(vsub(hip, vmul(kd, 1.6)), V(0, 0, 0.9)), vadd(vadd(knee, vmul(kd, 1.8)), V(0, 0, 0.9)), lyaw, 3.7, 3.9, (bx, bz, tt) => tt < 0.5 ? (tt > 0.36 && Math.abs(bx) > 2.6 ? L.trim : L.shorts) : sk, id, 1.2);
@@ -1157,9 +1173,10 @@ window.RUT = window.RUT || {};
     tube(R, view(vadd(S.pelvis, vmul(S.up, -1.4))), view(vadd(S.pelvis, vmul(S.up, 2.6))), pyaw, 5.9 * L.bw, 5.9 * L.bw, 3.7, (bx, bz, tt) => {
       if (Math.abs(bz) < 0.9) return L.trim;
       if (HD && tt > 0.86) return bz > 1.5 && Math.abs(bx) < 0.6 ? '#ece8e0' : shade(L.shorts, lum(L.shorts) > 0.5 ? -0.1 : 0.1);   // v264: waistband and drawstring knot
-      if (bz > 1.5 && ds.length && digitAt(ds, (-2.0 - bx) * 1.0 + (ds.length === 1 ? 0.5 : 2.2), (0.75 - tt) * 4 * 1.0, 0.75)) return L.numCol;
+      if (bz > 1.5 && ds.length && digitAt(ds, bx + (ds.length === 1 ? 3.75 : 5.05), (0.75 - tt) * 4 * 1.0, 0.75)) return L.numCol;
       return L.shorts;
     }, ID.shorts, false);
+    if (TR) [1, -1].forEach(sg => ellipsoid(R, view(vadd(S.pelvis, vadd(rotY(V(sg * 3.7, 0, 0), S.pelvisYaw), vmul(S.up, -1.2)))), 4.25, 2.9, () => L.shorts, ID.shorts));   // v413: rounds the hips into the thighs
 
     // ---- shirt: kit pattern wrapped round the torso, collar, crest, maker logo, sponsor, number on the back
     const tBase = view(vadd(S.pelvis, vmul(S.up, 1.0))), tLen = B.torso - 1.0;
@@ -1187,6 +1204,20 @@ window.RUT = window.RUT || {};
     const sleeve = L.pattern === 'halves' ? [L.pat(1, 3, 'sleeve'), L.pat(-2, 3, 'sleeve')] : [L.pat(0, 3, 'sleeve'), L.pat(0, 3, 'sleeve')];
     [['L', 0], ['R', 1]].forEach(([sd, k]) => {
       const id = sd === 'L' ? ID.armL : ID.armR;
+      if (r6 && TR) {   // v413: shoulder, elbow and wrist are shared joints, and the shoulder is part of the shirt
+        const sh = J['sh' + sd], eb = J['elbow' + sd], ha = J['hand' + sd], fa = vsub(ha, eb), sc = sleeve[k], sg = sd === 'L' ? 1 : -1, wr = vadd(eb, vmul(fa, 0.8));
+        const chest = view(vadd(S.neck, vadd(vmul(S.up, -3.1), rotY(V(sg * 3.4, 0, 0), S.torsoYaw))));
+        capsule(R, chest, sh, 4.3, 4.05, () => sc, ID.body);                                                                // collarbone to shoulder: the arm grows out of the chest
+        capsule(R, sh, eb, 4.0, 3.2, tt => isGK ? sc : tt < 0.66 ? sc : tt < 0.8 ? L.trim : sk, id);
+        capsule(R, sh, vadd(sh, vmul(vsub(eb, sh), 0.3)), 4.2, 3.92, () => sc, id);                                          // sleeve, a touch wider than the arm
+        capsule(R, eb, wr, 3.18, 2.45, () => (isGK ? sc : sk), id);
+        if (isGK) capsule(R, vadd(eb, vmul(fa, 0.66)), wr, 2.9, 2.95, () => L.trim, id);
+        ellipsoid(R, vadd(eb, vmul(fa, 0.96)), isGK ? 3.2 : 2.65, isGK ? 3.2 : 2.75, () => hand, id);
+        const fd = vnorm(fa), pp = V(-fd.y, fd.x, 0), fl = isGK ? 3.0 : 2.3, fr = isGK ? 1.0 : 0.78;
+        [-1.5, -0.5, 0.5, 1.5].forEach(o => capsule(R, vadd(ha, vmul(pp, o * 0.72)), vadd(vadd(ha, vmul(fd, fl - Math.abs(o) * 0.25)), vmul(pp, o * 0.8)), fr, fr * 0.85, () => hand, id));
+        capsule(R, vadd(ha, vmul(fd, -0.8)), vadd(vadd(ha, vmul(fd, 1.1)), vmul(pp, -sg * 2.1)), fr * 1.15, fr, () => hand, id);
+        return;
+      }
       if (r6) {
         const eb = J['elbow' + sd], ha = J['hand' + sd], fd6 = vnorm(vsub(ha, eb)), ud6 = vnorm(vsub(eb, J['sh' + sd]));
         boxy(R, J['sh' + sd], vadd(eb, vmul(ud6, 0.6)), tyaw, 3.7, 3.8, (bx, bz, tt) => isGK ? sleeve[k] : tt < 0.58 ? sleeve[k] : tt < 0.68 ? L.trim : sk, id, 1.5);
@@ -1227,11 +1258,26 @@ window.RUT = window.RUT || {};
     }
     const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: fr() * 0.16, bw: 0.034 + fr() * 0.034, mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 };   // v268: every player gets his own face proportions
     const hc = J.headC, hr = B.headR * (0.96 + FV.hw * 0.08), hry = hr * (1.02 + FV.hh * 0.08);   // v271 (JODIO): the old round head, with a little per-player width and height
-    const hyaw = yaw + S.headYaw, hp = S.headPitch, ch = Math.cos(hyaw), sh = Math.sin(hyaw), cp = Math.cos(hp), sp = Math.sin(hp);
+    const hyaw = TR && TR.bake ? 0 : yaw + S.headYaw, hp = TR && TR.bake ? 0 : S.headPitch, ch = Math.cos(hyaw), sh = Math.sin(hyaw), cp = Math.cos(hp), sp = Math.sin(hp);
     const toLocal = n => { const lx = n.x * ch - n.z * sh, lz0 = n.x * sh + n.z * ch; return V(lx, n.y * cp + lz0 * sp, -n.y * sp + lz0 * cp); };
     const toView = l => { const y = l.y * cp - l.z * sp, z0 = l.y * sp + l.z * cp; return V(l.x * ch + z0 * sh, y, -l.x * sh + z0 * ch); };
+    trYaw = hyaw; trPitch = hp;
     const style = L.style;
+    const mixHex = (a, b, k) => { const x = rgb(a), y = rgb(b); return '#' + [0, 1, 2].map(i => Math.round(x[i] + (y[i] - x[i]) * k).toString(16).padStart(2, '0')).join(''); };
+    const gpu = !!TR;                                                                           // colours are read after the trace, so remember who asked
+    const smo2 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     const headCol = l => {
+      if (gpu && style !== 'bald') {                                                             // v413: short sides are stubble that thins out to skin; beards have an edge that follows the jaw
+        const hl = hairline(style, l.z, l.x), dn = hl - l.y, fd = style === 'fade' || style === 'curlfade' ? 0.62 : style === 'buzz' ? 0.16 : style === 'short' ? 0.4 : 0.3, ear = l.z < 0.42 ? 1 : 0;
+        if (dn <= 0) return L.hairD;
+        if (ear && dn < fd && l.y > -0.42) return mixHex(L.hairD, sk, Math.pow(dn / fd, 0.7) * 0.94 + 0.02);
+        if ((L.beard || L.full) && l.z > -0.05) {                                                  // beard: a line from the ear down along the jaw, a clear cheek, a moustache joining it round the mouth
+          const ax = Math.abs(l.x), edge = -0.52 + 0.62 * smo2(0.42, 0.98, ax), mou = ax < 0.33 && l.y > -0.46 && l.y < -0.33 - ax * 0.12, lipz = ax < 0.2 && l.y > -0.62 && l.y < -0.43 && l.z > 0.5;
+          const k = mou ? 0.8 : lipz ? 0 : clamp((edge - l.y) * 9, 0, 1) * (L.full ? 0.94 : 0.78) * clamp((l.z + 0.05) * 8, 0, 1);
+          if (k > 0.02) return mixHex(sk, L.hairD, k);
+        }
+        return sk;
+      }
       if (style !== 'bald') {
         const hl = hairline(style, l.z);
         if (l.y > hl) return style === 'buzz' ? L.hairD : L.hair;
@@ -1241,18 +1287,24 @@ window.RUT = window.RUT || {};
       return sk;
     };
     if (false) cylinder(R, vadd(hc, V(0, -hry, 0)), vadd(hc, V(0, hry, 0)), hyaw, hr * FV.jaw, hr, hr, (bx, bz, tt) => headCol({ x: bx / hr, y: tt * 2 - 1, z: bz / hr }), ID.head, 2);   // v266: the round Roblox head
-    else ellipsoid(R, hc, hr, hry, n => headCol(toLocal(n)), ID.head);
+    else ellipsoid(R, hc, hr, hry, n => headCol(toLocal(n)), ID.head, 'head');
     const hairVol = true;   // v267: hair keeps its volume on the round R6 head
     if (style !== 'bald') {                                                                  // hair volume above the scalp
       const grow = style === 'afro' ? 3.6 : style === 'curly' ? 1.8 : style === 'curlfade' ? 1.5 : style === 'dreads' ? 1.4 : style === 'buzz' ? 0.3 : style === 'fade' ? 0.5 : style === 'slick' ? 0.7 : 0.9;
       const c2 = style === 'afro' ? vadd(hc, V(0, 1.4, -0.3)) : style === 'curly' ? vadd(hc, V(0, 0.8, 0)) : hc;
-      const hairSpec = JOINTS ? (n, c) => { if (!c) return c; const sp = -0.45 * n.x + 0.65 * n.y + 0.6 * n.z; return sp > 0.93 && c !== L.hairD ? shade(L.hairL, 0.14) : c; } : (n, c) => c;   // v408: glossy band where the light hits the top-left
-      if (hairVol) ellipsoid(R, c2, hr + grow + (JOINTS ? 0.25 : 0), hry + grow + (JOINTS ? 0.35 : 0), n => hairSpec(n, (() => {
+      const hairSpec = JOINTS && !TR ? (n, c) => { if (!c) return c; const sp = -0.45 * n.x + 0.65 * n.y + 0.6 * n.z; return sp > 0.93 && c !== L.hairD ? shade(L.hairL, 0.14) : c; } : (n, c) => c;   // v408: glossy band where the light hits the top-left
+      // v413 hair shape: [height on top, how much of it is left at the sides, extra lift at the front, extra at the back]. The cap is thickest on top and tapers to nothing at the hairline, so it grows out of the head instead of sitting on it like a helmet
+      const HS = { fade: [1.5, 0.16, 0.45, 0], short: [1.9, 0.3, 0.8, 0.15], slick: [1.9, 0.3, 1.5, 0.3], buzz: [0.4, 0.7, 0, 0], curly: [2.3, 0.7, 0.6, 0.3], curlfade: [2.1, 0.14, 0.6, 0], afro: [4.4, 1, 0, 0.4], long: [1.9, 0.8, 0.5, 0.8], bun: [0.9, 0.8, 0.2, 0.1], dreads: [1.6, 0.8, 0.3, 0.4], mohawk: [0.5, 0.5, 0, 0] }[style] || [1.6, 0.5, 0.5, 0];
+      const smo = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const thick = l => { const h = l.y - hairline(style, l.z); return 0.12 + HS[0] * smo(0, 0.55, h) * mix(HS[1], 1, smo(0.1, 0.95, l.y)) + HS[2] * smo(0.2, 0.75, l.z) * smo(0.35, 0.7, l.y) + HS[3] * smo(0.2, 0.8, -l.z) * smo(-0.5, 0.2, h); };
+      if (TR) TR.prim(0, { a: hc, r1: hr, r2: hry, id: ID.hair, yaw: hyaw, pitch: hp, shell: true, hs: HS, hl: HAIRLINE[style], col: l => (l.y <= hairline(style, l.z, l.x) || (style === 'mohawk' && Math.abs(l.x) > 0.3) ? null : l.y < hairline(style, l.z) + 0.06 ? shade(L.hair, -0.18) : L.hair) });
+      else if (hairVol) ellipsoid(R, c2, hr + grow + (JOINTS ? 0.25 : 0), hry + grow + (JOINTS ? 0.35 : 0), n => hairSpec(n, (() => {
         const l = toLocal(n);
         if (l.y <= hairline(style, l.z) + 0.08) return null;
         if (style === 'mohawk' && Math.abs(l.x) > 0.34) return null;
         // v195: organic hair: curls are small round clumps (light top, dark underside), straight hair has strands that follow the comb direction, everything is darker low down and shinier on top
         const low = l.y < hairline(style, l.z) + 0.3;
+        if (TR && style !== 'buzz' && style !== 'mohawk') return l.y < hairline(style, l.z) + 0.2 ? L.hairD : L.hair;   // the shader draws the strands and curls
         if (style === 'curly' || style === 'afro' || style === 'curlfade') { const k = style === 'afro' ? 9 : 13, cx = n.x * k, cy = n.y * k, cz = n.z * k;
           const v = Math.sin(cx + Math.sin(cy * 1.3)) * Math.sin(cy + Math.sin(cz * 1.7)) * Math.sin(cz + Math.sin(cx * 1.1));
           return v > 0.32 ? L.hairL : v < -0.3 || low ? L.hairD : L.hair; }
@@ -1264,27 +1316,54 @@ window.RUT = window.RUT || {};
           return low || q < -0.5 ? L.hairD : (q > 0.5 && l.y > 0.25 ? L.hairL : L.hair); }
         if (style === 'short' || style === 'long' || style === 'bun' || style === 'slick') { const q = Math.sin((style === 'slick' || style === 'bun' ? l.x * 3 + l.z * 18 : l.x * 22 + l.z * 4)); return l.y > 0.55 && q > 0.6 ? L.hairL : low || q < -0.75 ? L.hairD : L.hair; }   // strands
         return style === 'buzz' ? L.hairD : low ? L.hairD : L.hair;
-      })()), ID.hair);
-      if (JOINTS && style !== 'mohawk' && style !== 'dreads') {   // v408: clumps break the smooth cap into hair: a fringe, tufts on top, sideburns and the nape
+      })()), ID.hair, 'shell');
+      if (JOINTS && !TR && style !== 'mohawk' && style !== 'dreads') {   // v408: clumps break the smooth cap into hair: a fringe, tufts on top, sideburns and the nape
         const tuft = (x, y, z, rx, ry, c) => ellipsoid(R, vadd(hc, vmul(toView(V(x, y, z)), hr)), rx, ry, n => (n.y > 0.35 ? c : (n.y < -0.3 ? L.hairD : L.hair)), ID.hair);
         const bigHair = style === 'afro' || style === 'curly' || style === 'curlfade';
-        if (style === 'short' || style === 'slick') { [-0.52, -0.05, 0.46].forEach((x, i) => tuft(x, 0.86 - Math.abs(x) * 0.25, 0.32 + (i === 1 ? 0.1 : 0), 2.2, 1.7, i === 1 ? L.hairL : shade(L.hairL, -0.08))); tuft(0.15, 0.58, 0.84, 2.7, 1.2, L.hair); }
-        if (style === 'curly' || style === 'curlfade') [-0.6, -0.2, 0.25, 0.65].forEach((x, i) => tuft(x, 0.78 + (i % 2) * 0.1, 0.45 - Math.abs(x) * 0.25, 2.0, 1.9, i % 2 ? L.hairL : shade(L.hairL, -0.06)));
-        if (!bigHair && style !== 'buzz') [1, -1].forEach(sg => capsule(R, vadd(hc, vmul(toView(V(sg * 0.94, 0.12, 0.2)), hr)), vadd(hc, vmul(toView(V(sg * 0.9, -0.38, 0.32)), hr)), 1.0, 0.7, () => L.hairD, ID.hair));
+        if (style === 'short' || style === 'slick') { [-0.52, -0.05, 0.46].forEach((x, i) => tuft(x, 0.86 - Math.abs(x) * 0.25, 0.32 + (i === 1 ? 0.1 : 0), 2.2, 1.7, TR ? L.hair : i === 1 ? L.hairL : shade(L.hairL, -0.08))); tuft(0.15, 0.58, 0.84, 2.7, 1.2, L.hair); }
+        if (style === 'curly' || style === 'curlfade') [-0.6, -0.2, 0.25, 0.65].forEach((x, i) => tuft(x, 0.78 + (i % 2) * 0.1, 0.45 - Math.abs(x) * 0.25, 2.0, 1.9, TR ? L.hair : i % 2 ? L.hairL : shade(L.hairL, -0.06)));
+        if (!bigHair && style !== 'buzz' && !TR) [1, -1].forEach(sg => capsule(R, vadd(hc, vmul(toView(V(sg * 0.94, 0.12, 0.2)), hr)), vadd(hc, vmul(toView(V(sg * 0.9, -0.38, 0.32)), hr)), 1.0, 0.7, () => L.hairD, ID.hair));
         if (style !== 'buzz' && style !== 'fade' && style !== 'long') ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.2, -0.8)), hr)), hr * 0.6, 2.0, () => L.hair, ID.hair);   // hair down the back of the neck
+      }
+      if (TR) {                                                                                // v413: real locks on top of the cap, each one following the head the way that cut is combed
+        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = thick(n) + (up || 0); return vadd(hc, vmul(toView(V(n.x * (hr + t), n.y * (hry + t), n.z * (hr + t))), 1)); };
+        const tone = i => (i % 3 === 0 ? shade(L.hair, 0.06) : i % 3 === 1 ? L.hair : shade(L.hair, -0.12));
+        const comb = (dirs, w, c, sink) => { const N = 6, P = []; for (let i = 0; i <= N; i++) { const u = i / N * (dirs.length - 1), j = Math.min(dirs.length - 2, Math.floor(u)), k = u - j, e = i / N; P.push(at(vadd(vmul(vnorm(dirs[j]), 1 - k), vmul(vnorm(dirs[j + 1]), k)), (sink || 0) - 0.42 * w - 0.35 * e * e)); } for (let i = 0; i < N; i++) { const wa = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, i / N + 0.2))) * (1 - 0.45 * (i / N) ** 2), wb = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, (i + 1) / N + 0.2))) * (1 - 0.45 * ((i + 1) / N) ** 2); capsule(R, P[i], P[i + 1], wa, wb, () => c, ID.hair); } };   // a strand combed over the head: it follows the surface and sinks into it at the tip
+        const lock = (pts, w0, w1, c) => { for (let i = 0; i < pts.length - 1; i++) { const n = pts.length - 1; capsule(R, pts[i], pts[i + 1], mix(w0, w1, i / n), mix(w0, w1, (i + 1) / n), () => c, ID.hair); } };
+        if (style === 'curly' || style === 'curlfade' || style === 'afro') {                    // coils: many small rounds of different sizes, tight at the edge, loose on top
+          const N = style === 'afro' ? 84 : 74, lo = style === 'curlfade' ? 0.2 : 0.08;
+          for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 1.25, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (rr() - 0.5) * 0.5, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(), h = y - hairline(style, z); if (h < lo || (L.band && z > -0.2 && y < 0.66)) continue;
+            const sz = (style === 'afro' ? 1.0 : 0.85) + k * 0.4 + 0.2 * smo(0.2, 0.7, h); ellipsoid(R, at(V(x, y, z), -0.45 + k * 0.4), sz, sz * 0.94, () => tone(i), ID.hair); }
+        } else if (style === 'short' || style === 'fade') {                                    // textured crop: locks fan out of the crown and fall forward, uneven at the fringe
+          const n = 11, fr1 = style === 'fade' ? 0.7 : 0.58;
+          for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.78, j = rr() - 0.5, w = (style === 'fade' ? 0.85 : 1.0) * (1 - Math.abs(u) * 0.25), y1 = fr1 + 0.06 * j - Math.abs(u) * 0.1;
+            comb([V(x * 0.3, 0.95, -0.32), V(x * 0.8, 0.9, 0.3), V(x * 0.95 + 0.07, y1, 0.8 - Math.abs(u) * 0.28)], w, tone(i), 0.18); }
+          for (let i = 0; i < 7; i++) { const a = Math.PI * (0.62 + i / 6 * 0.76), j = rr(); comb([V(Math.sin(a) * 0.3, 0.95, Math.cos(a) * 0.3 - 0.1), V(Math.sin(a) * 0.9, 0.42 - j * 0.12, Math.cos(a) * 0.9)], 0.9, tone(i + 1)); }
+        } else if (style === 'slick' || style === 'bun' || style === 'long') {                 // combed back from the forehead; long hair falls behind the ears to the neck
+          const n = 11, up = style === 'slick' ? 0.15 : -0.15;
+          for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.8, j = rr() - 0.5, part = style === 'long' ? 0.12 * Math.sign(u || 1) : 0;
+            comb([V(x * 0.8, 0.62 - Math.abs(u) * 0.12, 0.74 - Math.abs(u) * 0.3), V(x * 0.95 + part, 0.95 - Math.abs(u) * 0.2, 0.2), V(x * 0.8 + part, 0.78 - Math.abs(u) * 0.25, -0.62), V(x * 0.6, 0.12, -0.95)], 0.95, tone(i), up); }
+          if (style === 'long') for (let i = 0; i < 11; i++) { const a = Math.PI * (0.52 + i / 10 * 0.96), sx = Math.sin(a), cz = Math.cos(a), j = rr(), P0 = V(sx * 0.93, 0.35, cz * 0.93);
+            const top = at(P0, -0.4), mid2 = vadd(hc, vmul(toView(V(sx * 1.1, -0.35, cz * 1.08)), hr)), tip = vadd(hc, vmul(toView(V(sx * 1.02, -0.95 - j * 0.3, cz * 1.05)), hr)); lock([top, mid2, tip], 1.35, 0.55, tone(i)); }
+        } else if (style === 'dreads') {                                                        // locs of different lengths from the crown over the sides and back
+          for (let i = 0; i < 15; i++) { const a = Math.PI * (0.4 + i / 14 * 1.2), sx = Math.sin(a), cz = Math.cos(a), j = rr(), ln = -0.55 - j * 0.55;
+            lock([at(V(sx * 0.35, 0.95, cz * 0.35), -0.3), at(V(sx * 0.85, 0.45, cz * 0.85), 0.1), vadd(hc, vmul(toView(V(sx * 1.14, -0.1, cz * 1.1)), hr)), vadd(hc, vmul(toView(V(sx * (1.12 + j * 0.06), ln, cz * 1.08)), hr))], 0.9, 0.62, tone(i)); }
+          for (let i = 0; i < 6; i++) { const x = (i / 5 - 0.5) * 1.1; lock([at(V(x * 0.4, 0.95, -0.2), -0.3), at(V(x * 0.9, 0.8, 0.45), 0.1), at(V(x * 1.05, 0.56, 0.78), 0.1)], 0.85, 0.6, tone(i)); }
+        }
       }
       if (style === 'bun') { ellipsoid(R, vadd(hc, vmul(toView(V(0, 0.95, -0.45)), hr)), 3.4, 3.1, () => L.hair, ID.hair); ellipsoid(R, vadd(hc, vmul(toView(V(0, 1.05, -0.4)), hr)), 2.0, 1.6, () => L.hairL, ID.hair); }   // top knot, seen from the front too
       if (style === 'mohawk') capsule(R, vadd(hc, vmul(toView(V(0, 0.95, 0.5)), hr)), vadd(hc, vmul(toView(V(0, 0.8, -0.7)), hr)), 1.7, 1.5, () => L.hairL, ID.hair);
-      if (style === 'dreads') [-0.7, -0.35, 0, 0.35, 0.7].forEach(x => capsule(R, vadd(hc, vmul(toView(V(x, 0.2, -0.78)), hr)), vadd(hc, vmul(toView(V(x * 1.15, -1.1, -0.72)), hr)), 1.5, 1.2, () => L.hair, ID.hair));
-      if (style === 'long') capsule(R, vadd(hc, vmul(toView(V(0, -0.1, -0.8)), hr)), vadd(hc, vmul(toView(V(0, -1.25, -0.6)), hr)), 4.0, 3.4, () => L.hair, ID.hair);
+      if (style === 'dreads' && !TR) [-0.7, -0.35, 0, 0.35, 0.7].forEach(x => capsule(R, vadd(hc, vmul(toView(V(x, 0.2, -0.78)), hr)), vadd(hc, vmul(toView(V(x * 1.15, -1.1, -0.72)), hr)), 1.5, 1.2, () => L.hair, ID.hair));
+      if (style === 'long' && !TR) capsule(R, vadd(hc, vmul(toView(V(0, -0.1, -0.8)), hr)), vadd(hc, vmul(toView(V(0, -1.25, -0.6)), hr)), 4.0, 3.4, () => L.hair, ID.hair);
     }
-    if (L.band) [-0.78, -0.4, 0, 0.4, 0.78].forEach(x => ellipsoid(R, vadd(hc, vmul(toView(V(x, 0.5 - Math.abs(x) * 0.12, Math.sqrt(Math.max(0.05, 1 - x * x - 0.25)))), hr * 1.01)), 1.5, 1.3, () => L.band, ID.hair));   // headband
-    if (L.full) ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.72, 0.5)), hr)), 4.4, 3.4, () => L.hairD, ID.hair);   // full beard
+    if (L.band && TR) { const bp = i => { const a = i / 14 * TAU, z = Math.cos(a), y = 0.42 + 0.12 * z; return vadd(hc, vmul(toView(vmul(vnorm(V(Math.sin(a), y, z)), 1.07)), hr)); }; for (let i = 0; i < 14; i++) capsule(R, bp(i), bp(i + 1), 0.95, 0.95, () => L.band, ID.hair); }   // v413: one band all the way round
+    else if (L.band) [-0.78, -0.4, 0, 0.4, 0.78].forEach(x => ellipsoid(R, vadd(hc, vmul(toView(V(x, 0.5 - Math.abs(x) * 0.12, Math.sqrt(Math.max(0.05, 1 - x * x - 0.25)))), hr * 1.01)), 1.5, 1.3, () => L.band, ID.hair));   // headband
+    if (L.full) ellipsoid(R, vadd(hc, vmul(toView(TR ? V(0, -0.74, 0.34) : V(0, -0.72, 0.5)), hr)), TR ? 3.7 : 4.4, TR ? 2.5 : 3.4, () => L.hairD, ID.hair);   // full beard
     [1, -1].forEach(sg => ellipsoid(R, vadd(hc, vmul(toView(V(sg * 0.98, -0.05, -0.08)), hr)), 1.25, 1.55, () => sk, ID.head));
     ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.14, 1)), hr)), FV.nrx, FV.nry * 1.15, () => sk, ID.head);
     if (HD && !(L.beard || L.full)) ellipsoid(R, vadd(J.neck, V(0, B.neck * 0.55, 0.35)), 2.0, 1.1, () => shade(sk, -0.2), ID.head);   // v264: the jaw's shadow on the neck
     if (HD) {                                                                                // v127 detail: jaw, shirt collar rib
-      ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.74, 0.5)), hr)), 2.9, 1.5, () => (L.beard ? L.hairD : sk), ID.head);
+      ellipsoid(R, vadd(hc, vmul(toView(TR ? V(0, -0.72, 0.36) : V(0, -0.74, 0.5)), hr)), 2.9, 1.5, () => (L.beard ? L.hairD : sk), ID.head);
       ellipsoid(R, vadd(J.neck, V(0, 0.2, 0.3)), 3.5, 1.3, () => L.trim, ID.body);
     }
 
@@ -1305,10 +1384,11 @@ window.RUT = window.RUT || {};
         if ((out !== 'side' || Math.abs(fc.x) < 0.5) && R.id[i + dir] === ID.head) put(i + dir, out === 'white' ? '#f5f5f0' : hex);
       }
     };
-    const fpx = hr * scale;                                                   // head radius in pixels: big heads (cards, close-ups) get a full face
+    if (TR && !TR.bake) return null;
+    const fpx = TR ? 64 : hr * scale;                                                   // head radius in pixels: big heads (cards, close-ups) get a full face
     if (fpx >= 7) {
       // v194 (JODIO: "more realistic faces with a mouth and details"): every feature is painted pixel by pixel on the visible face surface
-      const dot = (lx, ly, hex) => { const lz2 = 1 - lx * lx - ly * ly; if (lz2 <= 0.05) return; const n = toView(V(lx, ly, Math.sqrt(lz2)));
+      const dot = (lx, ly, hex) => { const lz2 = 1 - lx * lx - ly * ly; if (lz2 <= 0.05) return; if (TR) { if (lx * lx + ly * ly < 0.74) TR.face(lx, ly, hex); return; } const n = toView(V(lx, ly, Math.sqrt(lz2)));
         if (n.z < 0.12) return; const px = Math.floor(R.ox + (hc.x + n.x * hr) * scale), py = Math.floor(R.oy - (hc.y + n.y * hry) * scale);
         if (px < 0 || px >= R.W || py < 0 || py >= R.H) return; const i = py * R.W + px; if (R.id[i] === ID.head) put(i, hex); };
       const st = 0.6 / fpx, area = (x0, x1, y0, y1, fn) => { for (let y = y0; y <= y1; y += st) for (let x = x0; x <= x1; x += st) { const c = fn(x, y); if (c) dot(x, y, c); } };
@@ -1359,6 +1439,18 @@ window.RUT = window.RUT || {};
       stamp(V(0, -0.47, 0.88), anim === 'up' ? '#5a1a18' : '#8a3a30', 'side');
     }
     return R;
+  }
+
+  /** v413: hand every solid of the figure to `out` (js/figgl.js). `pose` overrides the animation, so poses can be blended. */
+  const numMix = (a, b, k) => { if (typeof b === 'number') return typeof a === 'number' ? a + (b - a) * k : b; if (!b || typeof b !== 'object') return b; const o = {}; for (const n in b) o[n] = numMix(a && a[n], b[n], k); if (a && typeof a === 'object') for (const n in a) if (!(n in b) && typeof a[n] === 'number') o[n] = a[n] * (1 - k); return o; };
+  function trace(L, out, anim, t, yaw, pose) {
+    const hd = HD, jt = JOINTS; HD = true; JOINTS = true; TR = out; trPose = pose || null;
+    try { renderFigure(L, anim || 'idle', t, yaw, !!L.gloves, 1); } finally { HD = hd; JOINTS = jt; TR = null; trPose = null; }
+  }
+  /** The pose of an animation at a continuous time (no frame steps). */
+  function poseAt(L, anim, t) {
+    const sv = L.r6 !== false ? Object.assign({}, B) : null; if (sv) Object.assign(B, R6B);
+    try { return motionPose(anim, t, !!L.gloves, L.star); } finally { if (sv) Object.assign(B, sv); }
   }
 
   /** Raster → canvas, with depth-edge lines between overlapping parts and the soft dark outline. */
@@ -1483,5 +1575,5 @@ window.RUT = window.RUT || {};
     return (figCache[key] = sprite(L, anim, t, yaw, 77 * 2.5 / BASE).toDataURL());   // v164: drawn at 2.5x so the card shows a smooth figure, not big pixels
   }
 
-  RUT.PixelArt = { setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
+  RUT.PixelArt = { trace, poseAt, mixPose: numMix, setHD: v => { HD = !!v; }, setPop: v => { POP = !!v; }, setJoints: v => { JOINTS = !!v; }, isPop: () => POP, isHD: () => HD, idleFor, BASE, CLUB_KITS, FRAMES, lookFor, sprite, cardFigure, shade, lum };
 })();
