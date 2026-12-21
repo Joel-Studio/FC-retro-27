@@ -1,5 +1,5 @@
 /* v251 (JODIO): GAMETRAITS. Like PlayStyles, but the player does them by himself in the right moment, with no button: 15 traits in 5 categories,
-   each with a red round logo and a normal and a plus (+) version. A card has as many Gametraits as PlayStyles+ it has (special cards) or 2/3 of that (plain gold cards), max 3.
+   each with a red round logo and a normal and a plus (+) version. A card has as many Gametraits as PlayStyles+ it has (special cards) or 2/3 of that (plain gold cards), max 3, of which at most 2 are Gametraits+ (v409).
    The engine runs them (engine.js gtStep); the card shows them on its right side (main.js cardHTML). */
 (function () {
   const CATS = [
@@ -26,31 +26,35 @@
   ];
   const BY = {}; LIST.forEach(t => { BY[t.k] = t; });
   const avg = (s, arr) => arr.reduce((a, k) => a + (s[k] || 55), 0) / arr.length;
+  const PLUS_MAX = 2;   // v409 (JODIO): no card carries more than 2 Gametraits+ (the rest show as normal Gametraits)
+  const capPlus = l => { let n = 0; return l.map(o => (o.lv > 1 ? (n++ < PLUS_MAX ? o : { k: o.k, lv: 1 }) : o)); };
   const special = c => !!(c.promo || c.cl || c.rarity === 'evo' || c.rarity === 'bdor' || c.rarity === 'icon' || c.potLg || c.award);
 
   /** The Gametraits of a card: [{k, lv}] lv 1 normal, 2 plus. Cached on the card. */
   /* v365: a Future Star's Gametraits are only the Gametrait+ evolutions he took (card.gtX, 4 at most) */
   function of(c) {
-    if (c && c.promo === 'fstar') { const pl = (c.gtX || []).filter(k => BY[k]).slice(0, 3), nm = (c.gtN || []).filter(k => BY[k] && pl.indexOf(k) < 0).slice(0, 2); return nm.map(k => ({ k, lv: 1 })).concat(pl.map(k => ({ k, lv: 2 }))); }
+    if (c && c.promo === 'fstar') { const pl = (c.gtX || []).filter(k => BY[k]).slice(0, PLUS_MAX), nm = (c.gtN || []).filter(k => BY[k] && pl.indexOf(k) < 0).slice(0, 2); return nm.map(k => ({ k, lv: 1 })).concat(pl.map(k => ({ k, lv: 2 }))); }
     return ofBase(c);
   }
   function ofBase(c) {
     if (!c || !c.sub) return [];
     if (c._gt && c._gt.r === c.rating && c._gt.n === (c.playStyles || []).length) return c._gt.l;
+    const pfty = c.promo === 'pfty';   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
     const n = (c.playStyles || []).filter(x => /\+$/.test(x)).length;
     let cnt = n ? (special(c) ? n : Math.ceil(n * 2 / 3)) : 0;
     if (c.rating >= 90 && c.promo !== 'fstar') cnt++;
-    cnt = Math.min(3, cnt);
+    cnt = Math.min(3, cnt); if (pfty) cnt = 2;
     const pos = c.position;
     const BIAS = { crash: 7, pincr: 5, shadow: 5, ghost: 4, lane: 3, switch: 2 };
     // v258: a repeat card (gtVar 1, 2) never reuses the Gametraits of its earlier versions
     const skip = new Set(); for (let v = 0; v < (c.gtVar || 0); v++) of(Object.assign({}, c, { gtVar: v, _gt: null })).forEach(o => skip.add(o.k));
     const cand = LIST.filter(t => t.pos.indexOf(pos) >= 0 && !skip.has(t.k)).map(t => ({ t, sc: avg(c.sub, t.stat) + (BIAS[t.k] || 0) + (c.id ? ((c.id.length * 7 + t.k.length * 3) % 5) * 0.3 : 0) })).sort((a, b) => b.sc - a.sc);
     const out = [];
-    for (const x of cand) { if (out.length >= cnt) break; if (x.sc < 60) continue; if (out.some(o => BY[o.k].cat === x.t.cat && out.length < 2 && BY[o.k].cat !== 'gk')) { /* spread over categories first */ continue; } out.push({ k: x.t.k, lv: c.rating >= 92 ? 2 : 1 }); }
-    for (const x of cand) { if (out.length >= cnt) break; if (x.sc >= 60 && !out.some(o => o.k === x.t.k)) out.push({ k: x.t.k, lv: c.rating >= 92 ? 2 : 1 }); }
-    c._gt = { r: c.rating, n: (c.playStyles || []).length, l: out };
-    return out;
+    for (const x of cand) { if (out.length >= cnt) break; if (x.sc < 60) continue; if (out.some(o => BY[o.k].cat === x.t.cat && out.length < 2 && BY[o.k].cat !== 'gk')) { /* spread over categories first */ continue; } out.push({ k: x.t.k, lv: pfty || c.rating >= 92 ? 2 : 1 }); }
+    for (const x of cand) { if (out.length >= cnt) break; if ((x.sc >= 60 || pfty) && !out.some(o => o.k === x.t.k)) out.push({ k: x.t.k, lv: pfty || c.rating >= 92 ? 2 : 1 }); }
+    const fin = capPlus(out);
+    c._gt = { r: c.rating, n: (c.playStyles || []).length, l: fin };
+    return fin;
   }
 
   /* ---- the red round logo (drawn once per symbol, cached) ---- */
@@ -89,5 +93,5 @@
   const url = (k, plus) => { const key = k + (plus ? '+' : ''); return urls[key] || (urls[key] = canvas(k, plus).toDataURL()); };
 
   window.RUT = window.RUT || {};
-  RUT.GT = { LIST, BY, CATS, of, canvas, url };
+  RUT.GT = { LIST, BY, CATS, of, canvas, url, PLUS_MAX };
 })();

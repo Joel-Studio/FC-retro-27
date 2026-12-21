@@ -1,0 +1,193 @@
+/* v409 (JODIO): PLAYERS OF THE YEAR — the seven pack opening scenes and the PFTY walkout.
+   Every PFTY pack has its own scene (def.anim): storm, eclipse, arcade, warp, crystal, vortex, nova. Each is a 2D canvas world with a real
+   3D pack (CSS) moving through it, about 7 s, with a burst at the end. Click once to jump to the burst, again to skip.
+   A PFTY card in the pack gets the PFTY walkout: nation, position, club, then the 3D card spins in with its outside VFX. */
+(function () {
+  'use strict';
+  window.RUT = window.RUT || {};
+  const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const clamp01 = x => Math.max(0, Math.min(1, x)), ease = x => 1 - Math.pow(1 - clamp01(x), 3), easeIn = x => clamp01(x) * clamp01(x);
+  const lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  /* ------------------------------------------------------------ shared drawing */
+  function bolt(g, x1, y1, x2, y2, disp, depth, out) {   // midpoint-displacement lightning, returns the points
+    if (depth <= 0) { out.push([x2, y2]); return out; }
+    const mx = (x1 + x2) / 2 + rnd(-disp, disp), my = (y1 + y2) / 2 + rnd(-disp, disp) * 0.4;
+    bolt(g, x1, y1, mx, my, disp / 2, depth - 1, out); bolt(g, mx, my, x2, y2, disp / 2, depth - 1, out); return out;
+  }
+  function strokeBolt(g, pts, x0, y0, w, col, glow) {
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.shadowColor = glow; g.shadowBlur = w * 8;
+    [[w * 3.2, glow, 0.35], [w, col, 1]].forEach(([lw, c, a]) => { g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); pts.forEach(p => g.lineTo(p[0], p[1])); g.stroke(); });
+    g.restore();
+  }
+  function lightning(g, x1, y1, x2, y2, w, col, glow, branches) {
+    const pts = bolt(g, x1, y1, x2, y2, Math.hypot(x2 - x1, y2 - y1) * 0.28, 7, []); strokeBolt(g, pts, x1, y1, w, col, glow);
+    for (let b = 0; b < (branches || 0); b++) { const p = pts[Math.floor(rnd(2, pts.length - 3))]; if (!p) continue; const a = Math.atan2(y2 - y1, x2 - x1) + rnd(-0.9, 0.9), L = rnd(40, 140); const bp = bolt(g, p[0], p[1], p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L, L * 0.3, 5, []); strokeBolt(g, bp, p[0], p[1], w * 0.5, col, glow); }
+    return pts;
+  }
+  function glowDot(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a == null ? 1 : a; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
+  function ring(g, x, y, r, w, col, a) { g.save(); g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.shadowColor = col; g.shadowBlur = w * 4; g.beginPath(); g.arc(x, y, Math.max(0.1, r), 0, 6.283); g.stroke(); g.restore(); }
+  function stars(n, W, H) { return Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: rnd(0.4, 1.8), tw: rnd(0, 6.28) })); }
+
+  /* ------------------------------------------------------------ the seven scenes */
+  // Each: init(W, H) -> state; frame(g, t, W, H, s, P) draws the world and sets P (pack pose: x, y, s, rx, ry, rz, o, glow). BURST = time of the burst. Ends at DUR.
+  const SCENES = {
+    storm: { title: 'STORM THRONE', sub: 'GUARANTEED PLAYERS OF THE YEAR', BURST: 5.2, DUR: 7.0, col: '#9fd4ff',
+      init: (W, H) => ({ clouds: Array.from({ length: 26 }, () => ({ x: rnd(-0.2, 1.2) * W, y: rnd(0, 0.42) * H, r: rnd(80, 220), v: rnd(6, 22) })), rain: Array.from({ length: 220 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: rnd(700, 1100) })), next: 0.6, strikes: [] }),
+      frame(g, t, W, H, s, P, dt) {
+        const flash = s.strikes.reduce((a, k) => Math.max(a, 1 - (t - k.t) * 5), 0);
+        g.fillStyle = `rgb(${4 + flash * 40},${10 + flash * 60},${28 + flash * 90})`; g.fillRect(0, 0, W, H);
+        s.clouds.forEach(c => { c.x += c.v * dt; if (c.x - c.r > W) c.x = -c.r; glowDot(g, c.x, c.y, c.r, `rgba(${40 + flash * 120},${60 + flash * 140},${110 + flash * 140},0.55)`); });
+        g.strokeStyle = 'rgba(160,200,255,.35)'; g.lineWidth = 1; g.beginPath(); s.rain.forEach(d => { d.y += d.v * dt; d.x -= d.v * 0.18 * dt; if (d.y > H) { d.y = -20; d.x = Math.random() * W * 1.2; } g.moveTo(d.x, d.y); g.lineTo(d.x + 4, d.y - 18); }); g.stroke();
+        const cx = W / 2, floor = H * 0.8;   // throne: a glowing dais
+        g.save(); g.translate(cx, floor); g.scale(1, 0.28); ring(g, 0, 0, 160 + Math.sin(t * 3) * 6, 6, '#4fb4ff', 0.8); ring(g, 0, 0, 110, 3, '#d6f0ff', 0.6); g.restore();
+        if (t > s.next && t < s.BURST - 0.2) { s.next = t + rnd(0.35, 0.8) * (1 - t / 7); s.strikes.push({ t, x: cx + rnd(-W * 0.4, W * 0.4) }); }
+        s.strikes = s.strikes.filter(k => t - k.t < 0.22); s.strikes.forEach(k => lightning(g, k.x + rnd(-40, 40), -10, k.x + rnd(-120, 120), floor - rnd(0, 200), 2.2, '#f0f9ff', '#4fb4ff', 2));
+        const land = ease(t / 2.4); P.x = cx; P.y = lerp(-H * 0.5, H * 0.46, land) + Math.sin(t * 2) * 6; P.s = 1; P.ry = (1 - land) * 540 + Math.sin(t * 1.3) * 14; P.rx = 8; P.glow = 0.4 + flash;
+        if (t >= s.BURST) { const u = t - s.BURST; if (u < 0.3) lightning(g, cx, -10, cx, H * 0.46, 7, '#ffffff', '#7cc8ff', 6); ring(g, cx, H * 0.46, u * 1400, 10 * (1 - clamp01(u)), '#d6f0ff', 1 - clamp01(u * 1.2)); P.s = 1 + u * 0.6; P.o = 1 - clamp01(u * 2.5); }
+      } },
+    eclipse: { title: 'ECLIPSE', sub: 'GUARANTEED FEATURED PFTY', BURST: 5.4, DUR: 7.2, col: '#ffd84a',
+      init: (W, H) => ({ st: stars(260, W, H) }),
+      frame(g, t, W, H, s, P) {
+        g.fillStyle = '#01030c'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.42, R = Math.min(W, H) * 0.17;
+        s.st.forEach(p => { g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + p.tw)); g.fillStyle = '#cfe3ff'; g.fillRect(p.x, p.y, p.r, p.r); }); g.globalAlpha = 1;
+        const cover = ease((t - 0.4) / 3.4);   // the moon slides over the sun
+        glowDot(g, cx, cy, R * (2.2 + cover * 2.2), `rgba(255,216,74,${0.35 + cover * 0.25})`);
+        g.save(); g.translate(cx, cy); g.rotate(t * 0.25); for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, L = R * (1.25 + cover * (0.6 + 0.5 * Math.sin(i * 7.3 + t * 2))); g.strokeStyle = `rgba(255,${200 + (i % 3) * 18},120,${0.15 + cover * 0.35})`; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.cos(a) * R, Math.sin(a) * R); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.stroke(); } g.restore();
+        g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill();
+        g.fillStyle = '#020614'; g.beginPath(); g.arc(cx + lerp(R * 2.4, 0, cover), cy + lerp(-R * 0.4, 0, cover), R * 1.01, 0, 6.283); g.fill();
+        if (cover > 0.97 && t < s.BURST) { const a = Math.sin(t * 9) * 0.5 + 0.5; glowDot(g, cx + R * 0.7, cy - R * 0.7, R * 0.5, 'rgba(255,255,255,1)', a); ring(g, cx, cy, R * 1.02, 3, '#ffe9a8', 0.9); }
+        const rise = ease((t - 2.2) / 2.4); P.x = cx; P.y = lerp(cy + R * 0.2, H * 0.5, rise); P.s = lerp(0.2, 1, rise); P.o = clamp01((t - 2.2) * 2); P.ry = Math.sin(t * 1.1) * 22 + (1 - rise) * 360; P.rx = 6; P.glow = 0.5 * rise;
+        if (t >= s.BURST) { const u = t - s.BURST; glowDot(g, cx, cy, R * (2 + u * 16), `rgba(255,236,170,${1 - clamp01(u * 0.9)})`); for (let k = 0; k < 3; k++) ring(g, cx, cy, u * (900 + k * 300), 8 - k * 2, k === 1 ? '#4fb4ff' : '#ffd84a', 1 - clamp01(u * 1.1)); P.s = 1 + u * 0.5; P.o = 1 - clamp01(u * 2.5); }
+      } },
+    arcade: { title: 'INSERT COIN', sub: 'PFTY ARCADE PACK', BURST: 4.9, DUR: 6.6, col: '#3fd0ff', pixel: true,
+      init: () => ({ bits: [] }),
+      frame(g, t, W, H, s, P) {
+        g.fillStyle = '#020a2a'; g.fillRect(0, 0, W, H); const cx = W / 2, hz = H * 0.62;
+        g.strokeStyle = 'rgba(63,208,255,.5)'; g.lineWidth = 2; for (let i = 0; i < 18; i++) { const y = hz + Math.pow((i + (t * 2) % 1) / 18, 2) * (H - hz); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+        for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(cx + i * 30, hz); g.lineTo(cx + i * 240, H); g.stroke(); }
+        g.font = `${Math.round(Math.min(W, H) * 0.035)}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.fillStyle = '#ffd84a';
+        if (t < 1.6 && Math.floor(t * 3) % 2 === 0) g.fillText('INSERT COIN', cx, H * 0.2);
+        if (t < 1.4) { const cyc = lerp(H * 0.05, H * 0.38, easeIn(t / 1.4)); g.fillStyle = '#ffd84a'; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= 10) g.fillRect(cx + x * 6, cyc + y * 6, 6, 6); }
+        if (t >= 1.4 && t < 3.6) { const n = 3 - Math.floor((t - 1.4) / 0.73); g.save(); g.font = `${Math.round(Math.min(W, H) * 0.2)}px "Press Start 2P", monospace`; g.fillStyle = '#3fd0ff'; g.shadowColor = '#3fd0ff'; g.shadowBlur = 30; g.fillText(String(Math.max(1, n)), cx, H * 0.4); g.restore(); }
+        const show = clamp01((t - 3.4) / 1.2), px = Math.max(1, Math.round(28 * (1 - show)));   // the pack 'pixelates in'
+        P.x = cx; P.y = H * 0.46; P.s = 1; P.o = show > 0 ? 1 : 0; P.pixel = px; P.ry = Math.sin(t * 2) * 10; P.rx = 4; P.glow = 0.3;
+        if (t >= s.BURST) { const u = t - s.BURST; if (!s.bits.length) for (let i = 0; i < 160; i++) s.bits.push({ a: rnd(0, 6.28), v: rnd(200, 900), c: ['#3fd0ff', '#ffd84a', '#fff', '#4f7dff'][i % 4], z: rnd(4, 12) });
+          s.bits.forEach(b => { const d = b.v * u; g.fillStyle = b.c; g.globalAlpha = 1 - clamp01(u * 0.9); g.fillRect(cx + Math.cos(b.a) * d, H * 0.46 + Math.sin(b.a) * d + u * u * 300, b.z, b.z); }); g.globalAlpha = 1; P.o = 1 - clamp01(u * 3); }
+        g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);   // CRT scanlines
+      } },
+    warp: { title: 'HYPERWARP', sub: 'PFTY HYPERWARP PACK', BURST: 5.0, DUR: 6.8, col: '#9fd4ff',
+      init: () => ({ st: Array.from({ length: 420 }, () => ({ a: rnd(0, 6.283), z: rnd(0.05, 1), h: rnd(190, 230) })) }),
+      frame(g, t, W, H, s, P, dt) {
+        g.fillStyle = 'rgba(1,4,15,.35)'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.46, sp = 0.15 + easeIn(t / s.BURST) * 2.6, rev = t >= s.BURST;
+        s.st.forEach(p => { const z0 = p.z; p.z -= (rev ? -sp * 2 : sp) * dt; if (p.z < 0.02) p.z = 1; if (p.z > 1) p.z = 0.02; const r0 = 40 / z0, r1 = 40 / p.z, k = Math.min(W, H) / 400;
+          g.strokeStyle = `hsla(${p.h},100%,${70 + 30 * (1 - p.z)}%,${1 - p.z})`; g.lineWidth = (1 - p.z) * 3; g.beginPath(); g.moveTo(cx + Math.cos(p.a) * r0 * k, cy + Math.sin(p.a) * r0 * k); g.lineTo(cx + Math.cos(p.a) * r1 * k, cy + Math.sin(p.a) * r1 * k); g.stroke(); });
+        for (let i = 0; i < 5; i++) { const u = ((t * sp * 0.6 + i / 5) % 1); ring(g, cx, cy, Math.pow(u, 2) * Math.max(W, H), 2 + u * 6, '#4fb4ff', (1 - u) * 0.5); }
+        const fly = ease((t - 1) / 3.2); P.x = cx; P.y = cy; P.s = lerp(0.05, 1, fly); P.o = clamp01((t - 1) * 3); P.rz = (1 - fly) * 200; P.ry = Math.sin(t * 3) * 8; P.rx = 6; P.glow = 0.3 + sp * 0.2;
+        if (rev) { const u = t - s.BURST; glowDot(g, cx, cy, 80 + u * 900, `rgba(214,240,255,${1 - clamp01(u)})`); P.s = 1 + u * 0.8; P.o = 1 - clamp01(u * 2.5); }
+      } },
+    crystal: { title: 'CRYSTAL', sub: 'PFTY CRYSTAL PACK', BURST: 5.0, DUR: 6.9, col: '#bff3ff',
+      init: (W, H) => { const cx = W / 2, cy = H * 0.46, R = Math.min(W, H) * 0.32, sh = []; for (let i = 0; i < 22; i++) { const a0 = i / 22 * 6.283, a1 = (i + 1) / 22 * 6.283, r0 = R * rnd(0.8, 1.15), r1 = R * rnd(0.8, 1.15); sh.push({ pts: [[cx, cy], [cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0 * 1.3], [cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1 * 1.3]], a: (a0 + a1) / 2, v: rnd(300, 800), sp: rnd(-6, 6) }); }
+        return { sh, cracks: Array.from({ length: 9 }, () => ({ a: rnd(0, 6.283), pts: [] })), cx, cy, R }; },
+      frame(g, t, W, H, s, P) {
+        const bg = g.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, Math.max(W, H) * 0.7); bg.addColorStop(0, '#0b2a6b'); bg.addColorStop(1, '#01040f'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        P.x = s.cx; P.y = s.cy; P.s = 0.9; P.ry = Math.sin(t * 0.8) * 18; P.rx = 5; P.glow = 0.4; P.o = 1;
+        const u = t - s.BURST;
+        s.sh.forEach((q, i) => { const off = u > 0 ? q.v * u : 0, dy = u > 0 ? 500 * u * u : 0, rot = u > 0 ? q.sp * u : 0; g.save(); g.translate(Math.cos(q.a) * off, Math.sin(q.a) * off + dy);
+          const mx = (q.pts[1][0] + q.pts[2][0]) / 2, my = (q.pts[1][1] + q.pts[2][1]) / 2; g.translate(mx, my); g.rotate(rot); g.translate(-mx, -my);
+          g.globalAlpha = u > 0 ? 1 - clamp01(u * 0.8) : 0.55; const gr = g.createLinearGradient(q.pts[1][0], q.pts[1][1], q.pts[0][0], q.pts[0][1]); gr.addColorStop(0, 'rgba(191,243,255,.55)'); gr.addColorStop(1, 'rgba(79,180,255,.08)'); g.fillStyle = gr; g.strokeStyle = 'rgba(230,250,255,.8)'; g.lineWidth = 1.5;
+          g.beginPath(); q.pts.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); g.stroke(); g.restore(); });
+        g.globalAlpha = 1;
+        if (u < 0) { const grow = clamp01((t - 1.5) / 3.3); s.cracks.forEach(c => { while (c.pts.length < grow * 14) { const L = c.pts.length ? c.pts[c.pts.length - 1] : [s.cx, s.cy]; c.a += rnd(-0.5, 0.5); c.pts.push([L[0] + Math.cos(c.a) * s.R / 12, L[1] + Math.sin(c.a) * s.R / 12 * 1.3]); }
+            g.strokeStyle = '#ffffff'; g.shadowColor = '#7cf'; g.shadowBlur = 12; g.lineWidth = 2; g.beginPath(); g.moveTo(s.cx, s.cy); c.pts.forEach(p => g.lineTo(p[0], p[1])); g.stroke(); g.shadowBlur = 0; });
+          for (let k = 0; k < 4; k++) { const a = t * 1.7 + k * 1.6; glowDot(g, s.cx + Math.cos(a) * s.R * 0.8, s.cy + Math.sin(a * 1.3) * s.R, 26, 'rgba(255,255,255,.9)', 0.5 + 0.5 * Math.sin(t * 6 + k)); } }
+        else { glowDot(g, s.cx, s.cy, 60 + u * 700, `rgba(191,243,255,${1 - clamp01(u * 1.2)})`); P.s = 0.9 + u * 0.6; P.o = 1 - clamp01(u * 2.5); }
+      } },
+    vortex: { title: 'VORTEX', sub: 'PFTY VORTEX PACK', BURST: 5.2, DUR: 7.0, col: '#7c8bff',
+      init: () => ({ p: Array.from({ length: 700 }, () => ({ a: rnd(0, 6.283), r: rnd(0.05, 1), h: rnd(-1, 1), sp: rnd(0.6, 1.6), c: Math.random() < 0.7 ? '#4fb4ff' : Math.random() < 0.5 ? '#d6f0ff' : '#7c8bff' })) }),
+      frame(g, t, W, H, s, P) {
+        g.fillStyle = 'rgba(2,6,20,.28)'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.46, M = Math.min(W, H) * 0.55, pull = clamp01((t - 2.6) / 2.6), u = t - s.BURST;
+        s.p.forEach(q => { q.a += q.sp * (0.02 + pull * 0.09) / Math.max(0.15, q.r); const rr = (u > 0 ? q.r * (1 + u * 3) : q.r * (1 - pull * 0.85)) * M, x = cx + Math.cos(q.a) * rr, y = cy + Math.sin(q.a) * rr * 0.38 + q.h * M * 0.5 * (1 - pull * 0.8);
+          g.fillStyle = q.c; g.globalAlpha = u > 0 ? 1 - clamp01(u) : 0.85; g.fillRect(x, y, 2.2, 2.2); }); g.globalAlpha = 1;
+        for (let k = 0; k < 3; k++) { g.save(); g.translate(cx, cy); g.rotate(t * (2 + k) + k * 2); g.scale(1, 0.38); g.strokeStyle = ['#4fb4ff', '#d6f0ff', '#7c8bff'][k]; g.globalAlpha = 0.5; g.lineWidth = 3; g.beginPath(); for (let a = 0; a < 9; a += 0.1) { const r = M * (1 - pull * 0.8) * (a / 9); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); g.restore(); }
+        P.x = cx; P.y = cy - pull * 20; P.s = 0.6 + pull * 0.4; P.o = clamp01(t * 2); P.ry = t * t * 60; P.rx = 8; P.glow = 0.3 + pull;
+        if (u > 0) { ring(g, cx, cy, u * 1500, 12 * (1 - clamp01(u)), '#d6f0ff', 1 - clamp01(u)); glowDot(g, cx, cy, 90 + u * 800, `rgba(124,139,255,${1 - clamp01(u)})`); P.ry = 0; P.s = 1 + u * 0.7; P.o = 1 - clamp01(u * 2.5); }
+      } },
+    nova: { title: 'SUPERNOVA', sub: 'PFTY SUPERNOVA PACK', BURST: 5.4, DUR: 7.3, col: '#ffb46a',
+      init: () => ({ p: Array.from({ length: 520 }, () => ({ a: rnd(0, 6.283), r: rnd(0.4, 1.4), v: rnd(0.4, 1.2) })), shells: [0, 0.18, 0.4] }),
+      frame(g, t, W, H, s, P) {
+        g.fillStyle = 'rgba(3,2,10,.35)'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.44, M = Math.max(W, H) * 0.6, u = t - s.BURST, implode = clamp01(t / s.BURST);
+        const Rs = Math.min(W, H) * (0.12 + Math.sin(t * 7) * 0.006 * implode) * (1 - easeIn(implode) * 0.85);
+        if (u < 0) { s.p.forEach(q => { const r = q.r * M * (1 - easeIn(implode * q.v)), x = cx + Math.cos(q.a + t * 0.4) * r, y = cy + Math.sin(q.a + t * 0.4) * r * 0.8; g.fillStyle = `rgba(255,${180 + q.v * 60},${120 + q.v * 100},.9)`; g.fillRect(x, y, 2, 2); });
+          glowDot(g, cx, cy, Rs * 3.2, 'rgba(255,170,80,.75)'); glowDot(g, cx, cy, Rs * 1.6, 'rgba(255,240,200,1)'); g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(cx, cy, Math.max(2, Rs * 0.7), 0, 6.283); g.fill(); }
+        else { s.shells.forEach((d, k) => { const uu = u - d; if (uu < 0) return; const r = uu * M * 1.4; glowDot(g, cx, cy, r, ['rgba(255,230,170,', 'rgba(79,180,255,', 'rgba(255,120,80,'][k] + (1 - clamp01(uu * 0.8)) + ')', 0.8); ring(g, cx, cy, r * 0.8, 6, ['#ffe0a0', '#4fb4ff', '#ff8a5a'][k], 1 - clamp01(uu)); });
+          s.p.forEach(q => { const r = u * q.v * M * 1.6, x = cx + Math.cos(q.a) * r, y = cy + Math.sin(q.a) * r * 0.8; g.fillStyle = '#fff2d8'; g.globalAlpha = 1 - clamp01(u * 0.8); g.fillRect(x, y, 2.5, 2.5); }); g.globalAlpha = 1; }
+        P.x = cx; P.y = H * 0.48; const app = ease((t - 2.4) / 2); P.s = lerp(0.3, 1, app); P.o = u < 0 ? app : 1 - clamp01(u * 2.5); P.ry = Math.sin(t * 1.4) * 18 + (1 - app) * 180; P.rx = 6; P.glow = implode;
+        if (u > 0) P.s = 1 + u * 0.6;
+      } },
+  };
+
+  /* ------------------------------------------------------------ the pack face */
+  function packFace(def, sc) {
+    return `<div class="pfp-face"><div class="pfp-foil"></div><div class="pfp-top">PLAYERS OF THE YEAR</div><div class="pfp-logo">PFTY</div><div class="pfp-bolt"></div>
+      <div class="pfp-name">${esc(def.name.replace(/^PFTY /, '').toUpperCase())}</div><div class="pfp-sub">${def.pfty && def.pfty.chance >= 1 ? 'GUARANTEED' : Math.round(def.pfty.chance * 100) + '% PFTY'} · ${def.count} ITEMS</div></div><div class="pfp-back"></div>`;
+  }
+
+  /** Play the opening scene of a PFTY pack, then done(). */
+  function packFX(def, done) {
+    const sc = SCENES[def.anim] || SCENES.storm, el = document.createElement('div');
+    el.className = 'pfo pfo-' + (def.anim || 'storm');
+    el.innerHTML = `<canvas></canvas><div class="pfo-cap"><b>${esc(sc.title)}</b><i>${esc(sc.sub)}</i></div><div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${packFace(def, sc)}</div></div><div class="pfo-flash"></div><div class="pfo-skip">click to skip</div>`;
+    document.body.appendChild(el);
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5);
+    let W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const pk = el.querySelector('.pfo-pk'), pfp = el.querySelector('.pfp'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap');
+    const s = sc.init(W, H); s.BURST = sc.BURST;
+    let t = reduce() ? sc.BURST : 0, last = performance.now(), raf = 0, ended = false;
+    const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
+    el.addEventListener('click', () => { if (t < sc.BURST) t = sc.BURST; else end(); });
+    const loop = () => {
+      if (ended) return; raf = requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.RUT_PFX_HOLD) t += dt;
+      const P = { x: W / 2, y: H / 2, s: 1, rx: 0, ry: 0, rz: 0, o: 1, glow: 0.3, pixel: 1 };
+      try { sc.frame(g, t, W, H, s, P, dt); } catch (e) { if (window.console) console.warn('PFTY scene', e); end(); return; }
+      pk.style.transform = `translate(${P.x}px, ${P.y}px) translate(-50%,-50%) scale(${P.s}) rotateX(${P.rx}deg) rotateY(${P.ry}deg) rotateZ(${P.rz || 0}deg)`;
+      pk.style.opacity = P.o; pfp.style.setProperty('--glow', P.glow); pfp.style.filter = P.pixel > 1 ? `blur(${P.pixel / 6}px) contrast(1.4)` : '';
+      cap.style.opacity = clamp01(t * 1.5) * (1 - clamp01((t - sc.BURST + 0.6) * 2));
+      flash.style.opacity = t >= sc.BURST ? Math.max(0, 1 - (t - sc.BURST) * 1.6) : 0;
+      if (t >= sc.DUR) end();
+    };
+    loop();
+  }
+
+  /* ------------------------------------------------------------ PFTY walkout */
+  /** res.best is the PFTY card. cardHTML is main.js's card drawer. done() opens the pack contents. */
+  function walkout(res, cardHTML, done) {
+    const c = res.best, el = document.createElement('div'); el.className = 'pfo pfo-wo';
+    const club = (c.club || '').toUpperCase(), clues = [['NATION', c.nation || ''], ['POSITION', c.position], ['CLUB', club]];
+    el.innerHTML = `<canvas></canvas><div class="pfw-title">PLAYERS OF THE YEAR</div><div class="pfw-clue"><i></i><b></b></div>
+      <div class="pfw-stage"><div class="pfw-spin">${cardHTML(c, { tag: c.pftyCeleb || '' })}</div></div><div class="pfw-name"></div><div class="pfo-flash"></div><div class="pfo-skip">click to continue</div>`;
+    document.body.appendChild(el);
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), W = innerWidth, H = innerHeight, dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const clue = el.querySelector('.pfw-clue'), stage = el.querySelector('.pfw-stage'), spin = el.querySelector('.pfw-spin'), name = el.querySelector('.pfw-name'), flash = el.querySelector('.pfo-flash');
+    const REV = 4.6; let t = reduce() ? REV : 0, last = performance.now(), raf = 0, ended = false, strikes = [], next = 0.3, ci = -1;
+    const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
+    el.addEventListener('click', () => { if (t < REV) t = REV; else end(); });
+    const loop = () => {
+      if (ended) return; raf = requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.RUT_PFX_HOLD) t += dt;
+      g.fillStyle = 'rgba(1,4,16,.4)'; g.fillRect(0, 0, W, H); const cx = W / 2, cy = H * 0.47;
+      for (let i = 0; i < 4; i++) ring(g, cx, cy, ((t * 160 + i * 120) % 520), 2, '#4fb4ff', 0.25);
+      if (t > next) { next = t + rnd(0.18, 0.5); strikes.push({ t, a: rnd(0, 6.283) }); }
+      strikes = strikes.filter(k => t - k.t < 0.16); strikes.forEach(k => lightning(g, cx + Math.cos(k.a) * W, cy + Math.sin(k.a) * H, cx + Math.cos(k.a) * 140, cy + Math.sin(k.a) * 180, 2, '#f0f9ff', '#4fb4ff', 1));
+      const k = Math.min(2, Math.floor(t / 1.4)); if (t < REV && k !== ci) { ci = k; clue.querySelector('i').textContent = clues[k][0]; clue.querySelector('b').textContent = clues[k][1]; clue.classList.remove('on'); void clue.offsetWidth; clue.classList.add('on'); }
+      if (t >= REV) { clue.style.opacity = 0; const u = t - REV; stage.classList.add('on'); spin.style.transform = `rotateY(${(1 - ease(u / 1.4)) * 900}deg) scale(${lerp(0.2, 1, ease(u / 0.9))})`; flash.style.opacity = Math.max(0, 1 - u * 2.2);
+        if (u > 1.2) { name.textContent = c.name.toUpperCase() + ' · ' + c.rating; name.classList.add('on'); }
+        if (u < 1) for (let q = 0; q < 2; q++) lightning(g, cx + rnd(-W / 2, W / 2), -10, cx + rnd(-80, 80), cy, 3, '#ffffff', '#7cc8ff', 3); }
+    };
+    loop();
+  }
+
+  RUT.PFTY = { packFX, walkout, SCENES };
+})();

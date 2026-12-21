@@ -105,9 +105,10 @@
       ${style ? `<div class="c-style" title="${esc(style.name)}">${esc(style.icon)}</div>` : ''}
       ${!o.mini && RUT.GT && RUT.GT.of(c).length ? `<div class="c-gt">${RUT.GT.of(c).map(g => `<span class="gt" title="${esc(RUT.GT.BY[g.k].name + (g.lv > 1 ? '+' : ''))}"><img src="${RUT.GT.url(g.k, g.lv > 1)}" alt="" draggable="false"></span>`).join('')}</div>` : ''}${!o.mini && RUT.PSIcon && c.playStyles && c.playStyles.some(n => /\+$/.test(n)) ? `<div class="c-ps">${c.playStyles.filter(n => /\+$/.test(n)).slice(0, 4).map(n => `<span class="ps gold" title="${esc(n)}"><img src="${RUT.PSIcon.url(n, true, frameOf(c) === 'cl' ? 'clpromo' : frameOf(c))}" alt="" draggable="false"></span>`).join('')}</div>` : ''}
       ${o.tag ? `<div class="c-tag">${esc(o.tag)}</div>` : ''}${o.offpos ? '<div class="offpos">OUT OF POS</div>' : ''}${chem}
-    </div>${C3D_LAYERS}${c.promo === 'toty' || c.promo === 'tots' ? C3D_GHOST : ''}</div>`;
+    </div>${C3D_LAYERS}${c.promo === 'toty' || c.promo === 'tots' ? C3D_GHOST : ''}${c.promo === 'pfty' && !o.mini ? PFTY_VFX : ''}</div>`;
   }
-  const C3D_LAYERS = '<i class="c3l"></i>'.repeat(8) + '<b class="c3d-back"></b>', C3D_GHOST = '<b class="c3d-ghost"></b>';   // v258: Team of the Year / Season cards also carry a faint second slab behind the front one
+  const C3D_LAYERS = '<i class="c3l"></i>'.repeat(8) + '<b class="c3d-back"></b>', C3D_GHOST = '<b class="c3d-ghost"></b>';
+  const PFTY_VFX = '<b class="pfv pfv-aura"></b><b class="pfv pfv-ring"></b><b class="pfv pfv-bolt l"></b><b class="pfv pfv-bolt r"></b><b class="pfv pfv-sp s1"></b><b class="pfv pfv-sp s2"></b><b class="pfv pfv-sp s3"></b><b class="pfv pfv-sp s4"></b>';   // v409: Players of the Year VFX outside the card (css/pfty.css)   // v258: Team of the Year / Season cards also carry a faint second slab behind the front one
 
   /** Poster backdrop: a strong colour opposite the shirt on the colour wheel, so the pixel figure pops (like the reference art). */
   const bgCache = {};
@@ -3277,7 +3278,7 @@
     const groups = [['st', 'Striker'], ['wg', 'Winger'], ['am', 'Playmaker'], ['cm', 'Midfielder'], ['fb', 'Full-back'], ['cb', 'Defender']];
     const body = groups.map(([k, nm]) => `<div class="px mt"><h3>${nm}</h3><div class="grid cols-3">${Evo.EVOS.filter(e => e.group === k).map(e => { const b = e.boosts; return `<div class="px"><h3>${esc(e.name)}</h3><div style="font-size:8px">Cost: <span class="${e.cost ? 'gold' : 'good'}">${e.cost ? fmt(e.cost) + ' coins' : 'Free'}</span></div><div style="font-size:8px">${e.objectives.map(o => '&bull; ' + esc(o.label)).join('<br>')}</div><div style="font-size:8px" class="mt good">+${b.rating} OVR (max his potential) &middot; ${Object.entries(b.face).map(([x, v]) => '+' + v + ' ' + x.toUpperCase()).join(' ')}${b.ps.length ? ' &middot; ' + b.ps.join(', ') : ''}</div><button class="btn sm y mt" data-act="evo-pick" data-id="${e.id}">Choose player</button></div>`; }).join('')}</div></div>`).join('');
     const sp = k => `<div class="grid cols-3">${Evo.EVOS.filter(e => e.kind === k).map(e => `<div class="px"><h3>${esc(e.name)}</h3><div style="font-size:8px">Cost: <span class="gold">${fmt(e.cost)} coins</span></div><div style="font-size:8px">${e.objectives.map(o => '&bull; ' + esc(o.label)).join('<br>')}</div><div style="font-size:8px;opacity:.7">${esc(e.eligText)}</div><button class="btn sm y mt" data-act="evo-pick" data-id="${e.id}">Choose player</button></div>`).join('')}</div>`;
-    const special = `<div class="px mt"><h3>PlayStyle+ evolutions (up to 3 per player)</h3>${sp('ps')}</div><div class="px mt"><h3>Gametrait+ evolutions (up to 3 per player)</h3>${sp('gt')}</div>`;
+    const special = `<div class="px mt"><h3>PlayStyle+ evolutions (up to 3 per player)</h3>${sp('ps')}</div><div class="px mt"><h3>Gametrait+ evolutions (up to 2 per player)</h3>${sp('gt')}</div>`;
     return `<h2>Future Star Evolutions</h2><div class="px"><p class="dim" style="font-size:11px">Only for Future Star cards. Five steps for each position, each step needs the one before. A card can never go past its potential (a 91 Yamal with potential 95 stops at 95). The five steps must be done in order (1 to 5). They give OVR, stats, 2 normal PlayStyles (steps 2 and 4) and 2 normal Gametraits (steps 3 and 5). Every PlayStyle+ and Gametrait+ is a special evolution at the bottom: up to 3 of each per player, any Future Star, nothing else needed.</p>${mine.length ? '<div class="row" style="gap:10px;flex-wrap:wrap">' + mine.map(c => `<div style="text-align:center">${cardHTML(c, { mini: true })}<div class="dim" style="font-size:9px">${c.rating} / ${c.pot} pot</div></div>`).join('') + '</div>' : '<p class="gold">You have no Future Star cards yet. Get them from packs (Future Star Pack in the Store), SBCs, the market or the Promo Shop.</p>'}</div>${body}${special}`;
   };
   VIEWS.fsprog = function () {   // v361 (JODIO): where every Future Star's evolution progress is seen
@@ -3378,10 +3379,10 @@
   /* ------------------------------- STORE -------------------------------- */
   VIEWS.store = function () {
     const st = D();
-    return `<h2>Store</h2><div class="grid cols-3">${Object.values(Packs.PACKS).filter(p => (!p.storeHidden || st.packsOwned[p.id]) && p.tier !== "bdor").map(p => {
+    return `<h2>Store</h2><div class="grid cols-3">${Object.values(Packs.PACKS).filter(p => (!p.storeHidden || st.packsOwned[p.id]) && p.tier !== "bdor").sort((a, b) => (b.tier === 'pfty') - (a.tier === 'pfty')).map(p => {
       const owned = st.packsOwned[p.id] || 0;
       const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
-      return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}" style="text-align:center">${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.count} ITEMS</div></div>
+      return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}${p.tier === 'pfty' ? ' st-pfty' : ''}" style="text-align:center">${p.tier === 'pfty' ? `<div class="st-pftytitle">&#9889; PLAYERS OF THE YEAR${p.pfty && p.pfty.chance >= 1 ? ' · GUARANTEED' : ''} &#9889;</div>` : ''}${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.count} ITEMS</div></div>
         <div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.untradeable ? '&#128274; UNTRADEABLE players' : 'TRADEABLE players'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
         <div class="row" style="justify-content:center">${owned ? `<button class="btn g" data-act="open-pack" data-pack="${p.id}">Open (${owned})</button>` : ''}
         ${p.price ? `<button class="btn y" data-act="buy-pack" data-pack="${p.id}" ${st.coins >= p.price ? '' : 'disabled'}>Buy & Open</button>` : ''}</div></div>`;
@@ -3397,7 +3398,9 @@
     if (State.lastTrim) { const n = State.lastTrim; State.lastTrim = 0; setTimeout(() => toast('Unassigned is full (100): ' + n + ' lowest-rated player(s) deleted', 'bad'), 3000); }
     res.items = res.items.filter(id => State.item(id));
     const pk = res.items.map(id => State.card(id)), goat = pk.find(c => c && c.name === 'Lionel Messi') || pk.find(c => c && c.name === 'Cristiano Ronaldo');   // v142 (JODIO): any Ronaldo in a pack gets the GOAT walkout; v200: any Messi too, with his own scene
-    if (goat) { res.walkout = true; res.best = goat; }
+    const pfb = pk.filter(c => c && c.promo === 'pfty').sort((a, b) => b.rating - a.rating)[0];   // v409: a PFTY card always gets the PFTY walkout
+    if (pfb) { res.walkout = true; res.best = pfb; }
+    else if (goat) { res.walkout = true; res.best = goat; }
     else { const fsb = pk.filter(c => c && c.promo === 'fstar').sort((a, b) => b.rating - a.rating)[0]; if (fsb) { res.walkout = true; res.best = fsb; } }   // v355 (JODIO): any Future Star card in a pack gets the pink Future Star walkout
     const def = Packs.PACKS[packId]; res.packId = packId;   // v162: every walkout from the Ballon d'Or pack gets the golden 3D plaques
     packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)));
@@ -3565,6 +3568,7 @@
 
   /** v155: 3D pack opening (CSS 3D). The pack spins in, shakes, its front tears open in a flash and the cards follow. The Ballon d'Or pack is golden with a flying golden ball. Click to speed up or skip. */
   function packFX(def, done) {
+    if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done);   // v409: each PFTY pack has its own scene (js/pfty.js)
     if (/^fstar/.test(def.id)) return fsPackFX(def, done);
     const gold = def.tier === 'bdor', fsP = /^fstar/.test(def.id), el = document.createElement('div');
     el.className = 'pfx' + (gold ? ' gold' : '') + (fsP ? ' fs' : '');
@@ -3658,6 +3662,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
   function walkout(res) {
     closeModal();
     const c = res.best;
+    if (c && c.promo === 'pfty' && RUT.PFTY) return RUT.PFTY.walkout(res, cardHTML, () => revealPack(res, Packs.PACKS[res.packId]));   // v409: the PFTY walkout
     const el = document.createElement('div');
     el.className = 'walkout';
     const glKind = c.promo === 'fstar' ? null : (c.promo === 'bdor' || c.promo === 'award' || (res.packId === 'bdor' || res.packId === 'bdorg')) ? 'bdor' : (c.promo === 'clpromo' || c.cl) ? 'cl' : null;   // v160: the Ballon d'Or and Champions League cards are revealed on a 3D trophy

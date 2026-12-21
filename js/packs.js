@@ -64,7 +64,31 @@ window.RUT = window.RUT || {};
     // v191 (JODIO): 7M Guaranteed Ballon d'Or pack: one Ballon d'Or card every time, top 10 very rare
     bdorg:   { id: 'bdorg', name: "Guaranteed Ballon d'Or Pack", price: 3000000, count: 5, tier: 'bdor', guaranteeMin: 86, bdorChance: [0.01, 0.05, 0.185, 0.755], awardChance: 0.05, bands: [[84, 85, 45], [86, 87, 51], [88, 99, 4]], bdorUntradeable: true,
                odds: ['5 players', "Ballon d'Or card: 100%", "Ballon d'Or rank 15-30 or Ronaldo HM: 75.5%", "Ballon d'Or rank 11-14: 18.5%", "Ballon d'Or top 10 (rank 4-10): 5%", "Ballon d'Or top 3 (95-96 OVR): 1%", "Award winner card (94): 5%", "Ballon d'Or cards are untradeable"] },
+    // v409 (JODIO): PLAYERS OF THE YEAR. Two 8M packs with a guaranteed PFTY card and five packs where a PFTY card is a chance. Each has its own opening scene (js/pfty.js, `anim`).
+    pftyg1: { id: 'pftyg1', name: 'PFTY Storm Throne Pack', price: 8000000, count: 6, tier: 'pfty', anim: 'storm', guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, pfty: { chance: 1, pool: 'all' },
+               odds: ['1 Players of the Year card: 100% (any of the 43)', '87+ player: 100%', '88+ player: about 40% a slot', 'PFTY cards are untradeable'] },
+    pftyg2: { id: 'pftyg2', name: 'PFTY Eclipse Featured Pack', price: 8000000, count: 6, tier: 'pfty', anim: 'eclipse', guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, pfty: { chance: 1, pool: 'featured' },
+               odds: ['1 Featured PFTY card: 100% (Mbappé, Kane, Olise, Bellingham, Vitinha, Fabián Ruiz, Donnarumma, Pacho, Gabriel, Nuno Mendes, Hakimi, Ronaldo, Messi)', '87+ player: 100%', 'PFTY cards are untradeable'] },
+    pftya:  { id: 'pftya', name: 'PFTY Arcade Pack', price: 400000, count: 5, tier: 'pfty', anim: 'arcade', guaranteeMin: 84, bands: [[83, 85, 55], [86, 87, 38], [88, 99, 7]], untradeable: true, pfty: { chance: 0.05, pool: 'all' },
+               odds: ['PFTY card: 5% (not guaranteed)', '84+ player: 100%', '88+ player: about 7% a slot'] },
+    pftyw:  { id: 'pftyw', name: 'PFTY Hyperwarp Pack', price: 750000, count: 5, tier: 'pfty', anim: 'warp', guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, pfty: { chance: 0.1, pool: 'all' },
+               odds: ['PFTY card: 10% (not guaranteed)', '85+ player: 100%', '88+ player: about 10% a slot'] },
+    pftyc:  { id: 'pftyc', name: 'PFTY Crystal Pack', price: 1200000, count: 6, tier: 'pfty', anim: 'crystal', guaranteeMin: 86, bands: [[84, 85, 35], [86, 87, 50], [88, 99, 15]], untradeable: true, pfty: { chance: 0.16, pool: 'all' },
+               odds: ['PFTY card: 16% (not guaranteed)', '86+ player: 100%', '88+ player: about 15% a slot'] },
+    pftyv:  { id: 'pftyv', name: 'PFTY Vortex Pack', price: 2000000, count: 6, tier: 'pfty', anim: 'vortex', guaranteeMin: 86, bands: [[84, 85, 25], [86, 87, 55], [88, 99, 20]], untradeable: true, pfty: { chance: 0.25, pool: 'all' },
+               odds: ['PFTY card: 25% (not guaranteed)', '86+ player: 100%', '88+ player: about 20% a slot'] },
+    pftyn:  { id: 'pftyn', name: 'PFTY Supernova Pack', price: 3500000, count: 6, tier: 'pfty', anim: 'nova', guaranteeMin: 87, bands: [[85, 87, 65], [88, 99, 35]], untradeable: true, pfty: { chance: 0.4, pool: 'all', featuredBoost: 2 },
+               odds: ['PFTY card: 40% (not guaranteed)', 'Featured PFTY cards twice as likely', '87+ player: 100%', '88+ player: about 35% a slot'] },
   };
+
+  /** v409: which PFTY pick (1-based) a pack gives: higher overalls are rarer; `pool` 'featured' keeps to the 13 Featured cards. */
+  function pftyPick(r, cfg) {
+    const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
+    const w = P.map((p, i) => (!ids[i] || (cfg.pool === 'featured' && p.set !== 'featured')) ? 0 : (1 / (1 + Math.pow(Math.max(0, p.rating - 89), 2) * 0.35)) * (cfg.featuredBoost && p.set === 'featured' ? cfg.featuredBoost : 1));
+    let x = r() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < w.length; i++) { if (w[i] && (x -= w[i]) <= 0) return i + 1; }
+    return w.findIndex(v => v > 0) + 1;
+  }
 
   // v155: every pack under 200,000 coins pays out less: 88+ weight x0.5, 86-87 x0.8, 83-85 x0.9 and promo chances x0.7 (the shown odds are recomputed)
   // v162 (JODIO): some packs give tradeable players, some untradeable (untradeables cannot be listed or sold, only used in squads, SBCs and evolutions)
@@ -136,7 +160,7 @@ window.RUT = window.RUT || {};
   function open(packId, opts) {
     opts = opts || {};
     const st = RUT.State.data; let def = PACKS[packId];
-    PACK_CAP = PACKS[packId] && PACKS[packId].tier === 'bdor' ? 99 : 90;
+    PACK_CAP = PACKS[packId] && (PACKS[packId].tier === 'bdor' || PACKS[packId].tier === 'pfty') ? 99 : 90;   // v409: PFTY packs reach the PFTY overalls
     if (!def) return { ok: false, isValid: false, msg: 'Pack Failed: unknown pack.' };
     if (def.tier === 'bdor') return { ok: false, isValid: false, msg: 'This event has ended. Your owned players are kept.' };
     // v193 (JODIO): after 7 packs opened in a day (any pack, bought or owned) each further one costs a 200,000 fee
@@ -199,8 +223,11 @@ window.RUT = window.RUT || {};
     }
     let awIdx = -1, awN = 0;   // v197: an award winner card (Gerd Müller, Kopa, Yashin) takes the place of the weakest other pull
     if (def.awardChance && RUT.DB.AWARD_IDS && (!RUT.bdorPackable || RUT.bdorPackable()) && r() < def.awardChance) { const ids = RUT.DB.AWARD_IDS; awN = 1 + Math.floor(r() * ids.length); if (ids[awN - 1]) cards.forEach((c, i) => { if (i !== bdIdx && (awIdx < 0 || c.rating < cards[awIdx].rating)) awIdx = i; }); }
+    let pfIdx = -1, pfN = 0;   // v409 (JODIO): a Players of the Year card takes the place of the weakest pull
+    if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
     const ut = !!def.untradeable;
     const items = cards.map((c, i) => {
+      if (i === pfIdx) { const baseId = RUT.DB.PFTY_IDS[pfN - 1], card = RUT.DB.registerPromo(baseId, 'pfty', pfN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: 'pfty', boost: pfN }, untradeable: true }); }
       if (i === awIdx) { const baseId = RUT.DB.AWARD_IDS[awN - 1], card = RUT.DB.registerPromo(baseId, 'award', awN); return RUT.State.newItem(card.id, { promo: { baseId, type: 'award', boost: awN }, untradeable: true }); }
       if (i === bdIdx) { const baseId = RUT.DB.BDOR_IDS[bdRank - 1], card = RUT.DB.registerPromo(baseId, 'bdor', bdRank); return RUT.State.newItem(card.id, { promo: { baseId, type: 'bdor', boost: bdRank  }, untradeable: ut || !!def.bdorUntradeable }); }
       if (fsSlots[i]) { const fsBase = fsSlots[i], fb = RUT.DB.FSTAR_POS[fsBase], card = RUT.DB.registerPromo(fsBase, 'fstar', fb); return RUT.State.newItem(card.id, { promo: { baseId: fsBase, type: 'fstar', boost: fb }, untradeable: ut }); }
@@ -406,7 +433,7 @@ window.RUT = window.RUT || {};
   /* v366 (JODIO): the five-step path gives OVR, stats, 2 normal PlayStyles (steps 2, 4) and 2 normal Gametraits (steps 3, 5). v365:  PlayStyle+ and Gametrait+ come from separate Future Star evolutions: a player takes up to 4 of each, any Future Star card, nothing else needed. */
   const GKPS = ['Far Reach+', 'Footwork+', 'Cross Claimer+', 'Deflector+', 'Far Throw+', '1v1 Close Down+'];
   const FSX_PS = Array.from(new Set(Object.values(RUT.DB.PLAYSTYLES || {}).map(x => x.name).filter(n => /\+$/.test(n))));
-  const FSX_MAX = 3;
+  const FSX_MAX = 3, FSX_GT_MAX = 2;   // v409 (JODIO): a card holds 2 Gametraits+ at most
   FSX_PS.forEach(ps => {
     const base = ps.replace(/\+$/, ''), other = base === 'Power Shot' ? 'Finesse Shot' : base === 'Finesse Shot' ? 'Power Shot' : null, gk = GKPS.includes(ps);
     EVOS.push({ id: 'fsx_ps_' + base.toLowerCase().replace(/[^a-z0-9]/g, ''), fsx: true, kind: 'ps', name: ps + ' (PlayStyle)', desc: 'Adds ' + ps + '. A Future Star takes up to ' + FSX_MAX + ' PlayStyle+ evolutions.', cost: 250000,
@@ -417,9 +444,9 @@ window.RUT = window.RUT || {};
       boosts: { rating: 0, face: {}, sub: {}, ps: [ps], gt: [] } });
   });
   (RUT.GT ? RUT.GT.LIST : []).forEach(t => {
-    EVOS.push({ id: 'fsx_gt_' + t.k, fsx: true, kind: 'gt', name: t.name + '+ (Gametrait)', desc: 'Adds ' + t.name + '+. A Future Star takes up to ' + FSX_MAX + ' Gametrait+ evolutions.', cost: 250000,
-      eligible: c => c.promo === 'fstar' && (c.fsxGt || 0) < FSX_MAX && t.pos.indexOf(c.position) >= 0 && !(c.gtX || []).includes(t.k) && !(c.gtN || []).includes(t.k),
-      eligText: 'Future Star who plays ' + t.pos.join('/') + ' · ' + FSX_MAX + ' Gametrait+ max',
+    EVOS.push({ id: 'fsx_gt_' + t.k, fsx: true, kind: 'gt', name: t.name + '+ (Gametrait)', desc: 'Adds ' + t.name + '+. A Future Star takes up to ' + FSX_GT_MAX + ' Gametrait+ evolutions.', cost: 250000,
+      eligible: c => c.promo === 'fstar' && (c.fsxGt || 0) < FSX_GT_MAX && t.pos.indexOf(c.position) >= 0 && !(c.gtX || []).includes(t.k) && !(c.gtN || []).includes(t.k),
+      eligText: 'Future Star who plays ' + t.pos.join('/') + ' · ' + FSX_GT_MAX + ' Gametrait+ max',
       objectives: [{ key: 'played', label: 'Play 3 matches', target: 3 }, { key: 'won', label: 'Win 2 matches', target: 2 }],
       boosts: { rating: 0, face: {}, sub: {}, ps: [], gt: [t.k] } });
   });
@@ -478,6 +505,6 @@ window.RUT = window.RUT || {};
     return done;
   }
 
-  RUT.Packs = { PACKS, open };
+  RUT.Packs = { pftyPick, PACKS, open };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
 })();
