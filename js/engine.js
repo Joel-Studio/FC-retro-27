@@ -2896,7 +2896,7 @@ window.RUT = window.RUT || {};
     }
     // v413: first a touch, then a look up. With time on the ball he takes a beat before he plays it; pressed, or in the box, it goes first time
     const hum = this.hx && !this.ctlOf(p) && !p.isGK;
-    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
+    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : 1) * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
     if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(hum && this.t < p._beat && nearOpp > 2.2)) {
       p.cool.decide = ((0.24 - 0.15 * iq) + this.rng() * (0.15 - 0.07 * iq)) * (this.t - p.warnT < 0.7 ? 0.65 : 1) * (p.isoT > 5 ? 1.5 : 1) * this.brainR * this.thinkK[p.team] * (LA ? 0.75 : 1);   // League A moves it quicker   // smart players make decisions faster; a warning speeds him up
       // wing-play: a wide carrier in the final third whips it into the box for the target man and the poacher
@@ -3050,7 +3050,7 @@ window.RUT = window.RUT || {};
   P.neuralThink = function (p, dt) {
     const B = RUT.Brain, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dG = len(gx - p.x, PH2 - p.y), iq = clamp(p.iq, 0, 1); let nearOpp = 1e9, opp = null;
     for (const o of this.players) if (o.team !== p.team) { const d = dist(o, p); if (d < nearOpp) { nearOpp = d; opp = o; } }
-    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
+    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : 1) * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
     if (p._pl && p._pl.got !== this.ball.gotT) p._pl = null;
     if (p._pl) {
       if (this.t < p._pl.at) { p.tx *= 0.985; p.ty *= 0.985; return true; }
@@ -3074,8 +3074,8 @@ window.RUT = window.RUT || {};
       if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
       if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });
       p._nd = q = best; q.tight = nearOpp < 2.1;
-      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (q.type === 5 ? 0.15 : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
-      q.until = this.t + (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
+      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
+      q.until = this.t + (this.hx >= 4 && this.cfg.rush ? 0.65 : 1) * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
       // a man in front of him and the feet for it: beat him with a move instead of running at him
       const sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
       if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < 5.5 && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair) {
@@ -3427,7 +3427,7 @@ window.RUT = window.RUT || {};
         const stamMul = p.stamina < 30 && this.ctlOf(p) ? 0.7 + 0.3 * (p.stamina / 30) : 1; tx *= stamMul; ty *= stamMul;
         { const L2 = len(tx, ty); if (L2 > VCAP) { tx *= VCAP / L2; ty *= VCAP / L2; } }   // nobody ever runs faster than 29 km/h (bursts, catch-up and celebrations included)
         const sp = len(p.vx, p.vy);
-        let acc = p.accel * stamMul, turn = p.turnAcc * stamMul;
+        let acc = p.accel * stamMul, turn = p.turnAcc * stamMul; const vx0 = p.vx, vy0 = p.vy, rush = this.hx >= 4 && this.cfg.rush; if (rush) { acc *= 1.35; turn *= 1.3; }      // v418: Rush is quick feet and sharp cuts
         if (p.qbT > 0) acc *= 1 + 0.5 * (p.pf['Quick Step'] || 0);
         if (hasBall && (p.pf['Technical'] || 0)) turn *= 1 + 0.25 * p.pf['Technical'];
         if (hasBall && (p.pf['Trickster'] || 0)) turn *= 1 + 0.04 * p.pf['Trickster'];
@@ -3446,6 +3446,9 @@ window.RUT = window.RUT || {};
           const l = len(dvx, dvy), m = acc * dt;
           if (l > m) { dvx *= m / l; dvy *= m / l; }
           p.vx += dvx; p.vy += dvy;
+        }
+        if (this.hx >= 4 && !rush && !p.isGK) {     // v418: weight. The push builds up and fades over a few hundredths instead of switching on and off, so runs, cuts and stops flow into each other (shorter for the man you control)
+          const k = 1 - Math.exp(-dt / (this.ctlOf(p) ? 0.04 : 0.09)), ax = p.vx - vx0, ay = p.vy - vy0; p.jx = (p.jx || 0) + (ax - (p.jx || 0)) * k; p.jy = (p.jy || 0) + (ay - (p.jy || 0)) * k; p.vx = vx0 + p.jx; p.vy = vy0 + p.jy;
         }
       }
       if (p.tackleT > 0) { p.tackleT -= dt; p.vx *= (1 - 4 * dt); p.vy *= (1 - 4 * dt); }
@@ -4451,15 +4454,20 @@ window.RUT = window.RUT || {};
       const U = this._u3, now = performance.now(), dt = clamp((now - (this._u3t || now)) / 1000, 0, 0.1); this._u3t = now;
       // too heavy for this machine? after a couple of seconds of slow frames drop to High so the game stays playable
       this._u3n = (this._u3n || 0) + 1; this._u3sum = (this._u3sum || 0) + dt;
-      if (this._u3n >= 150) { const av = this._u3sum / this._u3n, u = this._u3scale || 0.65; if (av > 0.024 && !window.RUT_KEEP3D && u <= 0.36 && this._u2q > 0.42) this._u2q = Math.max(0.42, this._u2q * 0.85); else if (av > 0.024 && !window.RUT_KEEP3D && u > 0.34) this._u3scale = Math.max(0.34, u * 0.85); else if (av < 0.0175 && u < 0.9) this._u3scale = Math.min(0.9, u / 0.9); this._u3n = this._u3sum = 0; }   // v167: slow machine: fewer pixels, still full 3D
+      if (this._u3scale == null) { const q = this.startQ(); this._u3scale = q[1]; }
+      if (this._u3n >= (this._u3w || 70)) { const av = this._u3sum / this._u3n, u = this._u3scale, q = this._u2q || 1; this._u3w = 150; let ch = false;       // v418: slow: first a softer stadium, then the players, and only then further down; fast: the stadium sharpens again
+        if (av > 0.0225 && !window.RUT_KEEP3D) { ch = true; const f = av > 0.034 ? 0.72 : 0.86; if (u > 0.5) this._u3scale = Math.max(0.5, u * f); else if (q > 0.72) this._u2q = Math.max(0.72, q * f); else if (u > 0.34) this._u3scale = Math.max(0.34, u * f); else if (q > 0.42) this._u2q = Math.max(0.42, q * f); }
+        else if (av < 0.0175 && !document.hidden) { if (q < (this._qTop || 1) - 0.02 && !this._qUp) { this._qUp = 1; ch = true; this._u2q = Math.min(this._qTop, q * 1.12); } else if (u < 1) { ch = true; this._u3scale = Math.min(1, u * 1.1); } }
+        if (ch) try { localStorage.setItem('rut_sharp', JSON.stringify([+(this._u2q || 1).toFixed(3), +this._u3scale.toFixed(3), 1])); } catch (e) { /* storage off */ }
+        this._u3n = this._u3sum = 0; }
       const lowGPU = !!window.RUT_LOW_GPU, frame3D = this._u3frame = (this._u3frame || 0) + 1;
       const prior = this._stadiumCamera;
       const cameraMoved = !prior || Math.abs(prior.x - camX) > 0.08 || Math.abs(prior.y - this.cam.y) > 0.08 || prior.mode !== this.camMode;
       const draw3D = !lowGPU || cameraMoved || this.spCamera() || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
-      const gs = Math.min(1, (RUT.FigGL && RUT.FigGL.software() ? 0.34 : lowGPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65)) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
+      const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
       U.frame(this, { w: GW, h: GH, mode: this.camMode, camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: this.spView === 'tv' ? null : (c => c && Object.assign({ view: this.spView || 'behind' }, c))(this.spCamera()) });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
       const proj = (x, y, z) => U.proj(x, y, z, VIEW_W, VIEW_H);
       this.proj = proj; this._cv = ctx.canvas;
       this.drawGroundFx(ctx, proj); this.drawFcGround(ctx, proj);
@@ -4544,6 +4552,13 @@ void main(){
       return true;
     } catch (err) { this._gg = false; return false; }
   };
+  /** v418: how sharp to start: [players, ball and HUD; stadium], as a share of 1080 lines. Strong machines get the real pixels of the screen (up to 1.5x); weaker ones start high too and
+   *  step down only if frames are really slow. What this device could hold is remembered, so the next match starts there. */
+  P.startQ = function () {
+    const sw = RUT.FigGL && RUT.FigGL.software(), low = !!window.RUT_LOW_GPU, cv = this.canvas, px = cv && cv.clientHeight ? cv.clientHeight * (window.devicePixelRatio || 1) / OUT_H : 1; let k = null;
+    try { k = JSON.parse(localStorage.getItem('rut_sharp') || 'null'); } catch (e) { /* start fresh */ }
+    const top = sw ? 0.5 : low ? 1 : clamp(px, 1, 1.5), q = Array.isArray(k) && k[2] === 1 && k[0] > 0.3 && k[1] > 0.3 ? [Math.min(top, k[0] * 1.08), k[1]] : [top, sw ? 0.34 : low ? 0.6 : 0.9]; this._qTop = top; return q;
+  };
   P.render = function (ctx) {
     if (!GFX.ground) {
       GFX.ground = buildGround();
@@ -4555,8 +4570,10 @@ void main(){
     const b = this.ball;
     // ---- camera: follows the ball, leads it a little
     const ft = this.phase === 'goal' && this.celebration ? this.celebration.p : b;   // after a goal the camera follows the scorer to the corner
-    this.cam.x += (ft.x + (ft.vx || 0) * 0.35 - this.cam.x) * 0.08;
-    this.cam.y += (ft.y - this.cam.y) * 0.06;
+    { // v418: the camera is on a spring, so it glides off and settles without a jerk, at any frame rate. In Rush it is much keener
+      const C = this.cam, now = performance.now(), dt = clamp((now - (this._camT || now)) / 1000, 0, 0.1), quick = this.cfg.rush ? 1.7 : 1, tx = ft.x + clamp((ft.vx || 0) * 0.35, -7, 7), ty = ft.y; this._camT = now;
+      if (!this.paused && dt > 0) { if (Math.abs(tx - C.x) > 45) { C.x = tx; C.y = ty; C.vx = C.vy = 0; } let left = dt; while (left > 1e-4) { const h = Math.min(left, 1 / 120); left -= h; const wx = 6.4 * quick, wy = 5 * quick; C.vx = (C.vx || 0) + (wx * wx * (tx - C.x) - 2 * wx * (C.vx || 0)) * h; C.vy = (C.vy || 0) + (wy * wy * (ty - C.y) - 2 * wy * (C.vy || 0)) * h; C.x += C.vx * h; C.y += C.vy * h; } }
+    }
     const camX = clamp(this.cam.x, 12, PITCH_W - 12);
     const camY = this.cam.y * CAM_FY + PH2 * (1 - CAM_FY) + CAM_BACK;
     let shake = 0; this.effects.forEach(e => { if (e.type === 'shake') shake = 2; });
@@ -4567,7 +4584,7 @@ void main(){
     };
     this.proj = proj; this._cv = ctx.canvas;
     // full screen: the drawing space follows the window's aspect (4:3 up to ultra-wide) at 1080 lines (times the adaptive quality)
-    const gpuFig = !!(RUT.FigGL && RUT.FigGL.ready()) && this.gfx === '3d' && !this._u3Fail, weakScale = gpuFig ? (this._u2q || (this._u2q = RUT.FigGL.software() ? 0.46 : window.RUT_LOW_GPU ? 0.75 : 1)) : window.RUT_LOW_GPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65);   // v413: the players, ball and HUD get a sharp canvas of their own size; only the stadium behind them is drawn at the adaptive scale
+    const gpuFig = !!(RUT.FigGL && RUT.FigGL.ready()) && this.gfx === '3d' && !this._u3Fail, weakScale = gpuFig ? (this._u2q || (this._u2q = this.startQ()[0])) : window.RUT_LOW_GPU ? Math.min(this._u3scale || 0.44, 0.44) : (this._u3scale || 0.65);   // v413: the players, ball and HUD get a sharp canvas of their own size; only the stadium behind them is drawn at the adaptive scale
     if (this.gfx !== 'auto') this._q = GFX_Q[this.gfx] * weakScale;
     else this._q = Math.min(this._q || 1, weakScale);   // v394: weak GPUs cap the internal resolution while keeping the high-quality materials and lighting
     const LQ = this._q || 1, lite = LQ <= 0.85, lite2 = LQ <= 0.5, lite3 = LQ <= 0.35;      // cheaper drawing on weak machines
@@ -4983,23 +5000,23 @@ void main(){
     { // which whole-body clip is he in? (v416) a strike runs on its own clock, so the follow-through is never cut short
       const k = p.cool.kick || 0; if (dt > 0 && b0.last === p && k > (m.ck || 0) + 0.06) { const v = Math.hypot(b0.vx, b0.vy, b0.vz), kt = p.kickType, up = b0.vz / Math.max(1, v), wide = Math.abs(p.y - PH2) > 17 && (p.x - PW2) * this.teams[p.team].dir > 12;
         const n = p.cool.head > 0 ? 'header' : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 21 ? 'drive' : 'pass', c = PA.clipInfo(n);
-        m.act = { n, d: c.d, c: c.c, u: Math.max(0, c.c - 0.07 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty: /^(shot|curl)$/.test(n) ? st.sty : null }; } m.ck = k;
+        m.act = { n, d: c.d, c: c.c, u: clamp(m.lcu != null && m.lcl === n ? m.lcu : 0, c.c - 0.1 / c.d, c.c - 0.035 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty: /^(shot|curl)$/.test(n) ? st.sty : null }; } m.ck = k;
       if (m.act) { m.act.u += dt / m.act.d; if (m.act.u >= 1 || /^(slide|down|stumble|tackle|poke|dive)/.test(anim) || this.phase === 'goal' && this.celebration && this.celebration.p === p && !this.celebration.run) m.act = null; }
       const cc = this.ctlOf(p), ce = anim.startsWith('celeb_') ? anim.slice(6) : null;
       if (p.skill) { const q = p.skill, nm = q.sig ? this.sigOf(p).name : ''; clip = q.kind === 'roll' ? 'croqueta' : q.kind === 'knock' ? 'knock' : q.kind === 'step' ? (/ELASTICO|NUTMEG/.test(nm) ? 'elastico' : /DOUBLE|BURST/.test(nm) || ((p.card.details && p.card.details.skillMoves) || 2) >= 5 ? 'double' : 'stepover') : /SPIN|TURN|KVARA|PELO/.test(nm) ? 'spin' : 'dropshoulder'; cu = clamp(q.t / q.dur, 0, 1); mir = q.side < 0; }
       else if (m.act) { clip = m.act.n; cu = m.act.u; sty = m.act.sty; }
-      else if (b0.owner === p && p._pl && p._pl.got === b0.gotT) { const q = p._pl; clip = q.q.type === 5 ? (st.shot === 'pass' ? 'shot' : st.shot) : q.q.type === 4 ? 'long' : 'pass'; cu = 0.24 * clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); sty = q.q.type === 5 ? st.sty : null; }
-      else if (cc && b0.owner === p && (cc.strike || cc.hold) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; cu = 0.04 + 0.2 * (cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : cc.charge || 0); sty = sh ? st.sty : null; }
+      else if (b0.owner === p && p._pl && p._pl.got === b0.gotT) { const q = p._pl; clip = q.q.type === 5 ? (st.shot === 'pass' ? 'shot' : st.shot) : q.q.type === 4 ? 'long' : 'pass'; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.05 / ci.d) * w * (0.55 + 0.45 * w); sty = q.q.type === 5 ? st.sty : null; }
+      else if (cc && b0.owner === p && (cc.strike || cc.hold) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; cu = cc.strike ? Math.max(m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0, top) + (ci.c - 0.05 / ci.d - top) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? st.sty : null; }
       else if (ce && PA.clipInfo(ce)) { clip = ce; cu = t; mir = false; if (!PA.clipInfo(ce).loop && t >= 1) { clip = 'heart'; cu = (this.t / 2) % 1; } }
       else if (anim === 'up' && p.slot % 3) { clip = p.slot % 3 === 1 ? 'fistpump' : 'heart'; cu = (this.t * (clip === 'heart' ? 0.5 : 1.1) + p.slot * 0.23) % 1; mir = false; }
       else if (p.isGK && b0.owner === p && len(p.vx || 0, p.vy || 0) < 3) { clip = 'hold'; cu = (this.t / 1.4) % 1; mir = false; }
       // he turns his whole body to where the ball goes: from the wind-up on, and through the kick
       if (m.act && m.act.aim != null && m.act.u < 0.75) yaw = m.act.aim; else if (b0.owner === p && p._pl && p._pl.got === b0.gotT && yaw != null) { const q = p._pl.q, d = this.teams[p.team].dir, ax = q.o ? q.o.x - p.x : (d > 0 ? PITCH_W : 0) - p.x, ay = q.o ? q.o.y - p.y : PH2 - p.y; yaw = Math.atan2(ax, ay); }
       if (!clip && /^(shot|pass|chip|fk|volley|heel|clear|outside)/.test(anim)) { const v = len(p.vx || 0, p.vy || 0); anim = v > 6 ? 'sprint' : v > 2.5 ? 'jog' : v > 0.4 ? 'walk' : 'idle'; t = anim === 'idle' ? (this.t * 0.6 + p.slot * 0.17) % 1 : (p.gait || 0) % 1; }   // the kick is over: straight back into his stride
-      if (clip) anim = 'C:' + clip;
+      m.lcl = clip; m.lcu = cu; if (clip) anim = 'C:' + clip;
     }
     if (m.pose && m.anim !== anim) for (const k of ['spin', 'flip']) if (m.pose[k]) m.pose[k] = Math.atan2(Math.sin(m.pose[k]), Math.cos(m.pose[k]));
-    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble)$/.test(anim) && /^(walk|jog|sprint|dribble)$/.test(m.anim) ? 0 : /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.2 : 0.09; m.anim = anim; if (!m.T) m.k = 1; }
+    if (m.anim !== anim) { m.from = m.pose; m.k = 0; m.T = /^(walk|jog|sprint|dribble)$/.test(anim) && /^(walk|jog|sprint|dribble)$/.test(m.anim) ? 0 : /^(walk|jog|sprint|dribble|idle|gkready|down|stumble|up|celeb)/.test(anim) ? 0.22 : anim[0] === 'C' ? 0.13 : 0.09; m.anim = anim; if (!m.T) m.k = 1; }
     if (!L.run) L.run = PA.runFor(p.card); const run = L.run, gaitA = /^(walk|jog|sprint)$/.test(anim);
     { const g = p.gait || 0; let dg = m.g0 == null ? 0 : g - m.g0; dg -= Math.round(dg); m.g0 = g; m.ph = gaitA ? (((m.ph == null ? g : m.ph) + dg * (1 + (run.cad - 1) * (anim === 'sprint' ? 1 : 0.5))) % 1 + 1) % 1 : m.ph == null ? g : (() => { let e = g - (m.ph + dg); e -= Math.round(e); return ((m.ph + dg + e * (1 - Math.exp(-dt / 0.12))) % 1 + 1) % 1; })(); if (gaitA || anim === 'dribble') t = m.ph; }   // his own cadence (with the ball the stride stays tied to his touches)
     let pose;
@@ -5010,9 +5027,9 @@ void main(){
       m.W = null; pose = PA.clipPose(clip, cu, mir, sty); const v = len(p.vx || 0, p.vy || 0);
       if (m.act && v > 2.5 && cu > 0.62) { const g = v > 6 ? 'sprint' : 'jog', e = clamp((cu - 0.62) / 0.34, 0, 1); pose = PA.mixPose(pose, PA.poseAt(L, g, m.ph), e * e * (3 - 2 * e)); }      // runs out of the follow-through
     } else { m.W = null; pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t); }
-    if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.7; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 3; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
+    if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.15; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 3; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
-    if (m.pose && dt > 0 && (gaitA || anim === 'dribble')) pose = PA.mixPose(m.pose, pose, 1 - Math.exp(-dt / 0.024));   // rounds off the corners in the foot and arm paths
+    if (m.pose && dt > 0 && (gaitA || anim === 'dribble' || clip && !p.skill)) pose = PA.mixPose(m.pose, pose, 1 - Math.exp(-dt / (gaitA || anim === 'dribble' ? 0.024 : 0.03)));   // rounds off the corners in the foot and arm paths
     m.pose = pose;
     // v413: moments that deserve their own body shape, layered on top of the animation (the pose stays continuous, so they flow in and out)
     { const c = p.cool, b = this.ball, sm = q => q * q * (3 - 2 * q), kick = false;

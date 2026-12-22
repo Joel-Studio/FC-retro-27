@@ -128,10 +128,10 @@ void main(){
     else { vec2 p = L.xy / vBox; float m = max(max(abs(p.x), abs(p.y)), 1e-3); p /= m;
       uv.x = p.y >= .9999 ? (p.x * .5 + .5) * .375 : p.x >= .9999 ? .375 + (.5 - p.y * .5) * .125 : p.y <= -.9999 ? .5 + (.5 - p.x * .5) * .375 : .875 + (p.y * .5 + .5) * .125; uv.y = vT; tw = .19; }
     vec2 ts = vTile.zw * vec2(${PW}., ${PH}.); uv = clamp(uv, 1. / ts, 1. - 1. / ts);
-    float lod = clamp(log2(ts.x * tw / (vD.y * px)) - .35, 0., 3.);
-    vec4 t = textureLod(uTex, vec3(vTile.xy + uv * vTile.zw, vM.y), lod); c = t.rgb; skin = vM.z < -.5 ? 0. : t.a;
+    float lod = clamp(log2(ts.x * tw / (vD.y * px)) - .75, 0., 3.);
+    vec4 t = textureLod(uTex, vec3(vTile.xy + uv * vTile.zw, vM.y), lod); c = t.rgb; c = clamp(c + (c - textureLod(uTex, vec3(vTile.xy + uv * vTile.zw, vM.y), lod + 1.5).rgb) * .6, 0., 1.);       // v418: crisp eyes, numbers, stripes and badges skin = vM.z < -.5 ? 0. : t.a;
   }
-  float fine = smoothstep(1.5, 3.2, px), mid = smoothstep(.55, 1.2, px);      // fine surface detail fades in as the player gets bigger on screen
+  float fine = smoothstep(.9, 2.2, px), mid = smoothstep(.35, .85, px);      // fine surface detail fades in as the player gets bigger on screen
   float gloss = .06, pw = 10., tex = 1.;
   bool hair = mat >= 3. && mat <= 5.;
   if (hair && skin < .5) {                                                     // hair: strands fan out from the crown, curls are small clumps, locs run down

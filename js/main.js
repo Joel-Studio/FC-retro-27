@@ -1516,7 +1516,7 @@
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
   const camLabel = mode => ({ fc: 'FC27', tv: 'TV', wide: 'Wide', close: 'Close' }[mode] || 'TV');
-  const TEMPO = 1.1, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
+  const TEMPO = 1.0, RUSH_TEMPO = 1.2, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
     if (mode === 'rush' || mode === 'rushplay' || mode === 'rushwatch') { const st = D(), ra = Engine.buildOpponent(App.difficulty); runMatch({ tag: 'Rush 5v5', home: { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away: ra, humans: mode === 'rushwatch' ? [] : [0], knockout: true, rush: true, pitch: RUSH_PITCH, halfSeconds: 60, noIntro: true, styles: [myTac(), pickStyle(App.oppStyle)], onEnd: res => finishMatch(res, ra), onQuit: quitMatch }); return; }
@@ -2315,8 +2315,8 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 3 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
-      minds: RUT.Minds ? [RUT.Minds.of(o.home, !!o.online), RUT.Minds.of(o.away, !!o.online)] : undefined,   // v416: each club's own character (js/minds.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 4 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: o.halfSeconds || App.halfSeconds, setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
@@ -2329,7 +2329,7 @@
         if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); playsLive(m); setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
-    const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? 0.95 : TEMPO;   // v335: Rush runs at normal pace (JODIO: slower) m.spView = SET.spView || "behind";
+    const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? RUSH_TEMPO : TEMPO;   // v418 (JODIO): normal matches smooth rather than fast, Rush fast rather than smooth   // v335: Rush runs at normal pace (JODIO: slower) m.spView = SET.spView || "behind";
     if (recOn) m.recStart(snap);
 
     App.match = m;
@@ -4224,7 +4224,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
+          <ul style="line-height:1.7"><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }
