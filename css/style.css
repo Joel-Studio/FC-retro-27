@@ -1879,3 +1879,16 @@ html, body, button, input, select, textarea { font-size-adjust: none; }   /* v21
 .card.pxc.mini.pf2 .c-stats { left: 5%; right: 5%; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: hidden; }
 .card.pxc.mini.pf2 .c-stats span { min-width: 0; } .card.pxc.mini.pf2 .c-stats i { font-size: 4px !important; letter-spacing: 0; } .card.pxc.mini.pf2 .c-stats b { font-size: 7px !important; letter-spacing: 0; }
 .mini .c-art { image-rendering: auto; }
+
+/* v424: the start screen without a login */
+.auth [hidden] { display: none; }
+.auth-card .btn { width: 100%; min-height: 48px; margin: 0 0 10px; white-space: normal; }
+.auth-card .au-big { min-height: 56px; }
+.auth-clubs { max-height: 44vh; overflow: auto; }
+.auth-clubs .btn small { display: block; margin-top: 4px; font-size: .75em; opacity: .75; }
+.auth-form textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; background: rgba(0,0,0,.35); color: inherit; border: 1px solid var(--line); border-radius: 8px; }
+.auth-form input[type=file] { width: 100%; min-height: 44px; font-size: 12px; }
+.auth-err { overflow-wrap: anywhere; }
+.auth-old { margin-top: 12px; font-size: 9px; color: var(--dim); } .auth-old summary { cursor: pointer; padding: 12px 0; text-align: center; }
+.auth-card .btn.c, .auth-card .btn.c:hover, .auth-card .btn.c:focus { background: linear-gradient(180deg, #7ff6ff, #10a6c4); color: #06222a; }
+.auth-form input[type=file] { margin: 0; box-sizing: border-box; }

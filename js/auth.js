@@ -1,13 +1,11 @@
 /* =============================================================================
- * auth.js  —  Club login (club name + password)
+ * auth.js  —  Clubs on this device (v424: no name or password to type)
  * -----------------------------------------------------------------------------
- * Everybody has to log in or create a club before the game starts. Accounts live in
- * this browser's LocalStorage: the password is never stored, only a salted PBKDF2
- * hash (SHA-256, 150k rounds; a plain salted hash where WebCrypto is missing), and
- * every account has its own save. The first account made on a device adopts any
- * save that was there before the login existed.
- * Note: this is a local profile lock, not a server login: accounts do not follow you
- * to another browser or device.
+ * Press Play and a club is made; the next visit opens it by itself. Several clubs on
+ * one device are picked from a list. A club moves to another site or phone with its
+ * transfer code (RUT1....): paste it and you are in. Every club has its own save in
+ * this browser's LocalStorage. The salted hash stays inside each account because older
+ * versions of the game (and older cloud copies) still check it.
  * ========================================================================== */
 window.RUT = window.RUT || {};
 
@@ -22,6 +20,28 @@ window.RUT = window.RUT || {};
   const accounts = () => { try { return JSON.parse(store.get(ACC) || '{}') || {}; } catch (e) { return {}; } };
   const clean = n => String(n || '').trim().replace(/\s+/g, ' ');
   const idOf = n => clean(n).toLowerCase();
+  /** v424: gzip reader in plain JavaScript, for phones without DecompressionStream (iPhones before iOS 16.4) and for codes with something stuck to the end. */
+  function gunzip(u) {
+    if (u[0] !== 31 || u[1] !== 139) throw new Error('not gzip');
+    let p = 10; const fl = u[3]; if (fl & 4) p += 2 + u[p] + (u[p + 1] << 8); if (fl & 8) while (u[p++]); if (fl & 16) while (u[p++]); if (fl & 2) p += 2;
+    let bb = 0, bn = 0, out = new Uint8Array(1 << 18), o = 0;
+    const bits = n => { while (bn < n) { if (p >= u.length) throw new Error('cut'); bb |= u[p++] << bn; bn += 8; } const v = bb & ((1 << n) - 1); bb >>>= n; bn -= n; return v; };
+    const room = n => { if (o + n > out.length) { if (out.length > 5e7) throw new Error('too big'); const b = new Uint8Array(Math.max(out.length * 2, o + n)); b.set(out); out = b; } };
+    const tree = L => { const c = new Uint16Array(16), f = new Uint16Array(16), y = []; L.forEach(l => { if (l) c[l]++; }); for (let i = 1; i < 16; i++) f[i] = f[i - 1] + c[i - 1]; L.forEach((l, k) => { if (l) y[f[l]++] = k; }); return { c, y }; };
+    const sym = t => { let code = 0, first = 0, ix = 0; for (let l = 1; l < 16; l++) { code |= bits(1); const n = t.c[l]; if (code - first < n) return t.y[ix + code - first]; ix += n; first = (first + n) << 1; code <<= 1; } throw new Error('bad code'); };
+    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13], OR = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    let last = 0;
+    while (!last) {
+      last = bits(1); const ty = bits(2); let lt, dt;
+      if (ty === 0) { bb = 0; bn = 0; const n = u[p] + (u[p + 1] << 8); p += 4; if (p + n > u.length) throw new Error('cut'); room(n); out.set(u.subarray(p, p + n), o); o += n; p += n; continue; }
+      if (ty === 1) { const L = []; for (let i = 0; i < 288; i++) L.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8); lt = tree(L); dt = tree(new Array(30).fill(5)); }
+      else if (ty === 2) { const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, C = new Array(19).fill(0); for (let i = 0; i < nc; i++) C[OR[i]] = bits(3); const ct = tree(C), L = []; while (L.length < nl + nd) { const k = sym(ct); if (k < 16) L.push(k); else { const v = k === 16 ? L[L.length - 1] : 0; let n = k === 16 ? 3 + bits(2) : k === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) L.push(v); } } lt = tree(L.slice(0, nl)); dt = tree(L.slice(nl)); }
+      else throw new Error('bad block');
+      for (;;) { const k = sym(lt); if (k === 256) break; if (k < 256) { room(1); out[o++] = k; continue; } const n = LB[k - 257] + bits(LX[k - 257]), q = sym(dt), d = DB[q] + bits(DX[q]); if (d > o) throw new Error('bad distance'); room(n); for (let i = 0; i < n; i++, o++) out[o] = out[o - d]; }
+    }
+    return new TextDecoder().decode(out.subarray(0, o));
+  }
   const hex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   const rand = n => { const a = new Uint8Array(n); (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.floor(Math.random() * 256); }); return hex(a); };
 
@@ -73,7 +93,7 @@ window.RUT = window.RUT || {};
       return 'r' + btoa(unescape(encodeURIComponent(str)));
     },
     async unpack(t) {
-      if (t[0] === 'g') { const b = atob(t.slice(1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+      if (t[0] === 'g') { const b = atob(t.slice(1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); if (!window.DecompressionStream) return gunzip(u); try { return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); } catch (e) { return gunzip(u); } }
       return decodeURIComponent(escape(atob(t.slice(1))));
     },
     timeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('cloud timeout')), ms || 10000))]); },
@@ -120,6 +140,7 @@ window.RUT = window.RUT || {};
       return null;
     },
     async create(name, pw) {
+      pw = pw || rand(12);      // v424: nobody types one any more
       const bad = this.validate(name, pw); if (bad) throw new Error(bad);
       const all = accounts(), id = idOf(name);
       if (all[id]) throw new Error('That club name is taken. Log in, or pick another name.');
@@ -171,7 +192,7 @@ window.RUT = window.RUT || {};
     },
     start(acc, remember) {
       this.user = acc;
-      if (remember) store.set(SES, acc.id); else store.set(SES, acc.id, true);
+      if (remember) { store.del(SES); store.set(SES, acc.id); } else store.set(SES, acc.id, true);
       if (RUT.State && RUT.State.setKey) RUT.State.setKey(LEGACY + acc.ns);
       const S = RUT.State;   // only a real change moves the save stamp, so a plain page load never beats a newer cloud save
       if (S && S.save && !S._cw) { const o = S.save; S._cw = 1; S.save = function (quiet) { const k = LEGACY + Auth.ns, before = store.get(k); const r = o.apply(this, arguments); if (!quiet && store.get(k) !== before) { store.set('rut_mt' + Auth.ns, String(Date.now())); cloud.schedule(); } return r; }; }
@@ -214,14 +235,23 @@ window.RUT = window.RUT || {};
       try { const s = j.save && JSON.parse(j.save); if (s && s.market && s.market.history) { s.market.history = {}; j.save = JSON.stringify(s); } } catch (e) { /* keep the full save */ }
       return 'RUT1.' + await cloud.pack(JSON.stringify(j));
     },
+    /** v424: reads a code the way phones really paste it: invisible characters, line breaks, quotes, a link around it, %2B instead of +, spaces where a + was, missing = at the end. */
+    async readCode(text) {
+      let s = String(text || ''); try { s = s.normalize('NFKC'); } catch (e) { /* old browser */ }
+      s = s.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g, '').replace(/&#43;|&plus;/g, '+').replace(/&#61;|&equals;/g, '=').replace(/&#47;/g, '/');
+      const at = s.search(/RUT1\s*\.?\s*[gr]/i); if (at < 0) throw new Error('That is not an FC RETRO 27 code. It starts with RUT1. On the other site open Settings > Account, press Copy my club code (or Show transfer code), then paste it here.');
+      let b = s.slice(at).replace(/^RUT1\s*\.?\s*/i, ''); if (/%(2B|2F|3D|0A|20)/i.test(b)) b = b.replace(/%2B/gi, '+').replace(/%2F/gi, '/').replace(/%3D/gi, '=').replace(/%0D|%0A|%20/gi, '');
+      b = b.replace(/-/g, '+').replace(/_/g, '/'); const cut = t => { const m = t.match(/^[A-Za-z0-9+\/]+/); let k = m ? m[0] : ''; k = k[0] + k.slice(1).slice(0, (k.length - 1) - ((k.length - 1) % 4 === 1 ? 1 : 0)); while ((k.length - 1) % 4) k += '='; return k; };
+      const lines = b.replace(/[\r\n\t]+/g, ''), tries = [cut(lines.replace(/\s+/g, '')), cut(lines.trim().replace(/ /g, '+')), cut(b.trim().split(/\s/)[0])];
+      for (const k of tries) { if (k.length < 20) continue; try { const t = await cloud.unpack(k[0].toLowerCase() + k.slice(1)); JSON.parse(t); return t; } catch (e) { /* next reading */ } }
+      throw new Error('This code is not complete (' + tries[0].length.toLocaleString() + ' characters arrived). Some chat apps cut long texts: send it by email or notes, or use Save as file on the other site and Choose file here.');
+    },
     /** Accepts a transfer code (RUT1....) or the text of a transfer file. */
     async importAny(text, replace) {
       const s = String(text || '').trim();
       if (!s) throw new Error('Paste the transfer code first (or choose the file).');
       if (s[0] === '{') return this.importAccount(s, replace);
-      const m = s.replace(/\s+/g, '').match(/RUT1\.([gr][A-Za-z0-9+\/=]+)/);   // v202: the code is found anywhere in what was pasted (quotes, a message around it)
-      if (!m) throw new Error('That is not a FC RETRO 27 transfer code. Copy all of it, starting with RUT1.');
-      let j; try { j = await cloud.unpack(m[1]); } catch (e) { throw new Error('The transfer code is damaged: copy all of it again.'); }
+      const j = await this.readCode(s);
       return this.importAccount(j, replace);
     },
     /** Add an exported account to this device. The password stays the one it had. */
@@ -232,18 +262,23 @@ window.RUT = window.RUT || {};
       const all = accounts(); if (all[a.id] && !replace) { const e = new Error('A club called "' + a.name + '" already exists on this device. Press "Replace it" to put the imported club in its place.'); e.exists = true; throw e; }
       if (j.save != null && (typeof j.save !== 'string' || j.save.length > 6e6)) throw new Error('The save in that file is not valid.');
       const acc = { id: a.id, name: clean(a.name), salt: String(a.salt), hash: String(a.hash), ns: ':' + a.id, created: a.created || Date.now() };
-      all[a.id] = acc;
-      if (!store.set(ACC, JSON.stringify(all))) throw new Error('Could not save the account (browser storage is blocked).');
+      const all0 = store.get(ACC); all[a.id] = acc;
+      if (!store.set(ACC, JSON.stringify(all))) throw new Error('This browser does not let the game save. Leave private mode, or open the page in Safari or Chrome instead of inside another app.');
+      const old = store.get(LEGACY + acc.ns), prev = all0;
       if (replace) ['rut_mt', 'rut_base'].forEach(k => store.del(k + acc.ns));
       if (j.pw && typeof j.pw === 'string') store.set('rut_pw' + acc.ns, j.pw);
-      if (j.save) store.set(LEGACY + acc.ns, j.save);
+      if (j.save) {      // v424: a full phone storage used to give an empty club without a word
+        let ok = store.set(LEGACY + acc.ns, j.save); if (!ok) { store.del('rut_bak' + acc.ns); ok = store.set(LEGACY + acc.ns, j.save); }
+        if (!ok) { if (old) store.set(LEGACY + acc.ns, old); if (prev) store.set(ACC, prev); else store.del(ACC); throw new Error('Not enough free storage in this browser for the club. Clear some website data and try again.'); }
+        if (old && old !== j.save) store.set('rut_bak' + acc.ns, old);      // the club that was here can be brought back in Settings
+      }
       return acc;
     },
-    /** v198 (JODIO): rename the logged-in club. The password confirms it; the save stays the same (its storage key does not change). */
-    async rename(newName, pw) {
+    /** v198 (JODIO): rename the logged-in club. The save stays the same (its storage key does not change). */
+    async rename(newName) {
       if (!this.user) throw new Error('Log in first.');
       const bad = this.validate(newName, 'xxxx'); if (bad) throw new Error(bad);
-      const old = await this.login(this.user.name, pw), id = idOf(newName), all = accounts();
+      const old = accounts()[this.user.id] || this.user, id = idOf(newName), all = accounts();
       if (id !== old.id && all[id]) throw new Error('That club name is taken. Pick another name.');
       if (id !== old.id) { try { if (await cloud.head(id)) throw new Error('That club name is taken (it exists in the cloud). Pick another name.'); } catch (e) { if (/taken/.test(e.message)) throw e; } }
       const acc = Object.assign({}, old, { id, name: clean(newName) });
@@ -278,7 +313,8 @@ window.RUT = window.RUT || {};
       if (lm && !this._linkTried) {
         this._linkTried = true;
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* keep the hash */ }
-        this.importAny(decodeURIComponent(lm[1]), true).then(a => { this.start(a, true); ready(); }, () => this.gate(ready));
+        let lt = lm[1]; try { lt = decodeURIComponent(lt); } catch (e) { /* cut link: readCode explains */ }
+        this.importAny(lt, true).then(a => { this.start(a, true); ready(); }, ex => { this._linkErr = ex.message; this.gate(ready); });
         return;
       }
       const acc = this.resume();
@@ -289,67 +325,42 @@ window.RUT = window.RUT || {};
         return;
       }
       const root = document.createElement('div'); root.id = 'auth-root'; root.className = 'auth';
-      const hasAny = Object.keys(accounts()).length > 0; let mode = hasAny ? 'login' : 'create';
-      const render = () => {
+      const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      let busy = false, paste = false;
+      const say = (t, bad) => { const p = root.querySelector('#au-err'); if (p) { p.textContent = t || ''; p.style.color = bad ? '' : 'var(--accent)'; } };
+      const enter = acc2 => { document.removeEventListener('paste', onPaste, true); Auth.start(acc2, true); root.classList.add('out'); setTimeout(() => { root.remove(); ready(); }, 260); };
+      const fresh = async () => { if (busy) return; busy = true; say('Making your club...'); const all = accounts(); let n; do { n = 'Retro FC ' + (1000 + Math.floor(Math.random() * 9000)); } while (all[idOf(n)]);
+        try { const a = await Auth.create(n); Auth.created = true; cloud.schedule(); enter(a); } catch (ex) { busy = false; say(ex.message, true); } };
+      // a transfer code pasted anywhere on this screen brings the club in and opens it, like a #rut= link
+      const quickIn = async text => { if (busy) return; busy = true; say('Bringing your club in...'); try { const a = await Auth.importAny(text, true); try { cloud.schedule(); } catch (e) { /* no cloud here */ } enter(a); } catch (ex) { busy = false; say(ex.message, true); } };
+      const render = () => { const L = Auth.list().sort((a, b) => (b.items - a.items));
         root.innerHTML = `<div class="auth-card"><div class="auth-logo">FC RETRO 27<small>FC 27 · 2D ARCADE EDITION</small></div>
-          <button type="button" class="btn c" id="au-paste" style="width:100%;margin-bottom:8px">Paste my club from another site</button><div class="auth-err" id="au-perr" role="status"></div>
-          <div class="auth-tabs"><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Log in</button><button type="button" data-m="create" class="${mode === 'create' ? 'on' : ''}">Create club</button><button type="button" data-m="import" class="${mode === 'import' ? 'on' : ''}">Import</button></div>
-          ${mode === 'import' ? `<div class="auth-form"><label>Transfer code (Settings > Account > Show transfer code, on the device where the club is)</label><textarea id="au-code" rows="4" spellcheck="false" placeholder="RUT1...." style="width:100%;box-sizing:border-box;font-size:10px"></textarea><label>or the transfer file</label><input id="au-file" type="file" accept=".json,application/json"><div class="auth-err" id="au-err" role="alert"></div><button class="btn y" type="button" id="au-imp">Import, then log in with its password</button><p class="dim auth-note">The code never contains the password. After the import type the club name and the password it had.</p></div>` : ''}
-          <form class="auth-form" autocomplete="on" ${mode === 'import' ? 'hidden' : ''}>
-            <label>Club name</label><input id="au-name" type="text" maxlength="16" autocomplete="username" spellcheck="false" placeholder="e.g. Retro FC">
-            <label>Password</label><input id="au-pw" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" placeholder="at least 4 characters">
-            ${mode === 'create' ? '<label>Repeat password</label><input id="au-pw2" type="password" autocomplete="new-password" placeholder="same password">' : ''}
-            <label class="auth-rem"><input type="checkbox" id="au-rem" checked> Keep me logged in on this device</label>
-            <div class="auth-err" id="au-err" role="alert"></div>
-            <button class="btn y" type="submit" id="au-go">${mode === 'login' ? 'Log in' : 'Create club and play'}</button>
-          </form>
-          <p class="dim auth-note">${mode === 'create' ? 'Your club and its progress are saved under this name and password in this browser.' : 'New here? Choose Create club.'}</p></div>`;
-        root.querySelectorAll('.auth-tabs button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; render(); }));
-        root.querySelector('#au-paste').addEventListener('click', async () => {   // v210 (JODIO): smooth move from another site: read the copied code, else ask for Ctrl+V
-          let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
-          if (/RUT1\./.test(t)) return quickIn(t);
-          mode = 'import'; render(); const pe = root.querySelector('#au-perr'); if (pe) pe.textContent = 'Press Ctrl+V now (phone: hold the box, then Paste). Your club comes in by itself.';
-          const ta = root.querySelector('#au-code'); if (ta) ta.focus();
-        });
-        const imp = root.querySelector('#au-imp');
-        if (imp) imp.addEventListener('click', async () => { const e0 = root.querySelector('#au-err'), f = root.querySelector('#au-file').files[0], code = root.querySelector('#au-code').value; e0.textContent = ''; const run = async replace => { try { const a = await Auth.importAny(code.trim() ? code : f ? await f.text() : '', replace); if (replace && Auth.user && Auth.user.id === a.id) Auth.logout(); mode = 'login'; render(); root.querySelector('#au-name').value = a.name; root.querySelector('#au-err').textContent = 'Imported "' + a.name + '". Type its password to log in.'; root.querySelector('#au-pw').focus(); }
-          catch (ex) { e0.textContent = ex.message; if (ex.exists) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn r'; rb.textContent = 'Replace it'; rb.style.marginTop = '6px'; rb.addEventListener('click', () => run(true)); e0.appendChild(document.createElement('br')); e0.appendChild(rb); } } };
-          run(false); });
-        const err = root.querySelector('#au-err'), go = root.querySelector('#au-go'), form = root.querySelector('form');
-        if (!go) return;
-        form.addEventListener('submit', async e => {
-          e.preventDefault(); err.textContent = ''; go.disabled = true;
-          const name = root.querySelector('#au-name').value, pw = root.querySelector('#au-pw').value, rem = root.querySelector('#au-rem').checked;
-          try {
-            if (mode === 'create' && pw !== root.querySelector('#au-pw2').value) throw new Error('The two passwords are different.');
-            let a, note = '';
-            if (mode === 'create') a = await Auth.create(name, pw);
-            else {
-              const local = !!accounts()[idOf(name)];
-              if (local) { a = await Auth.login(name, pw); try { err.textContent = 'Checking the cloud save...'; note = await Auth.cloudSync(a); } catch (e2) { note = ''; } err.textContent = ''; }
-              else {
-                try { err.textContent = 'Looking for this club in the cloud...'; a = await Auth.cloudLogin(name, pw); } catch (e3) { a = null; } err.textContent = '';
-                if (!a) throw new Error('Wrong club name or password, or this club was made on another device. In that case open Settings > Account there, press Show transfer code, then use the Import tab here.');
-              }
-            }
-            store.set('rut_pw' + a.ns, pw);   // v203 (JODIO): Settings shows the password
-            Auth.start(a, rem); Auth.created = mode === 'create'; if (mode === 'create') cloud.schedule(); root.classList.add('out');
-            setTimeout(() => { root.remove(); ready(); }, 260);
-          } catch (ex) { err.textContent = ex.message; go.disabled = false; err.classList.remove('shake'); void err.offsetWidth; err.classList.add('shake'); }
-        });
-        setTimeout(() => { const f = root.querySelector('#au-name'); if (f) f.focus(); }, 30);
+          ${L.length ? `<div class="auth-clubs">${L.map(a => `<button type="button" class="btn y" data-club="${esc(a.name)}">Play as ${esc(a.name)}${a.items ? `<small>${(a.coins || 0).toLocaleString()} coins · ${a.items} cards</small>` : ''}</button>`).join('')}</div>` : '<button type="button" class="btn y au-big" id="au-new">Play</button>'}
+          <button type="button" class="btn c au-big" id="au-paste">Paste my club code</button>
+          <div class="auth-form" id="au-box" ${paste ? '' : 'hidden'}><label for="au-code">Hold the box and choose Paste. Your club opens by itself.</label><textarea id="au-code" rows="4" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="RUT1...."></textarea><label for="au-file">or choose the club file</label><input id="au-file" type="file"></div>
+          <div class="auth-err" id="au-err" role="status"></div>
+          ${L.length ? '<button type="button" class="btn sm" id="au-new" style="width:100%">Start a new club</button>' : ''}
+          <p class="dim auth-note">No name or password needed. Your club is saved on this device. You can rename it in Settings.</p>
+          <details class="auth-old"><summary>Get an old online club back</summary><form class="auth-form" id="au-oldf"><label for="au-name">Old club name</label><input id="au-name" type="text" maxlength="16" autocomplete="username" spellcheck="false"><label for="au-pw">Its password</label><input id="au-pw" type="password" autocomplete="current-password"><button class="btn sm" type="submit">Find my club</button></form></details></div>`;
+        root.querySelector('#au-oldf').addEventListener('submit', async e => { e.preventDefault(); if (busy) return; busy = true; say('Looking for this club...'); const n = root.querySelector('#au-name').value, w = root.querySelector('#au-pw').value; let a = accounts()[idOf(n)] || null; if (!a) { try { a = await Auth.cloudLogin(n, w); } catch (ex) { a = null; } } if (a) return enter(a); busy = false; say('No online club with this name and password.', true); });
+        root.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', () => { const a = accounts()[idOf(b.dataset.club)]; if (a && !busy) { busy = true; enter(a); } }));
+        root.querySelector('#au-new').addEventListener('click', fresh);
+        root.querySelector('#au-paste').addEventListener('click', async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { t = ''; }
+          if (/RUT1/i.test(t)) return quickIn(t);
+          paste = true; const bx = root.querySelector('#au-box'); bx.hidden = false; say(t ? 'The copied text is not a club code. Copy the code on the other site first.' : ''); root.querySelector('#au-code').focus(); });
+        const ta = root.querySelector('#au-code'); let tm = 0; ta.addEventListener('input', () => { clearTimeout(tm); if (/RUT1/i.test(ta.value) || ta.value.trim()[0] === '{') tm = setTimeout(() => quickIn(ta.value), 350); else if (ta.value.trim()) say('A club code starts with RUT1.', true); });
+        root.querySelector('#au-file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) quickIn(await f.text()); });
+        if (Auth._linkErr) { say(Auth._linkErr, true); Auth._linkErr = null; }
       };
-      // v210 (JODIO): a transfer code pasted anywhere on this screen (copied by "Play this club on ..." on another site) brings the club in and logs it in, like a #rut= link
-      const quickIn = async text => {
-        const pe = root.querySelector('#au-perr') || root.querySelector('#au-err');
-        try { if (pe) pe.textContent = 'Bringing your club in...'; const a = await Auth.importAny(text, true); document.removeEventListener('paste', onPaste, true); Auth.start(a, true); try { cloud.schedule(); } catch (e) { /* no cloud here */ } root.classList.add('out'); setTimeout(() => { root.remove(); ready(); }, 260); }
-        catch (ex) { if (pe) pe.textContent = ex.message; }
-      };
-      const onPaste = e => { if (!root.isConnected) return document.removeEventListener('paste', onPaste, true); const t = (e.clipboardData || window.clipboardData || { getData: () => '' }).getData('text') || ''; if (!/RUT1\./.test(t)) return; e.preventDefault(); quickIn(t); };
+      const onPaste = e => { const t = (e.clipboardData || window.clipboardData || { getData: () => '' }).getData('text') || ''; if (!/RUT1/i.test(t)) return; e.preventDefault(); const bx = root.querySelector('#au-code'); if (bx && t.length < 20000) bx.value = t; quickIn(t); };
       document.addEventListener('paste', onPaste, true);
-      render(); document.body.appendChild(root);
+      let introAt = 0; const iv = setInterval(() => { if (!root.isConnected) return clearInterval(iv); if (document.getElementById('fcr-intro')) introAt = Date.now(); }, 100);
+      root.addEventListener('click', e => { if (e.isTrusted && (document.getElementById('fcr-intro') || Date.now() - introAt < 600)) { e.stopPropagation(); e.preventDefault(); } }, true);      // the tap that skips the intro never presses a button under it
+      render(); if (document.getElementById('fcr-intro')) introAt = Date.now(); document.body.appendChild(root);
     },
   };
-  Auth.idOf = idOf;
+  // v424: the link opened while the game is already open in this tab only changes the #: load it again so the club comes in
+  try { window.addEventListener('hashchange', () => { if (/[#&]rut=RUT1/i.test(location.hash)) location.reload(); }); } catch (e) { /* ignore */ }
+  Auth.idOf = idOf; Auth._gunzip = gunzip;
   RUT.Auth = Auth;
 })();
