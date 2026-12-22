@@ -13,7 +13,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const PHYSICS_VERSION = 9;   // v416: the neural brain, device-independent maths, adaptive input delay
+  const PHYSICS_VERSION = 10;   // v416: the neural brain, device-independent maths, adaptive input delay
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
   const FACE = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];

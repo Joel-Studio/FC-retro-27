@@ -14,7 +14,7 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
   const D = () => RUT.State.data;
-  const T5 = { win: 25000, draw: 8000, goal: 10000, smart: 4.8, hot: 2.4, gb: 8, learnEvery: 6 };   // v120: smart 4 (twice as smart as v119: full reading stats, faster decisions, passes that find their man), gb = goal boost   // hot: Top 5 clubs shoot and tackle about twice as well against you (sharper attacking and defending skills, finishing, tackling)
+  const T5 = { win: 47500, draw: 15200, goal: 19000, smart: 4.8, hot: 2.4, gb: 8, learnEvery: 6 };   // v120: smart 4 (twice as smart as v119: full reading stats, faster decisions, passes that find their man), gb = goal boost   // hot: Top 5 clubs shoot and tackle about twice as well against you (sharper attacking and defending skills, finishing, tackling)
 
   // [club, strength (XI average, 80-90), kit 1, kit 2, tactic trait, key of the club in the player database if it differs]
   const LGS = {
@@ -321,13 +321,13 @@ window.RUT = window.RUT || {};
 
   /** What a final place pays (rank 1 = champions). */
   function seasonReward(rank) {
-    if (rank === 1) return { coins: 1200000, packs: { elite: 2 }, label: 'Champions' };
-    if (rank === 2) return { coins: 700000, packs: { elite: 1 }, label: 'Runners-up' };
-    if (rank <= 4) return { coins: 400000, packs: { premium: 1 }, label: 'Champions League places' };
-    if (rank <= 6) return { coins: 200000, packs: { gold: 1 }, label: 'Europa places' };
-    if (rank <= 10) return { coins: 100000, packs: {}, label: 'Top half' };
-    if (rank <= 17) return { coins: 50000, packs: {}, label: 'Mid-table' };
-    return { coins: 20000, packs: {}, label: 'Relegation zone (you stay up)' };
+    if (rank === 1) return { coins: 2280000, packs: { elite: 2 }, label: 'Champions' };
+    if (rank === 2) return { coins: 1330000, packs: { elite: 1 }, label: 'Runners-up' };
+    if (rank <= 4) return { coins: 760000, packs: { premium: 1 }, label: 'Champions League places' };
+    if (rank <= 6) return { coins: 380000, packs: { gold: 1 }, label: 'Europa places' };
+    if (rank <= 10) return { coins: 190000, packs: {}, label: 'Top half' };
+    if (rank <= 17) return { coins: 95000, packs: {}, label: 'Mid-table' };
+    return { coins: 38000, packs: {}, label: 'Relegation zone (you stay up)' };
   }
 
   /** After a finished season: pay the final-place reward, count a title, pick a league again. */
@@ -387,8 +387,8 @@ window.RUT = window.RUT || {};
    * (single matches, a draw goes to penalties). 300 s halves on the biggest pitch, at most 4 of your matches a day, and the
    * clubs play with a brain 50% smarter than in the Top 5 leagues.
    * ---------------------------------------------------------------------------------------- */
-  const UCL = { half: 300, perDay: 4, smart: T5.smart, teamIQ: 1.5, win: 40000, draw: 12000, goal: 14000,
-    stage: { po: 84000, r16: 168000, qf: 308000, sf: 532000, f: 840000, win: 1680000 } };   // v298 (JODIO): 40% more than Top 5: goals 1.4x, stage bonuses +40%
+  const UCL = { half: 300, perDay: 4, smart: T5.smart, teamIQ: 1.5, win: 76000, draw: 22800, goal: 26600,
+    stage: { po: 159600, r16: 319200, qf: 585200, sf: 1010800, f: 1596000, win: 3192000 } };   // v298 (JODIO): 40% more than Top 5: goals 1.4x, stage bonuses +40%
   const STAGES = ['po', 'r16', 'qf', 'sf', 'f'], STAGE_NAME = { lp: 'League phase', po: 'Knockout play-off', r16: 'Round of 16', qf: 'Quarter-final', sf: 'Semi-final', f: 'Final' };
   const today = () => new Date().toISOString().slice(0, 10);
   function uclClubs() {

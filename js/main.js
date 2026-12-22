@@ -512,6 +512,7 @@
       <div class="rule"><b>When:</b> ${esc(GT_WHEN[t.k] || '')}</div>
       <div class="rule"><b>Best for:</b> ${esc(t.pos.join(', '))}</div></div>`;
     return `<h1>Gametraits Guide</h1><p class="dim">15 Gametraits in 5 categories. Unlike a PlayStyle you press nothing: the player does it by himself in the right moment, and a red logo pops up to the right of him. Each has a normal and a plus (+) version; the plus is stronger. The logos sit on the right of the card.</p>
+      <div class="px"><h3>How often</h3><div class="rule">They are special moments: a Gametrait comes off about 15% of the times it could, a Gametrait+ about 25%.</div></div>
       <div class="px"><h3>Who gets them</h3><div class="rule">Special cards (promo, evolved, Ballon d'Or, award, Player of the Week and Month) get as many Gametraits as PlayStyles+ they have. Plain gold cards get two thirds of that, rounded up. A 90+ card gets one extra. The most any card has is 3. Cards without a PlayStyle+ have none. The traits come from the player's position and his best stats, and every card rated 92 or more has the plus version, every card below 92 has the normal version.</div></div>
       ${G.CATS.map(c => `<h2 class="mt">${esc(c.name)}</h2><div class="grid cols-2">${G.LIST.filter(t => t.cat === c.k).map(card).join('')}</div>`).join('')}`;
   };
@@ -1384,7 +1385,7 @@
   };
   /* Tactics: 3 bars (Attack / Midfield / Defence, 6 points) + 1 tactical trait, saved with the club (D().tactics). Other teams use a trait on its own. */
   const TT = () => Engine.TACTIC_TRAITS;
-  const CLUB_GAIN = 3, EARN = 1.3;
+  const CLUB_GAIN = 3, EARN = 1.3, INCOME = 1.9;   // v421 (JODIO): 90% more income: every payout for playing (matches, leagues, tournaments, quests, rewards) is 1.9x what it was; card sales, fees and prices are unchanged
   const clubTac = () => { const d = D(), t = d.tactics || {}; const v = Engine.tacFix(t.a == null ? 2 : t.a, t.m == null ? 2 : t.m, t.d == null ? 2 : t.d); d.tactics = { a: v[0], m: v[1], d: v[2], trait: TT()[t.trait] ? t.trait : '' }; return d.tactics; };
   /* v210 (JODIO): FC 27 TACTICS (Club > Tactics). A tactical preset, the formation, a build-up style, a defensive approach with a line height, and a role
      + focus for every position on a pitch view, with a Team Tactical Analysis radar. Saved as D().fctac; D().tacMode picks FC 27 ('fc') or the classic points.
@@ -1969,7 +1970,7 @@
   };
   VIEWS.scout = function () {
     const S = RUT.Scout.state(), cards = S.offers.map(id => DB.get(id));
-    return `<h2>Daily Scout</h2><div class="px"><p class="dim" style="font-size:11px">A scout shows 3 players every day, picked for your club level. Take one for free (it goes to Unassigned), or turn them all down for 2,000 coins.</p>${S.taken ? '<p class="gold">You have chosen today. Come back tomorrow.</p>' : `<div class="row" style="gap:14px;flex-wrap:wrap">${cards.map((c, i) => `<div style="text-align:center">${cardHTML(c)}<br><button class="btn sm y" data-act="scout-take" data-i="${i}">Sign ${esc(c.name.split(' ').slice(-1)[0])}</button></div>`).join('')}</div><p><button class="btn sm" data-act="scout-skip">Turn them down (+2,000 coins)</button></p>`}</div>`;
+    return `<h2>Daily Scout</h2><div class="px"><p class="dim" style="font-size:11px">A scout shows 3 players every day, picked for your club level. Take one for free (it goes to Unassigned), or turn them all down for 3,800 coins.</p>${S.taken ? '<p class="gold">You have chosen today. Come back tomorrow.</p>' : `<div class="row" style="gap:14px;flex-wrap:wrap">${cards.map((c, i) => `<div style="text-align:center">${cardHTML(c)}<br><button class="btn sm y" data-act="scout-take" data-i="${i}">Sign ${esc(c.name.split(' ').slice(-1)[0])}</button></div>`).join('')}</div><p><button class="btn sm" data-act="scout-skip">Turn them down (+2,000 coins)</button></p>`}</div>`;
   };
   VIEWS.cup = function () {
     const C = RUT.Cup, s = C.state(), rows = C.ROUNDS.map((r, i) => `<div class="row between mt" style="padding:8px;border:1px solid ${s.alive && s.round === i ? '#ffd400' : '#334'};border-radius:8px"><b class="${s.alive && s.round === i ? 'gold' : ''}">${r.name}</b><span class="dim" style="font-size:11px">squads ${r.lo}-${r.hi} &middot; ${fmt(r.coins)} coins${r.pack ? ' + gold pack' : ''}</span></div>`).join('');
@@ -2334,7 +2335,7 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 6 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 7 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2801,16 +2802,16 @@
      if nobody is free within RIV_WAIT seconds an AI rival of your division's level steps in. State lives in D().rivals, weeks start Monday (UTC). ---- */
   const RIV_WAIT = 40, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
   const rivDivName = i => (i >= 10 ? 'Elite' : 'Division ' + (10 - i));
-  const rivWeekCoins = (div, w) => (w < 3 ? 0 : 10000 + div * 6000 + Math.min(w, 20) * 1500);
-  const champCoins = w => w * 8000 + (w >= 13 ? 100000 : w >= 11 ? 60000 : w >= 7 ? 25000 : 0);
+  const rivWeekCoins = (div, w) => (w < 3 ? 0 : Math.round(INCOME * (10000 + div * 6000 + Math.min(w, 20) * 1500)));
+  const champCoins = w => Math.round(INCOME * (w * 8000 + (w >= 13 ? 100000 : w >= 11 ? 60000 : w >= 7 ? 25000 : 0)));
   // v262 (JODIO): a Rivals win pays 120K in Division 10 up to 230K in Division 5, then 240K in Division 4 up to 310K in Division 1 (Elite 310K); 45% less against an AI rival. Draws and defeats pay as before.
-  const rivWin = div => (div >= 10 ? 310000 : div <= 5 ? 120000 + div * 22000 : 240000 + (div - 6) * 70000 / 3);
-  const rivCoins = (gf, ga, ai) => (gf > ga ? Math.round(rivWin(RV().div) * (ai ? 0.55 : 1)) : Math.round((gf === ga ? 600 : 300) * EARN));
+  const rivWin = div => INCOME * (div >= 10 ? 310000 : div <= 5 ? 120000 + div * 22000 : 240000 + (div - 6) * 70000 / 3);
+  const rivCoins = (gf, ga, ai) => (gf > ga ? Math.round(rivWin(RV().div) * (ai ? 0.55 : 1)) : Math.round((gf === ga ? 600 : 300) * EARN * INCOME));
   /** v263: an AI style string gets the shape of its system ('2-2-2|tikitaka' -> '2-2-2|tikitaka@0'); */
   const withShape = st => { st = String(st || ''); if (st.indexOf('@') >= 0) return st; const k = (st.split('|')[1] || ''), f = Engine.SYS_FORM[k]; return f == null ? st : st + '@' + f; };
   const rivLearn = r => { try { T5().learnFrom(r.scout); } catch (e) { /* the rivals just do not remember this one */ } };   // v262: Rivals / Champions / Champions League sides remember how you play
   // v207 (JODIO): each Champions match pays and costs 40% more than any other mode: win 56K and goal 14K (Champions League 40K / 10K, both before the +30%), goal conceded 21K (Top 5 15K), defeat 14K (10K), quitting 28K (20K). A draw counts as a defeat.
-  const CH_PAY = { win: 56000, goal: 14000, conceded: 21000, loss: 14000, quit: 28000 };
+  const CH_PAY = { win: 106400, goal: 26600, conceded: 21000, loss: 14000, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
     const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(CH_PAY.loss, 'Champions: defeat'));
@@ -2877,7 +2878,7 @@
         <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS</button>
         <p class="dim" style="font-size:8px">You are paired with a real player through Quick match (11v11). If nobody is free after ${RIV_WAIT} s, an AI rival of your division's level plays you.</p></div>
       <div class="px"><h2>Champions</h2>${ch}
-        <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +25K bonus, 11+ = +60K, 13+ = +100K, plus 8K per win.</p></div></div>`;
+        <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +47.5K bonus, 11+ = +114K, 13+ = +190K, plus 15.2K per win.</p></div></div>`;
   };
 
   /* ------------------------------ CASUAL -------------------------------- */
@@ -3016,7 +3017,7 @@
     const parts = { completion: 400, goals: res.score[0] * 60, conceded: -res.score[1] * 30, cleanSheet: res.score[1] === 0 ? 150 : 0,
       corners: (st2s.corners ? st2s.corners[0] : 0) * 15, possession: st2s.possession[0] > 50 ? 100 : 0, win: res.won ? 300 : res.draw ? 100 : 0 };
     const dnfPenalty = Math.min(st.dnf, 5) * 100;
-    let coins = Math.max(0, Math.round(mult * Object.values(parts).reduce((x, y) => x + y, 0) - dnfPenalty));
+    let coins = Math.max(0, Math.round(INCOME * mult * Object.values(parts).reduce((x, y) => x + y, 0) - dnfPenalty));
     if (xo && xo.coins) coins = xo.coins(res);                                                  // League: a fixed payout per win and per goal
     coins = Math.round(coins * EARN * State.weekendK());                                                          // v103: +30% on everything earned by playing
     if (st.dnf > 0) st.dnf--; // each completed match clears one DNF
@@ -3978,7 +3979,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'camp-play': () => { const C = RUT.Camp; if (C.done()) return; const t = C.tier(), n = C.state().i + 1; aiChallenge('Campaign: match ' + n, t, 90, { after: x => { const o = C.result(x); if (!o) return ''; updateHeader(); return `<p class="gold">Campaign: +${o.p} points (${C.state().pts})</p>` + (o.pay ? `<p class="gold">Campaign finished! +${fmt(o.pay.coins)} coins${o.pay.pack ? ' and a ' + o.pay.pack + ' pack' : ''}</p>` : o.over ? '<p class="dim">Campaign finished, no prize this time. Start a new one.</p>' : ''); } }); },
     'camp-restart': () => { RUT.Camp.restart(); render(); },
     'scout-take': el => { const c = RUT.Scout.take(+el.dataset.i); if (c) { toast(c.name + ' signed. Find him in Unassigned.', 'good'); render(); updateHeader(); } },
-    'scout-skip': () => { if (RUT.Scout.skip()) { toast('+2,000 coins', 'good'); updateHeader(); render(); } },
+    'scout-skip': () => { if (RUT.Scout.skip()) { toast('+3,800 coins', 'good'); updateHeader(); render(); } },
     'cup-enter': () => { const e = RUT.Cup.enter(); if (e) { toast(e, 'bad'); return; } updateHeader(); render(); },
     'cup-play': () => { const C = RUT.Cup, s = C.state(), r = C.ROUNDS[s.round]; if (!s.alive || !r) return; aiChallenge('Knockout Cup: ' + r.name, r, 90, { after: x => { const o = C.result(x); if (!o) return ''; updateHeader(); return o.won ? `<p class="gold">${o.champion ? 'YOU WON THE CUP! ' : 'Through! '}+${fmt(o.prize)} coins${o.pack ? ' and a gold pack' : ''}</p>` : '<p class="bad">Knocked out of the cup.</p>'; } }); },
     'ach-claim': el => { const a = RUT.Progress.claim(el.dataset.id); if (a) { toast('Achievement: ' + a.name + ' +' + a.coins.toLocaleString() + ' coins', 'good'); updateHeader(); render(); } },
@@ -4250,7 +4251,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li><b>Free kicks:</b> keepers always dive the way the ball is going, bend included.</li><li><b>Keepers:</b> they move across first and dive only when the ball is about to arrive, so long shots no longer fly in.</li><li><b>Shots:</b> the camera moves in on the ball, and shots from the tightest angles almost never go in.</li><li><b>Pace:</b> normal matches are a little faster.</li><li><b>Defending:</b> defenders close you down sooner, bring help and tackle more. Top 5 and Champions sides think 50% faster.</li><li><b>Replays:</b> the ball is as big as in play.</li><li><b>Shots on the run:</b> players keep running while you load a shot and swing out of their stride.</li><li><b>Goal replays:</b> every goal is shown from up to four angles, and great dribbles get a replay too.</li><li><b>Free kicks and corners:</b> aim anywhere in the goal, see the ball's path past the wall, and watch a real run-up.</li><li><b>Penalties:</b> aim, hold for power and let go when the ring is small. Shootouts are played on the pitch.</li><li><b>Keepers:</b> they now dive sideways to the ball.</li><li><b>Duels:</b> new tackles, slides and headers, and players only jump for a ball they can reach.</li><li><b>Run-ups:</b> stars take dead balls in their own way, from a stutter to a long power run.</li><li><b>Mouse:</b> a cursor aims for you. Hold left to shoot, right to pass, the wheel for a through ball.</li><li><b>Cameras:</b> Dynamic, Stadium, Touchline and End to end.</li><li><b>Mobile:</b> new round buttons, stick and player bars.</li><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
+          <ul style="line-height:1.7"><li><b>Passing:</b> players turn to their man, open the hip and pass with the inside of the foot, then step out of it.</li><li><b>Left and right foot:</b> they use the foot the ball asks for. Every player has his real stronger foot, and there are new side-foot and snap shots.</li><li><b>Top 5 and Champions League teams:</b> they spread out, switch play to the wings, dribble more on the flanks and shoot from better positions.</li><li><b>Gametraits:</b> now special moments, about 15% of chances (25% for plus).</li><li><b>Income:</b> matches, leagues, tournaments, quests and rewards pay 90% more coins.</li><li><b>Free kicks:</b> keepers always dive the way the ball is going, bend included.</li><li><b>Keepers:</b> they move across first and dive only when the ball is about to arrive, so long shots no longer fly in.</li><li><b>Shots:</b> the camera moves in on the ball, and shots from the tightest angles almost never go in.</li><li><b>Pace:</b> normal matches are a little faster.</li><li><b>Defending:</b> defenders close you down sooner, bring help and tackle more. Top 5 and Champions sides think 50% faster.</li><li><b>Replays:</b> the ball is as big as in play.</li><li><b>Shots on the run:</b> players keep running while you load a shot and swing out of their stride.</li><li><b>Goal replays:</b> every goal is shown from up to four angles, and great dribbles get a replay too.</li><li><b>Free kicks and corners:</b> aim anywhere in the goal, see the ball's path past the wall, and watch a real run-up.</li><li><b>Penalties:</b> aim, hold for power and let go when the ring is small. Shootouts are played on the pitch.</li><li><b>Keepers:</b> they now dive sideways to the ball.</li><li><b>Duels:</b> new tackles, slides and headers, and players only jump for a ball they can reach.</li><li><b>Run-ups:</b> stars take dead balls in their own way, from a stutter to a long power run.</li><li><b>Mouse:</b> a cursor aims for you. Hold left to shoot, right to pass, the wheel for a through ball.</li><li><b>Cameras:</b> Dynamic, Stadium, Touchline and End to end.</li><li><b>Mobile:</b> new round buttons, stick and player bars.</li><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }

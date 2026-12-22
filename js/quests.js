@@ -70,7 +70,7 @@ window.RUT = window.RUT || {};
 
   // v84c: pay is cut 70% (on top of v84b), goals are harder, and packs are kept only for Elite quests.
   // Easy: 2x goals, 0.5 pay. Medium: 1.5x goals, 0.7 pay. Hard / Elite: pay unchanged before the 70% cut. Every count goal above 1 is then raised another 1.5x.
-  const GOAL_K = { easy: 2, medium: 1.5 }, PAY_K = { easy: 0.5, medium: 0.7 }, CUT = 0.3;
+  const GOAL_K = { easy: 2, medium: 1.5 }, PAY_K = { easy: 0.5, medium: 0.7 }, CUT = 0.57;   // v421: 0.3 x 1.9 (90% more income)
   QS.forEach(q => {
     const k = (GOAL_K[q.diff] || 1) * (q.goal > 1 || GOAL_K[q.diff] ? 1.5 : 1);
     const g0 = q.goal, g1 = Math.ceil(g0 * k);

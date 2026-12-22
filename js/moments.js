@@ -10,16 +10,16 @@
 
   /** Moments: a short match (60 s halves) against an AI squad with one thing to achieve. */
   const MOMENTS = [
-    { id: 'm1', name: 'Win it', desc: 'Beat a 78-88 rated squad.', lo: 78, hi: 88, stars: 1, coins: 6000, ok: r => r.won || r.score[0] > r.score[1] },
-    { id: 'm2', name: 'Clean sheet', desc: 'Win without conceding.', lo: 78, hi: 88, stars: 1, coins: 7000, ok: r => r.score[0] > r.score[1] && r.score[1] === 0 },
-    { id: 'm3', name: 'Goal rush', desc: 'Score 3 or more goals.', lo: 76, hi: 86, stars: 1, coins: 7000, ok: r => r.score[0] >= 3 },
-    { id: 'm4', name: 'Two goal cushion', desc: 'Win by 2 goals or more.', lo: 80, hi: 90, stars: 2, coins: 10000, ok: r => r.score[0] - r.score[1] >= 2 },
-    { id: 'm5', name: 'Head it in', desc: 'Win and score at least one header.', lo: 78, hi: 88, stars: 2, coins: 11000, ok: r => r.score[0] > r.score[1] && hd(r) >= 1 },
-    { id: 'm6', name: 'Counter attack', desc: 'Win with less than 45% possession.', lo: 80, hi: 90, stars: 2, coins: 12000, ok: r => r.score[0] > r.score[1] && r.stats.possession[0] < 45 },
-    { id: 'm7', name: 'Efficient', desc: 'Win scoring 2+ goals from 5 shots or fewer.', lo: 80, hi: 90, stars: 2, coins: 12000, ok: r => r.score[0] >= 2 && r.score[0] > r.score[1] && r.stats.shots[0] <= 5 },
-    { id: 'm8', name: 'Giant killers', desc: 'Do not lose against a 90+ rated squad.', lo: 90, hi: 96, stars: 3, coins: 20000, ok: r => r.score[0] >= r.score[1] },
-    { id: 'm9', name: 'Dominate', desc: 'Win a 90+ squad match with a clean sheet.', lo: 90, hi: 96, stars: 3, coins: 30000, ok: r => r.score[0] > r.score[1] && r.score[1] === 0 },
-    { id: 'm10', name: 'Header hat-trick', desc: 'Score 3 headers and win.', lo: 82, hi: 92, stars: 3, coins: 30000, ok: r => r.score[0] > r.score[1] && hd(r) >= 3 },
+    { id: 'm1', name: 'Win it', desc: 'Beat a 78-88 rated squad.', lo: 78, hi: 88, stars: 1, coins: 11400, ok: r => r.won || r.score[0] > r.score[1] },
+    { id: 'm2', name: 'Clean sheet', desc: 'Win without conceding.', lo: 78, hi: 88, stars: 1, coins: 13300, ok: r => r.score[0] > r.score[1] && r.score[1] === 0 },
+    { id: 'm3', name: 'Goal rush', desc: 'Score 3 or more goals.', lo: 76, hi: 86, stars: 1, coins: 13300, ok: r => r.score[0] >= 3 },
+    { id: 'm4', name: 'Two goal cushion', desc: 'Win by 2 goals or more.', lo: 80, hi: 90, stars: 2, coins: 19000, ok: r => r.score[0] - r.score[1] >= 2 },
+    { id: 'm5', name: 'Head it in', desc: 'Win and score at least one header.', lo: 78, hi: 88, stars: 2, coins: 20900, ok: r => r.score[0] > r.score[1] && hd(r) >= 1 },
+    { id: 'm6', name: 'Counter attack', desc: 'Win with less than 45% possession.', lo: 80, hi: 90, stars: 2, coins: 22800, ok: r => r.score[0] > r.score[1] && r.stats.possession[0] < 45 },
+    { id: 'm7', name: 'Efficient', desc: 'Win scoring 2+ goals from 5 shots or fewer.', lo: 80, hi: 90, stars: 2, coins: 22800, ok: r => r.score[0] >= 2 && r.score[0] > r.score[1] && r.stats.shots[0] <= 5 },
+    { id: 'm8', name: 'Giant killers', desc: 'Do not lose against a 90+ rated squad.', lo: 90, hi: 96, stars: 3, coins: 38000, ok: r => r.score[0] >= r.score[1] },
+    { id: 'm9', name: 'Dominate', desc: 'Win a 90+ squad match with a clean sheet.', lo: 90, hi: 96, stars: 3, coins: 57000, ok: r => r.score[0] > r.score[1] && r.score[1] === 0 },
+    { id: 'm10', name: 'Header hat-trick', desc: 'Score 3 headers and win.', lo: 82, hi: 92, stars: 3, coins: 57000, ok: r => r.score[0] > r.score[1] && hd(r) >= 3 },
   ];
   const Moments = {
     list: MOMENTS,
@@ -33,12 +33,12 @@
 
   /** Squad Battles: four AI squads, rank points per win, weekly reward steps. */
   const TIERS = [
-    { id: 'beg', name: 'Beginner', lo: 70, hi: 80, win: 1, draw: 0, coins: 3000 },
-    { id: 'ama', name: 'Amateur', lo: 78, hi: 86, win: 2, draw: 1, coins: 6000 },
-    { id: 'pro', name: 'Professional', lo: 84, hi: 92, win: 3, draw: 1, coins: 10000 },
-    { id: 'leg', name: 'Legendary', lo: 90, hi: 96, win: 5, draw: 2, coins: 18000 },
+    { id: 'beg', name: 'Beginner', lo: 70, hi: 80, win: 1, draw: 0, coins: 5700 },
+    { id: 'ama', name: 'Amateur', lo: 78, hi: 86, win: 2, draw: 1, coins: 11400 },
+    { id: 'pro', name: 'Professional', lo: 84, hi: 92, win: 3, draw: 1, coins: 19000 },
+    { id: 'leg', name: 'Legendary', lo: 90, hi: 96, win: 5, draw: 2, coins: 34200 },
   ];
-  const STEPS = [{ pts: 10, coins: 15000 }, { pts: 25, coins: 40000 }, { pts: 50, coins: 90000, pack: 'gold' }, { pts: 90, coins: 180000, pack: 'prime' }];
+  const STEPS = [{ pts: 10, coins: 28500 }, { pts: 25, coins: 76000 }, { pts: 50, coins: 171000, pack: 'gold' }, { pts: 90, coins: 342000, pack: 'prime' }];
   const SB = () => { const d = S(), w = weekKey(); if (!d.sb || d.sb.wk !== w) d.sb = { wk: w, pts: 0, played: 0, claimed: {} }; return d.sb; };
   const Battles = {
     TIERS, STEPS, state: SB,
@@ -48,7 +48,7 @@
   };
 
   /** Penalty shootout. Aim 0 left, 1 centre, 2 right; power 0-100 (the best zone is 55-88). Pure rules, the page drives it. */
-  const PEN_PAY = { goal: 1500, win: 6000, perfect: 8000 }, PEN_DAILY = 3;
+  const PEN_PAY = { goal: 2850, win: 11400, perfect: 15200 }, PEN_DAILY = 3;
   const Pen = {
     PAY: PEN_PAY, DAILY: PEN_DAILY,
     state() { const d = S(), k = dayKey(); if (!d.pen || d.pen.day !== k) d.pen = { day: k, plays: 0, best: (d.pen && d.pen.best) || 0 }; return d.pen; },

@@ -702,12 +702,15 @@ window.RUT = window.RUT || {};
       altPositions: alts, rating, rarity: rarityFor(rating), rare: !!rare,
       face, sub: subS, playStyles, psRaw, psBroke,
       value: valuation(rating, face, playStyles, pos, rare), generated: !!generated,
-      details: cardDetails(name + id, pos, face, rating),
+      details: cardDetails(name + id, pos, face, rating, name),
     };
   }
 
   /** Extra card metadata (2x detail): skill moves, weak foot, work rates, height, foot, kit number, age. */
-  function cardDetails(seed, pos, face, rating) {
+  // v421: who is left-footed in real life. Every card of a player has the same foot now; generated players keep a chance of about one in five.
+  const LEFTIES = new Set("Lionel Messi|Mohamed Salah|Lamine Yamal|Bukayo Saka|Phil Foden|Martin Ødegaard|Cole Palmer|Erling Haaland|Michael Olise|Raphinha|Bernardo Silva|Paulo Dybala|Antoine Griezmann|Gabriel Magalhães|Federico Dimarco|Alejandro Grimaldo|Andy Robertson|Nuno Mendes|Alessandro Bastoni|Riccardo Calafiori|Myles Lewis-Skelly|Marc Cucurella|Luke Shaw|Lucas Digne|Nathan Aké|Pervis Estupiñán|Mikel Merino|Noni Madueke|Dejan Kulusevski|Arda Güler|Endrick|Eduardo Camavinga|Ferland Mendy|Theo Hernández|Álvaro Carreras|Alejandro Balde|Savinho|Rayan Cherki|Nico O'Reilly|Milos Kerkez|Romelu Lukaku|Mohammed Kudus|Granit Xhaka|Nico Schlotterbeck|Jorrel Hato|Patrick Dorgu|Lisandro Martínez|Ayden Heaven|Bryan Mbeumo|Amad Diallo|Destiny Udogie|Micky van de Ven|Dan Burn|Lewis Hall|Pau Torres|Harvey Elliott|Yankuba Minteh|Antonee Robinson|Harry Wilson|Vitaliy Mykolenko|Dwight McNeil|Murillo|Omari Hutchinson|Adrien Rabiot|Matías Soulé|Nico Paz|Fabián Ruiz|Lucas Beraldo|Alphonso Davies|David Raum|Hiroki Ito|Piero Hincapié|Mikel Oyarzabal|Takefusa Kubo|Johan Bakayoko|Pedro Neto|Karim Adeyemi|Sven Botman|Levi Colwill|Leroy Sané|Leif Davis".split('|'));
+  const footOf = name => (LEFTIES.has(name) || /^\S\. /.test(name) && hashStr(name + '#foot') % 100 < 22 ? 'Left' : 'Right');
+  function cardDetails(seed, pos, face, rating, name) {
     const r = rng(hashStr(seed + '#det'));
     const attacker = ['ST', 'LW', 'RW', 'CAM', 'LM', 'RM'].includes(pos);
     const sm = pos === 'GK' ? 1 : clamp(Math.round((face.dri - 55) / 9 + (attacker ? 0.5 : -0.5) + (r() - 0.5)), 1, 5);
@@ -719,7 +722,7 @@ window.RUT = window.RUT || {};
     const height = Math.round(base + (r() - 0.5) * 14 + (face.phy - 70) * 0.15);
     const nums = { GK: [1, 13], CB: [4, 5, 3, 15], LB: [3, 12], RB: [2, 22], CDM: [6, 16], CM: [8, 14], CAM: [10, 20], LM: [11], RM: [7], LW: [11, 7], RW: [7, 17], ST: [9, 19] }[pos] || [18];
     return {
-      skillMoves: sm, weakFoot: wf, workRates: att + '/' + def, height, foot: r() < 0.22 ? 'Left' : 'Right',
+      skillMoves: sm, weakFoot: wf, workRates: att + '/' + def, height, foot: (r(), footOf(name || seed)),
       number: nums[Math.floor(r() * nums.length)], age: 19 + Math.floor(r() * 15),
     };
   }

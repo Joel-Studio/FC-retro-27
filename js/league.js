@@ -13,9 +13,9 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
   const TIERS = {
-    C: { name: 'League C', lo: 60, hi: 70, opps: 5, win: 1000, goal: 750 },
-    B: { name: 'League B', lo: 70, hi: 80, opps: 10, win: 3000, goal: 2000 },
-    A: { name: 'League A', lo: 80, hi: 90, opps: 20, win: 10000, goal: 7000 },
+    C: { name: 'League C', lo: 60, hi: 70, opps: 5, win: 1900, goal: 1425 },
+    B: { name: 'League B', lo: 70, hi: 80, opps: 10, win: 5700, goal: 3800 },
+    A: { name: 'League A', lo: 80, hi: 90, opps: 20, win: 19000, goal: 13300 },
   };
   const ORDER = ['C3', 'C2', 'C1', 'B3', 'B2', 'B1', 'A3', 'A2', 'A1'];
   const CITIES = ['Ashford', 'Bramley', 'Carrow', 'Dunmore', 'Eastvale', 'Fenwick', 'Garston', 'Hollin', 'Ironbridge', 'Kestrel', 'Lowmoor', 'Marsden', 'Northgate', 'Oakham', 'Pennard', 'Quarry', 'Redcliffe', 'Stanmore', 'Thornby', 'Upton', 'Valeport', 'Westham', 'Yarrow', 'Zennor', 'Alderley', 'Brightwell', 'Calder', 'Draycott', 'Elmstead', 'Farleigh', 'Glenrow', 'Harbury', 'Inverholm', 'Jesmond', 'Kingsley', 'Lakeside', 'Mortlake', 'Newhaven', 'Overton', 'Penrose'];
@@ -88,7 +88,7 @@ window.RUT = window.RUT || {};
     const d = D(), g = d.league, L = g.cur; if (!L || !L.done) return null;
     const i = ORDER.indexOf(g.code), up = L.rank <= 2; let msg;
     if (up) {
-      const reward = Math.round(3000 * (i + 1) * 1.3 * RUT.State.weekendK());
+      const reward = Math.round(5700 * (i + 1) * 1.3 * RUT.State.weekendK());
       RUT.State.addCoins(reward, 'League ' + g.code + ' top 2');
       if (i < ORDER.length - 1) { g.code = ORDER[i + 1]; msg = 'PROMOTED to ' + g.code + '! +' + reward.toLocaleString() + ' coins'; }
       else { g.titles = (g.titles || 0) + 1; msg = 'LEAGUE A1 top 2! +' + reward.toLocaleString() + ' coins. Keep defending your place at the top.'; }

@@ -5,14 +5,14 @@
  * and never writes to it, so online matches and saved replays are not affected.
  * Every sound is made here with WebAudio: there is nothing to download.
  * HYPE: good football fills the bar (passes, tricks, tackles won, shots, goals),
- * dull football drains it. Fill it for a CROWD MOMENT: +250 coins each at full
+ * dull football drains it. Fill it for a CROWD MOMENT: +475 coins each at full
  * time, up to 5 a match.
  * ========================================================================== */
 window.RUT = window.RUT || {};
 (function () {
   'use strict';
   let on = true, A = null, S = null; try { on = localStorage.getItem('rut_snd') !== '0'; } catch (e) { /* keep on */ }
-  const PTS = { pass: 2.2, skill: 11, tkw: 9, shot: 7, sot: 9, save: 6, post: 12, goal: 45 }, COIN = 250, MAXM = 5;
+  const PTS = { pass: 2.2, skill: 11, tkw: 9, shot: 7, sot: 9, save: 6, post: 12, goal: 45 }, COIN = 475, MAXM = 5;
 
   function audio() {
     if (!on) return null; if (A) { if (A.c.state === 'suspended') A.c.resume().catch(() => {}); return A; }

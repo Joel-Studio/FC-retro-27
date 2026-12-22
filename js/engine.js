@@ -911,7 +911,16 @@ window.RUT = window.RUT || {};
   P.fx = function (o) { if (!this.headless) this.effects.push(Object.assign({ t: 0 }, o)); };
 
   /* ------------------------------ kicking -------------------------------- */
-  P.leftFoot = function (p) { if (p._lf == null) { let h = 0; const n = p.card.name || ''; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 997; p._lf = h % 4 === 0; } return p._lf; };   // v317: about a quarter of players kick with the left foot (drawing only)
+  P.leftFoot = function (p) { if (p._lf == null) p._lf = !!(p.card.details && p.card.details.foot === 'Left'); return p._lf; };   // v421: his real stronger foot, from the card
+  /** v421: the foot for this ball. A target to his left is a right-foot ball (the inside of the boot faces it), a target to his right a left-foot ball; straight ahead he uses his better foot, or the other
+   *  one when a defender stands on that side. A man with a poor weak foot goes round it with the outside of the good one. (dx, dy) = where the ball goes. Returns { left, out, weak }. */
+  P.strikeFoot = function (p, dx, dy) {
+    const L = len(dx, dy) || 1, F = len(p.fx, p.fy) || 1, cr = (p.fx * dy - p.fy * dx) / L / F, dt = (p.fx * dx + p.fy * dy) / L / F, strong = this.leftFoot(p), wf = (p.card.details && p.card.details.weakFoot) || 3; let left = strong;
+    if (Math.abs(cr) > 0.3 && dt > -0.75) left = cr > 0;
+    else { let nd = 2.3, sd = 0; for (const o of this.players) { if (o.team === p.team || o.isGK) continue; const ox = o.x - p.x, oy = o.y - p.y, d = len(ox, oy); if (d < nd) { nd = d; sd = (p.fx * oy - p.fy * ox) / F; } } if (Math.abs(sd) > 0.6 && wf >= 3) left = sd < 0; }
+    let out = false; if (left !== strong && (wf <= 2 || wf === 3 && Math.abs(cr) < 0.55)) { left = strong; out = Math.abs(cr) > 0.3; }
+    return { left, out, weak: left !== strong };
+  };
   P.kick = function (p, vx, vy, vz, spin, trailType, tspin) {
     const b = this.ball; this._kz = b.z;
     this.contactEvent(p, 'kick', vx, vy);
@@ -920,6 +929,7 @@ window.RUT = window.RUT || {};
     p.cool.kick = 0.35; p.kickType = trailType === 'shot' ? 'shot' : vz > 4 ? 'chip' : Math.hypot(vx, vy) > 21 ? 'drive' : 'pass';
     { const sp0 = Math.hypot(vx, vy), dir0 = this.teams[p.team].dir, own = dir0 > 0 ? p.x : PITCH_W - p.x;   // v317: clearances, outside-foot passes (picked by the tick, so online stays in step)
       if (trailType !== 'shot' && !p.isGK && ['CB', 'LB', 'RB', 'CDM'].indexOf(p.card.position) >= 0 && own < PITCH_W * 0.3 && (vz > 3 || sp0 > 19)) p.kickType = 'clear';
+      else if (this.hx >= 7) { if (p.kickType === 'pass' && sp0 < 18 && (p.fx * vx + p.fy * vy) / Math.max(1, sp0) < -0.75) p.kickType = 'heel'; else if ((p.kickType === 'pass' || p.kickType === 'drive') && p._kf && p._kf.out) p.kickType = 'outside'; }      // v421: a heel only for a man behind him, the outside only when the other foot was needed
       else if (p.kickType === 'pass' && sp0 < 18 && (this.tk * 11 + p.slot) % 17 === 0) p.kickType = 'heel';
       else if (p.kickType === 'pass' && sp0 < 21 && (this.tk * 7 + p.slot * 3) % 5 === 0) p.kickType = 'outside'; }   // v181: lofted passes scoop, driven ones swing like a shot
     if (this.training && p === this.hero) this.lastKick = { speed: Math.sqrt(vx * vx + vy * vy + vz * vz), lift: vz, t: this.t };
@@ -974,7 +984,7 @@ window.RUT = window.RUT || {};
       if (bs > 3.5) p._pm = { x: clamp(p.x + d * 12, 3, PITCH_W - 3), y: by, until: this.t + 1.7 };
     }
     if (this.deferKick(p, () => this.pass(p, target, through, o))) return;
-    o = o || {};
+    o = o || {}; if (this.hx >= 7) p._kf = p._sw && p._sw.foot || this.strikeFoot(p, target.x - p.x, target.y - p.y);
     const s = p.card.sub, b = this.ball, dir = this.teams[p.team].dir;
     const d = dist(p, target);
     if (this.smartT[p.team] >= 4.5 && !this.ctlOf(p) && !p.isGK && !o.lob && d < 26) { p._g2 = { x: clamp(p.x + dir * 12, 2, PITCH_W - 2), y: clamp(p.y + (PH2 - p.y) * 0.3, 3, PITCH_H - 3), until: this.t + 2.2 }; target._g1 = { from: p, t: this.t }; }   // v201 Top 5 / UCL: pass and move (give-and-go)
@@ -1142,7 +1152,8 @@ window.RUT = window.RUT || {};
     if (p.cool.stun > 0 || p.skill || p.cool.fooled > 0) mom *= 1.35;
     const cross = p.fx * dy - p.fy * dx, wf = (p.card.details && p.card.details.weakFoot) || 3, left = p.card.details && p.card.details.foot === 'Left';
     const weakSide = left ? cross > 0.15 : cross < -0.15;
-    const foot = weakSide ? 1 + (5 - wf) * 0.1 * clamp(Math.abs(cross) / 0.4, 0, 1) : 1;
+    let foot = weakSide ? 1 + (5 - wf) * 0.1 * clamp(Math.abs(cross) / 0.4, 0, 1) : 1;
+    if (this.hx >= 7) { const k = this.strikeFoot(p, dx, dy); p._kf = k; foot = k.weak ? 1 + (5 - wf) * 0.1 : k.out ? 1.12 : 1; }      // v421: the foot he really hits it with
     let lane = 0;
     for (const o of this.players) {
       if (o.team === p.team || o.isGK) continue;
@@ -2176,13 +2187,17 @@ window.RUT = window.RUT || {};
       }
     }
     if (c.grace > 0) c.grace -= dt;
+    if (p._sw) { const w = p._sw; if (b.owner !== p || w.got !== b.gotT || p.cool.stun > 0 || p.cool.slide > 0) p._sw = null; else { p.tx *= 0.9; p.ty *= 0.9; if (this.t >= w.at - 1e-6) { this.pass(p, w.o, w.act === 'through', { power: w.power, lob: w.act === 'lob' }); p._sw = null; } c.queued = null; return; } }
     // one-shot actions are queued by the keyboard / pad handlers
     const act = c.queued; c.queued = null;
     if (!act || p.cool.slide > 0) return;
     const hasBall = b.owner === p, power = c.power;
     if (SKILL_KEYS[act]) { if (hasBall) this.skill(p, act, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy); return; }
     if (hasBall) {
-      if (act === 'pass' || act === 'through' || act === 'lob') {
+      if (this.hx >= 7 && !spm && !this.sp && !this.penaltyKick && this.phase === 'play' && !p._runUp && (act === 'pass' || act === 'through' || act === 'lob')) {      // v421: the leg swings first (about an eighth of a second), so the ball leaves when the boot meets it and he has turned to his man
+        const t = this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
+        if (t) p._sw = { o: t, act, power, t0: this.t, at: this.t + (b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0 : this.t - (b.gotT == null ? -9 : b.gotT) < 0.3 ? 0.07 : act === 'lob' ? 0.15 : 0.13), got: b.gotT, foot: this.strikeFoot(p, t.x - p.x, t.y - p.y) };
+      } else if (act === 'pass' || act === 'through' || act === 'lob') {
         const t = this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
         if (t) this.pass(p, t, act === 'through', { power, lob: act === 'lob' });
       } else if (act === 'shoot') {
@@ -2599,6 +2614,13 @@ window.RUT = window.RUT || {};
       }
       const bw = 0.32 * (1 - iq);
       tx += (b.x - tx) * bw; ty += (b.y - ty) * bw;
+    }
+    // v421: a Top 5 / Champions League side makes the pitch big: with the ball anywhere but on his flank or right in front of goal, the wide man stands near his touchline, ahead of the ball, and is there for the switch
+    if (weHave && this.hx >= 7 && this.sharp[p.team] > 1 && b.owner && b.owner.team === p.team && b.owner !== p && !p.isGK && !this.ctlOf(p)) {
+      const adv = (b.x - own) * dir / PITCH_W, sd = h.y >= PH2 ? 1 : -1, off = Math.abs(h.y - PH2) / PH2, onSide = (b.y - PH2) * sd > 0.35 * PH2, wing = !isDef && (off > 0.42 || /^[LR][WM]$/.test(p.card.position) && off > 0.25);
+      if (wing && adv < 0.74 && !onSide) { const line = this.offsideLine(p.team), x = b.x + dir * (adv < 0.4 ? 16 : 11); ty += (PH2 + sd * (PH2 - 9) - ty) * 0.8; tx += ((line != null && (x - line) * dir > -2 ? line - dir * 2 : x) - tx) * 0.6; }
+      else if (wing && adv < 0.74 && dist(p, b.owner) < 12 && Math.abs(b.owner.y - PH2) > 0.5 * PH2) tx += dir * 9;      // ball already on his side: he runs down the line in front of it
+      else if (!isDef && !wing && Math.abs(b.y - PH2) < 0.35 * PH2 && dist(p, b.owner) < 10) ty += (p.y >= b.y ? 1 : -1) * 6;      // nobody stands on top of the man with the ball
     }
     // traits that act on the final position (after support triangles and the offside line): overlaps, box arrivals, inverted drifts
     if (weHave) {
@@ -3178,6 +3200,40 @@ window.RUT = window.RUT || {};
   };
   /** A sensible guess, used only to make training matches: mostly reasonable choices with plenty of odd ones mixed in. */
   P.brainGuess = function (q, dG) { const f = q.f; return q.type < 2 ? f[8] * 5 + f[12] * 2.2 + (q.type ? (f[12] > 0.6 ? 0.6 : -0.7) : 0) - 1.2 : q.type === 5 ? 6.2 - dG / 5 + f[11] * 1.4 - f[16] * 1.5 : f[8] * 1.7 + f[11] * 1.9 + f[12] * 2.4 - f[10] * 0.8 - 2 - (q.type === 4 ? 0.9 : 0) - f[18] * 1.2; };
+  /** v421 (hx 7): what a Top 5 or Champions League side adds to the network's own reading of the pitch: get the ball out of a crowded middle to the free man on the wing, switch sides, let wingers run at
+   *  their man, look for the cut-back or the cross, and shoot from good positions instead of from far out. Same unit as the network's values: about 0.01 is a small nudge, 0.05 a clear preference. */
+  const WX = [0.1, 0.06, 3, 0.2, 0.02, 0.03, 4, 0.02, 0.6, 0.03, 0.02], oWide = q => /^[LR][WM]$/.test(q.o.card.position);
+  P.wideSense = function (p, dG, nearOpp) {
+    const dir = this.teams[p.team].dir, yN = Math.abs(p.y - PH2) / PH2, W = /^[LR][WM]$/.test(p.card.position), S = Math.sign(p.y - PH2) || 1, held = this.t - (this.ball.gotT || 0), k = this.sharp[p.team] - 0.5, X = this._wx || WX; let crowd = 0;
+    for (const o of this.players) if (o.team !== p.team && !o.isGK && (o.x - p.x) * dir > -4 && (o.x - p.x) * dir < 14 && Math.abs(o.y - p.y) < 11) crowd++;
+    const mid = yN < 0.42, last = dG < 40, jam = mid ? Math.min(1, crowd / 3) : 0;
+    return q => { const f = q.f; let v = 0;
+      if (q.type < 2) {
+        const fwd = f[13], out = f[14] * dir * S;      // forward, and towards his own touchline
+        if (q.free < 5 && fwd > 0.3) v -= W && !mid ? 0 : 0.012 + 0.016 * jam;
+        if (mid && !last) v += (out > 0.4 ? 0.008 : -0.006) * jam * X[3];
+        if (Math.abs(f[7]) > 0.9) v -= 0.02;
+        if (!W) v -= Math.min(0.06, Math.max(0, held - X[8]) * 0.03);
+        if (W && !mid) { if (fwd > 0.5) v += q.type ? 0.014 : 0.008; if (last && out < -0.2 && fwd > 0) v += 0.018; }
+        if (last && dG < 34 && dG > 13 && f[15] * 60 < dG - 2 && q.free > 4) v += X[9];
+      } else if (q.type === 5) {
+        const wf = (p.card.details && p.card.details.weakFoot) || 3, fk = this.strikeFoot(p, (dir > 0 ? PITCH_W : 0) - p.x, PH2 - p.y), ang = f[11], clear = f[12], sk = dG < 19 ? f[17] : f[18];
+        v += dG < 14 ? 0.1 : dG < 19 ? 0.075 : dG < 24 ? X[10] * (0.4 + sk) : dG < 28 ? -0.03 + 0.04 * sk * clear : -0.1 + 0.05 * sk * clear;
+        v += 0.04 * (clear - 0.45) - 0.05 * Math.max(0, f[16] - 0.3) - 0.06 * Math.max(0, 0.35 - ang); if (fk.weak) v -= 0.006 * (5 - wf);
+      } else {
+        const o = q.o, op = f[11], ln = f[12], ty = Math.abs(f[7]), oW = /^[LR][WM]$/.test(o.card.position) || /^[LR]W?B$/.test(o.card.position) && f[8] > 0, wide = ty > 0.5, far = wide && (o.y - PH2) * S < 0 && !mid || wide && f[10] * 40 > 22, box = f[15] * 60 < 20 && ty < 0.36;
+        if (f[18]) return -0.01;
+        if (op < 0.22 && !box) v -= 0.022; { const L = f[10] * 40; if (q.type !== 4) v -= 0.1 * Math.max(0, 0.42 + 0.012 * Math.max(0, L - 14) - ln) + 0.0012 * Math.max(0, L - 20); else if (op > 0.45 && L > 22) v += 0.008; if (L < 17 && op > 0.35 && ln > 0.5) v += X[7]; } if (ty > 0.9) v -= 0.012;
+        if (wide && op > 0.38 && (q.type === 4 || ln > 0.4) && (mid || far || f[8] > 0.2)) { v += X[0] * ((mid ? 0.012 : 0) + 0.018 * Math.min(1, op) + 0.03 * jam + (oW ? 0.01 : 0)) * (last ? 0.6 : 1); if (far) v += 0.01 * X[0]; if (q.type === 4) v += f[10] * 40 > 24 ? 0.018 : -0.03; }
+        else if (q.type === 4 && !(box && !mid)) v -= 0.02;
+        if (mid && ty < 0.35 && f[8] < 0.25 && crowd > 1) v -= 0.012;
+        if (q.type === 3 && oW && op > 0.4 && ln > 0.35) v += 0.016;
+        if (box && !mid && last && Math.abs(o.x - p.x) < 26) v += q.type === 4 ? (dG < 34 ? 0.075 + 0.04 * op : 0.03) : ln > 0.28 ? 0.085 + 0.05 * op : 0;      // the cut-back or the cross
+      }
+      if (q.type !== 5) v += (q.type < 2 ? X[5] * (W && !mid ? 1.6 : 1) : X[1]) * clamp(f[8], -0.6, 0.8) * (f[11] > 0.25 ? 1 : 0.3) + (q.type > 1 && f[11] > 0.4 && (q.type === 4 || f[12] > 0.42) ? X[4] * (oWide(q) ? 1.5 : 1) : 0);      // forwards when it is on
+      if (!mid && last) v += X[2] * 0.02 * clamp((yN - Math.abs(f[7])) * 2, -0.5, 1);      // from the wing the way is towards goal
+      return v * k; };
+  };
   P.neuralThink = function (p, dt) {
     const B = RUT.Brain, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dG = len(gx - p.x, PH2 - p.y), iq = clamp(p.iq, 0, 1); let nearOpp = 1e9, opp = null;
     for (const o of this.players) if (o.team !== p.team) { const d = dist(o, p); if (d < nearOpp) { nearOpp = d; opp = o; } }
@@ -3186,6 +3242,7 @@ window.RUT = window.RUT || {};
     if (p._pl) {
       if (this.t < p._pl.at) { p.tx *= 0.985; p.ty *= 0.985; return true; }
       const q = p._pl.q; p._pl = null;
+      if (this.hx >= 7 && (q.type === 2 || q.type === 3) && p._again !== this.ball.gotT && this.laneBlocked(p, q.o, true) >= 1) { p._again = this.ball.gotT; p._nd = null; return true; }      // v421: somebody stepped into the lane while he swung: he checks and looks again (once)
       if (q.type === 5) {
         const gk = this.players.find(o => o.team !== p.team && o.isGK), side = gk ? (gk.y < PH2 ? 1 : -1) : (this.rng() < 0.5 ? -1 : 1), d2 = len(gx - p.x, PH2 - p.y); this.tallyShot(p);
         if (this.inZone(p)) this.shoot(p, 0, 0.8 + this.rng() * 0.2, null, { auto: true, assist: 'full' }); else this.shoot(p, clamp(side * (0.35 + 0.55 * iq), -1, 1), d2 > 21 ? 1 : 0.8 + this.rng() * 0.2, null, d2 > 21 ? { long: true } : undefined);
@@ -3198,18 +3255,18 @@ window.RUT = window.RUT || {};
       const wait = this.t < p._beat && nearOpp > 2.2; if (!opts.length) return false;
       if (L && L.explore[p.team]) { const T = L.noise; for (const o of opts) { if (wait && o.type > 1) continue; const v = this.brainGuess(o, dG) + T * (this.gauss() + (this.rng() < 0.06 ? 3 * this.rng() : 0)); if (v > bv) { bv = v; best = o; } } }
       else {
-        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1);
-        for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
+        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1), WS = this.hx >= 7 && this.sharp[p.team] > 1 ? this.wideSense(p, dG, nearOpp) : null;
+        for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (WS) v += WS(o); if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
         mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
       }
       if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
       if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });
       p._nd = q = best; q.tight = nearOpp < 2.1;
-      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) / (0.5 + 0.5 * this.sharp[p.team]) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
+      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) / (0.5 + 0.5 * this.sharp[p.team]) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? (this.hx >= 7 ? 0.24 : 0.17) : this.hx >= 7 ? 0.15 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
       q.until = this.t + (this.hx >= 4 && this.cfg.rush ? 0.65 : this.hx >= 6 ? 0.84 : 1) / this.sharp[p.team] * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
       // a man in front of him and the feet for it: beat him with a move instead of running at him
-      const sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
-      if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < 5.5 && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair) {
+      const wm = this.hx >= 7 && this.sharp[p.team] > 1 && /^[LR][WM]$/.test(p.card.position) && Math.abs(p.y - PH2) > 0.3 * PH2 ? (this._wx || WX)[6] || 4 : 1, sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
+      if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < (wm > 1 ? 7 : 5.5) && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair * wm) {
         const kind = q.free > 8 && nrm(p.card.sub.sprintSpeed) - nrm(opp.card.sub.sprintSpeed) > 0.08 && this.rng() < 0.4 ? 'knock' : p.cool.sigcd <= 0 && this.rng() < 0.45 ? 'sig' : nearOpp < 2.8 ? (this.rng() < 0.5 ? 'roll' : 'feint') : 'step'; if (this.skill(p, kind, Math.cos(q.a), Math.sin(q.a))) return true; }
     }
     if (!q || q.a == null) return true;
@@ -4062,7 +4119,7 @@ window.RUT = window.RUT || {};
     if (b.shot.fe) p -= 0.22 * b.shot.fe;                                     // v128 finisher edge
     if (b.shot.pen && gk.tr.has('pks')) p += 0.12;                           // penalty specialists
     if (b.shot.gte) p -= 0.14 + 0.1 * b.shot.gte;                              // v254 Time Finisher / Range Finder: a clean, well placed strike
-    { const rw = gtLv(gk, 'wall'); if (rw) { p += 0.12 + 0.1 * rw; this.gtPop(gk, 'wall'); } }   // v251 Reflex Wall
+    { const rw = gtLv(gk, 'wall'); if (rw && (this.hx < 7 || this.gtRoll(gk, 'wall'))) { p += 0.12 + 0.1 * rw; this.gtPop(gk, 'wall'); } }   // v251 Reflex Wall
     if (shooterDist < 14) p += 0.1 * (gk.pf['Footwork'] || 0) + 0.06 * (gk.pf['1v1 Close Down'] || 0);
     if (b.trailType === 'power') p -= 0.08;
     if (b.trailType === 'finesse') p -= 0.05;
@@ -4217,7 +4274,7 @@ window.RUT = window.RUT || {};
         // cutting out a pass is hard: only a 90+ Interceptions player reads and reaches it like a specialist (Intercept+ counts as +20)
         const ic = clamp(((s.interceptions || 60) + 20 * (p.pf['Intercept'] || 0) - 60) / 30, 0, 1);
         if (b.passTo && b.passTo.p !== p && !b.shot) r *= (0.14 + 0.86 * ic * ic) * 0.9 * (1 + IC_PSC * (PSC - 1));
-        if (b.passTo && b.passTo.p !== p && !b.shot) { const lc = gtLv(p, 'lane'); if (lc) { r *= 1 + 0.8 * lc; this.gtPop(p, 'lane'); } }
+        if (b.passTo && b.passTo.p !== p && !b.shot) { const lc = gtLv(p, 'lane'); if (lc && (this.hx < 7 || (p._lnP !== b.passTo && (p._lnP = b.passTo, p._lnR = this.gtRoll(p, 'lane')), p._lnR))) { r *= 1 + 0.8 * lc; this.gtPop(p, 'lane'); } }
         r += 0.2 * ic; r *= 0.78;                                          // v184 (JODIO): shorter interception reach
         if (!p.isGK && sp > 3 && ((b.x - p.x) * b.vx + (b.y - p.y) * b.vy) > 0) return;   // v184: a ball already past him (moving away) can't be cut out from behind
         if (b.passTo && b.passTo.p !== p && !b.shot && b.passTo.hv && b.z > 0.5) r *= 0.6;   // v149: a lofted long ball from a human's power bar is much harder to cut out
@@ -5072,7 +5129,7 @@ void main(){
     }
     else if (p.dvT != null) { anim = p.dvHi ? 'dive_hi' : 'dive_lo'; t = clamp(p.dvT / 1.7, 0, 1); }
     else if (p.cool.head > 0) { anim = 'header'; t = 1 - p.cool.head / 0.5; }
-    else if (p.cool.volley > 0) { anim = this.leftFoot(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
+    else if (p.cool.volley > 0) { anim = this.kickLeft(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
     else if (p.cool.kick > 0) { { const kt = p.kickType; anim = kt === 'fk' ? 'fk' : kt === 'heel' ? 'heel' : kt === 'clear' ? 'clear' : kt === 'outside' ? 'outside' : kt === 'shot' || kt === 'drive' ? 'shot' : kt === 'chip' ? 'chip' : 'pass'; if ((anim === 'clear' || anim === 'outside') && this.leftFoot(p)) anim += '_m'; } t = 0.42 + 0.58 * (1 - p.cool.kick / 0.35); }   // the ball leaves at contact, then the follow-through
     else if (cc && cc.strike && this.ball.owner === p) { anim = 'shot'; t = 0.05 + 0.3 * clamp(cc.strike.t / cc.strike.T, 0, 1); }
     else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3 && sp < 1.8) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
@@ -5145,7 +5202,7 @@ void main(){
     }
     else if (p.dvT != null) { anim = p.dvHi ? 'dive_hi' : 'dive_lo'; t = clamp(p.dvT / 1.7, 0, 1); }
     else if (p.cool.head > 0) { anim = 'header'; t = 1 - p.cool.head / 0.5; }
-    else if (p.cool.volley > 0) { anim = this.leftFoot(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
+    else if (p.cool.volley > 0) { anim = this.kickLeft(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
     else if (p.cool.kick > 0) { { const kt = p.kickType; anim = kt === 'fk' ? 'fk' : kt === 'heel' ? 'heel' : kt === 'clear' ? 'clear' : kt === 'outside' ? 'outside' : kt === 'shot' || kt === 'drive' ? 'shot' : kt === 'chip' ? 'chip' : 'pass'; if ((anim === 'clear' || anim === 'outside') && this.leftFoot(p)) anim += '_m'; } t = 0.42 + 0.58 * (1 - p.cool.kick / 0.35); }   // the ball leaves at contact, then the follow-through
     else if (cc && cc.strike && this.ball.owner === p) { anim = 'shot'; t = 0.05 + 0.3 * clamp(cc.strike.t / cc.strike.T, 0, 1); }
     else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3 && sp < 1.8) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
@@ -5166,7 +5223,7 @@ void main(){
     const ro = this.runOff(p), s = proj(p.x + (ro ? ro.x : 0), p.y + (ro ? ro.y : 0), 0), big0 = PLAYER_BIG * this._sizeOf(p), sc = Math.min(s.k / ZOOM / 9 * big0, 50 / (9 * SC));   // v183: capped like the sprite itself so tags stay on the head up close
     // rendered at exactly its on-screen size (about 4.2 px per unit of k), so the pixels stay crisp near and far
     const big = PLAYER_BIG * this._sizeOf(p);
-    if ((anim === 'shot' || anim === 'pass' || anim === 'chip') && this.leftFoot(p)) anim += '_m';
+    if ((anim === 'shot' || anim === 'pass' || anim === 'chip') && this.kickLeft(p)) anim += '_m';
     const ayaw = anim === 'up' || anim === 'cross' || anim.startsWith('celeb_') ? 0 : yaw, ascale = s.k / ZOOM / 12.5 * big * SC;
     if (G3 && this.figure3D(G3, p, anim, t, anim === 'down' ? null : ayaw === 0 && yaw !== 0 ? 0 : anim.startsWith('dive_') ? yaw : ayaw === yaw ? p._vf : ayaw, s, ascale, depth)) return this._cine ? null : () => this.drawPlayerHud(ctx, p, s, sc, cc);
     const R2 = RUT.Rig2DGame, spr = (R2 && R2.sprite(p, p._look, anim, t, ayaw === yaw && !/^(up|cross|celeb_|dive_)/.test(anim) ? p._vf : ayaw, ascale, this.t)) || PA.sprite(p._look, anim, t, ayaw, ascale);   // v403: the supplied 2.5D players (all 484 models); the old sprite is only the fallback for cards without supplied art
@@ -5207,6 +5264,15 @@ void main(){
     ctx.restore();
   };
 
+  /** The foot of the kick he is in or has just made (v421). */
+  P.kickLeft = function (p) { const k = p._sw && p._sw.foot || p._kf; return k ? k.left : this.leftFoot(p); };
+  /** Which strike suits this shot: a side-foot finish close in, a quick one with hardly any backlift when he is closed down or hits it first time, or his own full strike. v = ball speed once it is hit. */
+  P.shotClip = function (p, v, st) {
+    const gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, d = len(gx - p.x, PH2 - p.y), own = st.shot === 'pass' ? 'shot' : st.shot; if (this.penaltyKick || this.sp || this._so || own !== 'shot') return own;
+    const quick = this.pressure(p) >= 1 || this.t - (this.ball.gotT == null ? -9 : this.ball.gotT) < 0.35; return d < 13 && (v == null || v < 30) && !quick && p.slot % 3 !== 0 ? 'place' : quick && d < 22 ? 'snap' : own;
+  };
+  const weakSty = (s, k) => k && k.weak ? Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 0.82, follow: ((s && s.follow) || 1) * 0.8, arms: ((s && s.arms) || 1) * 1.2 }) : s || null;      // off the weaker foot: a shorter, more careful swing with the arms out
+  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|snap|place|curl)$/;
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167) * (this._slow || 1), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0, cut: this._cutN });
@@ -5214,8 +5280,10 @@ void main(){
     const anim0 = anim, left = this.leftFoot(p), b0 = this.ball, st = PA.playerStyle(p.card); L.lf = left; let clip = null, cu = 0, mir = left, sty = null, runPh = null;
     { // which whole-body clip is he in? (v416) a strike runs on its own clock, so the follow-through is never cut short
       const k = p.cool.kick || 0; if (dt > 0 && b0.last === p && k > (m.ck || 0) + 0.06) { const v = Math.hypot(b0.vx, b0.vy, b0.vz), kt = p.kickType, up = b0.vz / Math.max(1, v), wide = Math.abs(p.y - PH2) > 17 && (p.x - PW2) * this.teams[p.team].dir > 12;
-        const n = p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 21 ? 'drive' : 'pass', c = PA.clipInfo(n);
-        m.act = { n, d: c.d, c: c.c, u: clamp(m.lcu != null && m.lcl === n ? m.lcu : 0, c.c - 0.1 / c.d, c.c - 0.035 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty: /^(shot|curl)$/.test(n) ? st.sty : null }; } m.ck = k;
+        let n = p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : this.shotClip(p, v, st)) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 29 ? 'drive' : this.t - (p._gotAt || -9) < 0.45 ? 'pass1' : 'pass';
+        if (m.lcl && m.lcl !== n && (PASSY.test(n) && PASSY.test(m.lcl) || SHOTTY.test(n) && SHOTTY.test(m.lcl))) n = m.lcl;      // the leg is already on its way: finish the swing he started
+        const c = PA.clipInfo(n), same = m.lcl === n && m.lcu != null, kf = p._kf, sty = SHOTTY.test(n) ? weakSty(st.sty, kf) : null;
+        m.act = { n, d: c.d, c: c.c, u: clamp(m.lcu != null && m.lcl === n ? m.lcu : 0, PASSY.test(n) ? c.c - 0.01 : c.c - 0.1 / c.d, PASSY.test(n) ? c.c : c.c - 0.035 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty, mir: same ? m.mir : p.isGK || !kf ? left : kf.left, pass: PASSY.test(n) }; } m.ck = k;
       if (m.act) { m.act.u += dt / m.act.d; if (m.act.u >= 1 || /^(slide|down|stumble|tackle|poke|dive)/.test(anim) || this.phase === 'goal' && this.celebration && this.celebration.p === p && !this.celebration.run) m.act = null; }
       const cc = this.ctlOf(p), ce = anim.startsWith('celeb_') ? anim.slice(6) : null, V = len(p.vx || 0, p.vy || 0), own = b0.owner === p, live = this.phase === 'play' || this.phase === 'replay';
       // v419: short movements that play through to the end once they start: a tackle, a slide and the way back up, being caught, skipping over a leg, a sharp cut
@@ -5244,21 +5312,24 @@ void main(){
       else if (this.sp && this.sp.wall && this.sp.wall.some(q => q.slot === p.slot && q.team === p.team) && V < 0.8) { clip = 'wall'; m.clk = (m.clk || p.slot * 0.4) + dt; cu = (m.clk / 1.8) % 1; mir = p.slot % 2 === 0; }
       else if (fkw && p.cool.head > 0) { clip = 'walljump'; cu = clamp(1 - p.cool.head / 0.5, 0, 1) * 0.9; mir = p.slot % 2 === 0; }
       else if (p.skill) { const q = p.skill, nm = q.sig ? this.sigOf(p).name : ''; clip = q.kind === 'roll' ? 'croqueta' : q.kind === 'knock' ? 'knock' : q.kind === 'step' ? (/ELASTICO|NUTMEG/.test(nm) ? 'elastico' : /DOUBLE|BURST/.test(nm) || ((p.card.details && p.card.details.skillMoves) || 2) >= 5 ? 'double' : 'stepover') : /SPIN|TURN|KVARA|PELO/.test(nm) ? 'spin' : 'dropshoulder'; cu = clamp(q.t / q.dur, 0, 1); mir = q.side < 0; }
-      else if (m.act) { clip = m.act.n; cu = m.act.u; sty = m.act.sty; }
+      else if (m.act) { clip = m.act.n; cu = m.act.u; sty = m.act.sty; if (m.act.mir != null) mir = m.act.mir; }
       else if (anim === 'header') {      // in the air: does he win it, lose it, or is he on his own?
         const t0 = 1 - p.cool.head / 0.5; if (m.hv == null) { let o = null; for (const q of this.players) if (q.team !== p.team && !q.isGK && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 4.5 && q.cool.head > 0) o = q; m.hv = o ? (this.aerial(p) >= this.aerial(o) ? 'headwin' : 'headlose') : b0.z > 2.15 ? 'header' : 'nod'; }
         if (b0.last === p && m.hv === 'headlose') m.hv = 'headwin'; const ci = PA.clipInfo(m.hv); clip = m.hv; cu = t0 < 0.55 ? t0 / 0.55 * ci.c : ci.c + (t0 - 0.55) / 0.45 * (1 - ci.c); mir = p.slot % 2 === 0; yaw = V < 3 ? Math.atan2(b0.x - p.x, b0.y - p.y) : yaw; }
       else if (m.one) { clip = m.one.n; cu = m.one.u; mir = m.one.mir; }
-      else if (b0.owner === p && p._pl && p._pl.got === b0.gotT) { const q = p._pl; clip = q.q.type === 5 ? (st.shot === 'pass' ? 'shot' : st.shot) : q.q.type === 4 ? 'long' : 'pass'; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.05 / ci.d) * w * (0.55 + 0.45 * w); sty = q.q.type === 5 ? st.sty : null; }
-      else if (cc && b0.owner === p && (cc.strike || cc.hold && V < 1.8) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; const s0 = m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0; if (cc.strike && cc.strike._s == null) cc.strike._s = m.lcl === clip ? s0 : 0.04; cu = cc.strike ? cc.strike._s + (ci.c - 0.05 / ci.d - cc.strike._s) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? st.sty : null; }
+      else if (b0.owner === p && (p._pl && p._pl.got === b0.gotT || p._sw && p._sw.got === b0.gotT)) {      // the wind-up of a pass or shot: the leg he needs, drawn back and brought through to the ball
+        const q = p._sw || p._pl, ty = p._sw ? (q.act === 'lob' ? 4 : 2) : q.q.type, o = p._sw ? q.o : q.q.o, gd = this.teams[p.team].dir > 0 ? PITCH_W : 0, kf = q.foot || (q.foot = ty === 5 ? this.strikeFoot(p, gd - p.x, PH2 - p.y) : this.strikeFoot(p, o.x - p.x, o.y - p.y));
+        clip = q.clip || (q.clip = ty === 5 ? this.shotClip(p, null, st) : ty === 4 ? 'long' : kf.out ? 'trivela' : dist(p, o) > 19 ? 'drive' : this.t - (b0.gotT || -9) < 0.4 ? 'pass1' : 'pass'); mir = kf.left; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.02 / ci.d) * w * (0.75 + 0.25 * w); sty = SHOTTY.test(clip) ? weakSty(st.sty, kf) : null; }
+      else if (cc && b0.owner === p && (cc.strike || cc.hold && V < 1.8) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : cc._hc || (cc._hc = this.shotClip(p, null, st))) : cc.hold === 'lob' ? 'long' : 'pass'; if (!cc._hf) cc._hf = sh ? this.strikeFoot(p, (this.teams[p.team].dir > 0 ? PITCH_W : 0) - p.x, PH2 - p.y) : { left }; mir = cc._hf.left; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; const s0 = m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0; if (cc.strike && cc.strike._s == null) cc.strike._s = m.lcl === clip ? s0 : 0.04; cu = cc.strike ? cc.strike._s + (ci.c - 0.05 / ci.d - cc.strike._s) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? weakSty(st.sty, cc._hf) : null; }
       else if (ce && PA.clipInfo(ce)) { clip = ce; cu = t; mir = false; if (!PA.clipInfo(ce).loop && t >= 1) { clip = 'heart'; cu = (this.t / 2) % 1; } }
       else if (anim === 'up' && p.slot % 3) { clip = p.slot % 3 === 1 ? 'fistpump' : 'heart'; cu = (this.t * (clip === 'heart' ? 0.5 : 1.1) + p.slot * 0.23) % 1; mir = false; }
       else if (p.isGK && b0.owner === p && len(p.vx || 0, p.vy || 0) < 3) { clip = 'hold'; cu = (this.t / 1.4) % 1; mir = false; }
       else if (live && !own && !p.isGK && b0.owner && b0.owner.team !== p.team && /^(idle|walk|jog)/.test(anim) && V < (m.jk ? 4.4 : 3.4) && (b0.x - p.x) ** 2 + (b0.y - p.y) ** 2 < (m.jk ? 30 : 20)) { m.jk = 1; clip = 'jockey'; m.clk = (m.clk || 0) + dt * (0.5 + V * 0.42); cu = m.clk % 1; mir = false; yaw = Math.atan2(b0.x - p.x, b0.y - p.y); }      // v419: he sits in front of the man on the ball, low and side on
       else if (live && own && !p.isGK && V < 0.45 && !this.sp && !this.penaltyKick && /^idle/.test(anim) && (m.still = (m.still || 0) + dt) > 0.45) { clip = 'sole'; m.clk = (m.clk || 0) + dt; cu = (m.clk / 1.7) % 1; mir = left; }
+      if (cc && !cc.hold && !cc.strike) cc._hf = cc._hc = null; if (b0.owner === p) p._gotAt = b0.gotT == null ? -9 : b0.gotT;
       if (clip !== 'jockey') m.jk = 0; if (V > 0.45 || !own) m.still = 0; if (!(p.cool.head > 0)) m.hv = null;
       // he turns his whole body to where the ball goes: from the wind-up on, and through the kick
-      if (m.act && m.act.aim != null && m.act.u < 0.75) yaw = m.act.aim; else if (b0.owner === p && p._pl && p._pl.got === b0.gotT && yaw != null) { const q = p._pl.q, d = this.teams[p.team].dir, ax = q.o ? q.o.x - p.x : (d > 0 ? PITCH_W : 0) - p.x, ay = q.o ? q.o.y - p.y : PH2 - p.y; yaw = Math.atan2(ax, ay); }
+      if (m.act && m.act.aim != null && m.act.u < 0.75) yaw = m.act.aim; else if (b0.owner === p && p._sw && p._sw.got === b0.gotT && yaw != null) yaw = Math.atan2(p._sw.o.x - p.x, p._sw.o.y - p.y); else if (b0.owner === p && p._pl && p._pl.got === b0.gotT && yaw != null) { const q = p._pl.q, d = this.teams[p.team].dir, ax = q.o ? q.o.x - p.x : (d > 0 ? PITCH_W : 0) - p.x, ay = q.o ? q.o.y - p.y : PH2 - p.y; yaw = Math.atan2(ax, ay); }
       if (!clip && /^(shot|pass|chip|fk|volley|heel|clear|outside)/.test(anim)) { const v = len(p.vx || 0, p.vy || 0); anim = v > 6 ? 'sprint' : v > 2.5 ? 'jog' : v > 0.4 ? 'walk' : 'idle'; t = anim === 'idle' ? (this.t * 0.6 + p.slot * 0.17) % 1 : (p.gait || 0) % 1; }   // the kick is over: straight back into his stride
       m.lcl = clip; m.lcu = cu; if (clip) anim = 'C:' + clip;
     }
@@ -5297,8 +5368,9 @@ void main(){
         pose = Object.assign({}, pose, { lean: (pose.lean || 0) + fwd, roll: (pose.roll || 0) + lat, twist: (pose.twist || 0) * 1.35, pelvis: Object.assign({}, pose.pelvis, { x: pose.pelvis.x - lat * 5, y: pose.pelvis.y - Math.abs(lat) * 3 }) }); } }
     const side = p.fx < 0 ? -1 : 1; if (yaw == null) yaw = side * Math.PI / 2;
     if (m.yaw == null) { m.yaw = yaw; m.yv = 0; }
-    { const ag = clamp((p.card.sub.agility || 65) / 100 + (m.act || p._pl ? 0.35 : 0), 0.3, 1.25), vmax = (200 + 560 * ag * ag) * Math.PI / 180, d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)), w0 = 9 + 11 * ag;      // v414: agility 95 turns at about 700 degrees a second, 60 at about 400; he swings into the turn and out of it
+    { const ag = clamp((p.card.sub.agility || 65) / 100 + (m.act || p._pl || p._sw ? 0.6 : 0), 0.3, 1.45), vmax = (200 + 560 * ag * ag) * Math.PI / 180, d = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)), w0 = 9 + 11 * ag;      // v414: agility 95 turns at about 700 degrees a second, 60 at about 400; he swings into the turn and out of it
       let left = dt; while (left > 1e-5) { const h = Math.min(left, 1 / 120); left -= h; const e = Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw)); m.yv += (w0 * w0 * e - 2 * w0 * m.yv) * h; m.yv = clamp(m.yv, -vmax, vmax); m.yaw += m.yv * h; }
+      if (clip && PASSY.test(clip) || clip === 'long') { const e = Math.max(0, 1 - Math.max(0, cu - 0.3) / 0.4); pose = Object.assign({}, pose, { twist: (pose.twist || 0) + clamp(d * 0.55, -0.7, 0.7) * e, roll: (pose.roll || 0) + clamp(m.yv * 0.02, -0.16, 0.16) }); }      // v421: the shoulders open towards his man before the hips get there
       if (/^(walk|jog|sprint|dribble)$/.test(anim)) { const b = clamp(m.yv * 0.028, -0.2, 0.2); pose = Object.assign({}, pose, { roll: (pose.roll || 0) + b, twist: (pose.twist || 0) + clamp(d * 0.35, -0.4, 0.4), head: Object.assign({}, pose.head) }); } }      // shoulders lead, the body banks
     m.roll += ((down ? side * Math.PI / 2 : 0) - m.roll) * (1 - Math.exp(-dt / 0.07)); if (Math.abs(m.roll) < 0.01) m.roll = 0;
     const A = this._cam3 ? this._cam3.turnAt(p.x, p.y) : 0; m.vyaw = down ? m.yaw : m.yaw - A;      // v419: seen from where the camera really is
@@ -6394,8 +6466,10 @@ void main(){
   const GT98 = 0.98, GTP = lv => (lv > 1 ? 0.993 : GT98);   // v259 (JODIO): a normal Gametrait 98%, a Gametrait+ 99%
   // v254 (JODIO):   // v254 (JODIO): a Gametrait does what it promises 98% of the time
   P.gtPop = function (p, k) { if (this.headless || !p.gt) return; const lv = gtLv(p, k); if (lv && (!p.gtOn || p.gtOn.k !== k || this.t - p.gtOn.t0 > 1.6)) p.gtOn = { k, lv, t0: this.t }; };
+  /** v421: a Gametrait is a special moment, not the normal state: each chance is rolled once, and it comes off 15% of the time (25% for a Gametrait+). */
+  P.gtRoll = function (p, k) { return this.rng() < (gtLv(p, k === 'charge2' ? 'charge' : k) > 1 ? 0.25 : 0.15); };
   /** cooldown gate: true when the trait may fire now, and starts its cooldown */
-  P.gtGo = function (p, k, cd) { const c = p._gtc || (p._gtc = {}); if ((c[k] || 0) > this.t) return false; c[k] = this.t + cd / (gtLv(p, k) > 1 ? 0.3 : 0.2);   // v289 (JODIO): Gametraits fire half as often;   // v278 (JODIO): Gametrait+ 30% stronger, comes round 30% sooner
+  P.gtGo = function (p, k, cd) { const c = p._gtc || (p._gtc = {}); if ((c[k] || 0) > this.t) return false; if (this.hx >= 7 && !this.gtRoll(p, k)) { c[k] = this.t + 3.5; return false; } c[k] = this.t + cd / (gtLv(p, k) > 1 ? 0.3 : 0.2);   // v289 (JODIO): Gametraits fire half as often;   // v278 (JODIO): Gametrait+ 30% stronger, comes round 30% sooner
        return true; };
   /** after a Gametrait tackle: if he did not get the ball, the trait still wins it 98% of the time */
   P.gtWin = function (p, car, lv) { const b = this.ball; if (b.owner === car && dist(p, car) < 3.8 && this.rng() < GTP(lv)) { car.cool.stun = Math.max(car.cool.stun, 0.4); this.giveBall(p); } };
@@ -6436,7 +6510,7 @@ void main(){
         p._gtSl = false;
       }
       if ((lv = gtLv(p, 'ditch')) && car && car.team !== p.team && this.isLastMan(p, car) && dist(p, car) < 3.4 && this.inBox(car, p.team) === false && p.cool.slide <= 0 && this.gtGo(p, 'ditch', 3)) { this.gtPop(p, 'ditch'); this.tackle(p, true); this.gtWin(p, car); }
-      if ((lv = gtLv(p, 'shadow')) && !hasBall && car && !p.isGK && this.tk % 6 === 0) {
+      if ((lv = gtLv(p, 'shadow')) && !hasBall && car && !p.isGK && this.tk % 6 === 0 && (this.hx < 7 || (p._shK !== b.gotT && (p._shK = b.gotT, p._shR = this.gtRoll(p, 'shadow')), p._shR))) {
         let near = null, nd = 1e9; this.players.forEach(o => { if (o.team !== p.team && o !== car && !o.isGK && !o.dummy) { const d = dist(o, p); if (d < nd && d < 18) { nd = d; near = o; } } });
         if (near) { this.gtPop(p, 'shadow'); const own = this.teams[p.team].dir > 0 ? 0 : PITCH_W; p._go = { x: near.x + (own - near.x) * (0.06 + 0.02 * lv), y: near.y + (PH2 - near.y) * 0.05, until: this.t + 0.6 }; }
       }
