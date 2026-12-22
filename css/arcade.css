@@ -255,3 +255,22 @@ dialog.ax-more::backdrop { background: rgba(5, 6, 26, .72); }
 
 /* the old #btn-logout rules in style.css must not move the Log out row */
 .ax-more #btn-logout.ax-it { margin: 0; padding: 0 10px; font: 400 12px var(--ax-px); }
+
+/* v425: phones get four buttons at the bottom, one big action and a few tiles */
+.ax-moreb { display: none; }
+@media (max-width: 800px) {
+  #mnav.ax-mnav { grid-template-columns: repeat(4, 1fr); } #mnav.ax-mnav .ax-mkick { display: none; }
+  #mnav.ax-mnav button { font-size: 9px; } #mnav.ax-mnav button .ax-ic { width: 22px; height: 22px; }
+}
+@media (max-width: 800px), (max-height: 500px) and (pointer: coarse) {
+  .ax-screen .ax-left, .ax-screen .ax-dockw, .ax-screen .ax-ticker, .ax-screen .ax-ptitle, .ax-screen .ax-pdesc, .ax-screen .ax-pinfo, .ax-screen .ax-plist:not(.all) .ax-grp { display: none; }
+  .ax-screen .ax-plist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; }
+  .ax-screen .ax-plist .ax-grp { grid-column: 1 / -1; margin: 8px 0 0; }
+  .ax-screen .ax-plist .ax-it { position: relative; margin: 0; min-height: 76px; padding: 12px; flex-direction: column; align-items: flex-start; justify-content: center; flex-wrap: nowrap; gap: 6px; font-size: 12px; line-height: 1.35; }
+  .ax-screen .ax-plist .ax-gt { display: none; } .ax-screen .ax-plist .ax-tw { max-width: none !important; white-space: normal; animation: none !important; overflow: visible; }
+  .ax-screen .ax-plist .ax-d { flex: none; padding: 0; margin: 0; font-size: 12px; line-height: 1.3; }
+  .ax-screen .ax-plist .ax-bdg { position: absolute; top: 8px; right: 8px; margin: 0; }
+  .ax-screen .ax-plist:not(.all) .ax-it.lo { display: none; }
+  .ax-moreb { display: block; grid-column: 1 / -1; min-height: 48px; font: 400 11px var(--ax-px); color: var(--ax-cyan); background: rgba(8,12,44,.7); border: 2px solid rgba(77,238,255,.45); cursor: pointer; }
+  .ax-screen .ax-win { padding: 14px 12px; }
+}

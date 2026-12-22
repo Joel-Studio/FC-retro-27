@@ -223,17 +223,12 @@ window.RUT = window.RUT || {};
     },
 
     /**
-     * Duplicate Item Protocol: a duplicate can't coexist in the main club.
+     * v425 (JODIO): the same card may be in the club, and in the squad, more than once.
      * Returns { isValid, error? }.
      */
     moveToClub(itemId) {
       const it = this.data.items[itemId];
       if (!it) return { isValid: false, error: 'Item not found.' };
-      if (this.isDuplicate(itemId)) {
-        return { isValid: false, error: it.untradeable
-          ? 'Duplicate (untradeable): store it in SBC Storage, use it in an SBC, or quick sell it for 0 coins.'
-          : 'Duplicate (tradeable): list it on the Transfer Market or quick sell it.' };
-      }
       this.detach(itemId); this.data.club.push(itemId);
       return { isValid: true };
     },

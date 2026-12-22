@@ -170,14 +170,17 @@
   /* ------------------------------ the panel ---------------------------- */
   function panel(sec, n) {
     const S = SECTIONS[sec], d = ctx();
-    let i = 0;
+    let i = 0, lo = 0;
+    // v425 (JODIO): on a phone each place shows its few main choices as tiles; the rest waits behind one MORE button (css .lo). Anything with something waiting in it always shows.
+    const TOP = { play: ['online', 'rivals', 'top5', 'casual', 'battles'], club: ['squad', 'club', 'tactics', 'evo'], market: ['store', 'market:search', 'market:tl', 'sbc'], goals: ['moments', 'quests', 'scout', 'trophies'] }[sec];
+    const low = (it, x, b) => { if (!TOP || b) return ''; const on = !x.train && (TOP.includes(it[0]) || TOP.includes(it[0] + ':' + x.mt)); if (!on) lo++; return on ? '' : ' lo'; };
     const body = S.groups.map(([g, items]) => `<h3 class="ax-grp">${esc(g)}</h3>` + items.map(it => {
       const x = it[3] || {}, b = it[4] ? badgeOf(it[4], d) : 0;
-      return `<button class="ax-it" role="menuitem" data-act="hub-go" data-v="${it[0]}"${x.mt ? ` data-mt="${x.mt}"` : ''}${x.t5 ? ` data-t5="${x.t5}"` : ''}${x.train ? ' data-train="1"' : ''} data-d="${esc(it[2])}" style="--i:${i++}"><i class="ax-gt" aria-hidden="true">&gt;</i><span class="ax-tw">${esc(it[1])}</span><em class="ax-d">${esc(it[2])}</em>${b ? `<b class="ax-bdg">${b}</b>` : ''}</button>`;
+      return `<button class="ax-it${low(it, x, b)}" role="menuitem" data-act="hub-go" data-v="${it[0]}"${x.mt ? ` data-mt="${x.mt}"` : ''}${x.t5 ? ` data-t5="${x.t5}"` : ''}${x.train ? ' data-train="1"' : ''} data-d="${esc(it[2])}" style="--i:${i++}"><i class="ax-gt" aria-hidden="true">&gt;</i><span class="ax-tw">${esc(it[1])}</span><em class="ax-d">${esc(it[2])}</em>${b ? `<b class="ax-bdg">${b}</b>` : ''}</button>`;
     }).join('')).join('');
     const more = sec === 'more' ? `<button class="ax-it" role="menuitem" data-ax="fullscreen" data-d="Make the game fill the screen" style="--i:${i++}"><i class="ax-gt" aria-hidden="true">&gt;</i><span class="ax-tw">Full screen</span><em class="ax-d">Make the game fill the screen</em></button><button class="ax-it" role="menuitem" data-ax="logout" data-d="Save and leave this club" style="--i:${i++}"><i class="ax-gt" aria-hidden="true">&gt;</i><span class="ax-tw">Log out</span><em class="ax-d">Save and leave this club</em></button>` : '';
     return `<div class="ax-win ${n % 2 ? 'axA' : 'axB'}" data-sec="${sec}"><h2 class="ax-ptitle">${S.label}</h2><p class="ax-pdesc">${esc(S.desc)}</p>
-      <div class="ax-plist" role="menu" aria-label="${S.label}">${body}${more}</div><p class="ax-pinfo" id="ax-info" aria-live="polite">&nbsp;</p></div>`;
+      <div class="ax-plist" role="menu" aria-label="${S.label}">${body}${more}${lo ? '<button class="ax-moreb" type="button" aria-expanded="false" onclick="const p=this.parentNode.classList.toggle(\'all\');this.setAttribute(\'aria-expanded\',p);this.textContent=p?\'SHOW LESS\':\'MORE\'">MORE</button>' : ''}</div><p class="ax-pinfo" id="ax-info" aria-live="polite">&nbsp;</p></div>`;
   }
 
   /* ----------------------------- the screen ---------------------------- */
@@ -196,7 +199,8 @@
   }
   function screen(sec, isHome) {
     const entering = A.lastView !== U.App.view;
-    if (entering) { A.sec = sec; A.stage = sec === 'more' ? 'play' : sec; A.n = 0; A.star = 0; A.auto = !!isHome && !reduce(); }
+    if (isHome) setTimeout(() => { const b = document.querySelector('#mnav [data-axsec=play]'); if (b) b.classList.add('on'); }, 0);
+    if (entering) { A.sec = sec; A.stage = sec === 'more' ? 'play' : sec; A.n = 0; A.star = 0; A.auto = !!isHome && !reduce() && !matchMedia('(max-width: 800px), (max-height: 500px) and (pointer: coarse)').matches; }      // v425: on a phone the page never changes under your thumb
     const d = ctx();
     const rail = ORDER.map(k => {
       const b = railBadge(k, d), on = k === A.sec;

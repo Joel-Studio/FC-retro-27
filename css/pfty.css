@@ -77,7 +77,7 @@
 /* ---------- PFTY walkout ---------- */
 .pfw-title { position: absolute; top: 6%; left: 0; right: 0; text-align: center; font-size: clamp(12px, 3.2vmin, 28px); color: #fff; letter-spacing: .14em; text-shadow: 3px 3px 0 #1846c9, 0 0 16px #4fb4ff; }
 .pfw-clue { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #fff; opacity: 0; }
-.pfw-clue.on { animation: pfwClue 1.4s ease-out both; }
+.pfw-clue.on { animation: pfwClue .6s ease-out both; }
 .pfw-clue i { display: block; font-style: normal; font-size: clamp(7px, 1.6vmin, 12px); color: #ffd84a; letter-spacing: .3em; margin-bottom: 14px; }
 .pfw-clue b { display: block; font-weight: normal; font-size: clamp(22px, 7vmin, 64px); text-shadow: 4px 4px 0 #1846c9, 0 0 22px #4fb4ff; }
 @keyframes pfwClue { 0% { opacity: 0; transform: scale(2.4); filter: blur(6px); } 18% { opacity: 1; transform: scale(1); filter: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
@@ -97,3 +97,18 @@
 .ax-crt .hp { margin: 0 24px 6px; padding: 5px 14px; flex-wrap: nowrap; } .ax-crt .hp-i { flex: 0 0 auto; } .ax-crt .hp-i span { display: none; }
 .ax-crt .hp-m { display: flex; align-items: center; gap: 16px; flex: 1 1 auto; } .ax-crt .hp-m span { white-space: nowrap; } .ax-crt .hp-bar { flex: 1; margin: 0; } .ax-crt .hp .btn { min-height: 0; padding: 6px 14px; }
 @media (max-width: 800px) { .hp { padding: 10px 12px; } .hp .btn { width: 100%; } .ax-crt .hp { margin: 10px 0; padding: 10px 12px; flex-wrap: wrap; } .ax-crt .hp-i, .ax-crt .hp-m { flex: 1 1 100%; } .ax-crt .hp-m { display: block; } .ax-crt .hp-bar { margin-bottom: 6px; } .ax-crt .hp .btn { min-height: 44px; } }
+
+/* v425: the quick opening */
+.pff > canvas { inset: -2%; width: 104%; height: 104%; }
+.pff-l { position: absolute; left: 0; right: 0; top: 46%; transform: translateY(-50%); display: flex; justify-content: space-around; pointer-events: none; }
+.pff-l b { font-size: clamp(64px, 23vmin, 240px); font-weight: normal; line-height: 1; color: transparent; -webkit-text-stroke: 3px rgba(214,240,255,.85); text-shadow: 0 0 34px #4fb4ff; opacity: 0; animation: pffL 1.75s cubic-bezier(.2,1.6,.4,1) calc(var(--i) * .13s + .12s) both; }
+@keyframes pffL { 0% { opacity: 0; transform: translateY(-70vh) rotate(-30deg) scale(2.4); } 16% { opacity: 1; transform: none; } 22% { transform: scale(1.18, .82); } 28%, 70% { opacity: .55; transform: none; } 100% { opacity: 0; transform: scale(2.6); } }
+.pff-h { opacity: 0; } .pff-h.t { clip-path: polygon(-20% -20%, 120% -20%, 120% 44%, 80% 52%, 60% 43%, 40% 54%, 20% 45%, -20% 53%); } .pff-h.b { clip-path: polygon(-20% 53%, 20% 45%, 40% 54%, 60% 43%, 80% 52%, 120% 44%, 120% 120%, -20% 120%); }
+.pff-beam { position: absolute; left: 50%; top: 46%; width: 46vmin; height: 10vmin; opacity: 0; border-radius: 50%; background: radial-gradient(ellipse, #fff 0, #d6f0ff 30%, rgba(79,180,255,.55) 55%, transparent 72%); pointer-events: none; }
+.pff.hit .pff-beam { background: radial-gradient(ellipse, #fff 0, #fff0b0 30%, rgba(255,216,74,.6) 55%, transparent 72%); }
+.pff-c { position: absolute; left: 0; top: 0; width: clamp(64px, 15vmin, 120px); aspect-ratio: 92 / 132; opacity: 0; transform-style: preserve-3d; pointer-events: none; }
+.pff-bk { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(9px, 2vmin, 16px); color: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: radial-gradient(circle at 50% 42%, #4fb4ff, #1846c9 40%, #020a26 78%); clip-path: polygon(7% 0, 93% 0, 93% 2%, 100% 4%, 100% 86%, 50% 100%, 0 86%, 0 4%, 7% 2%); }
+.pff.hit .pff-bk { color: #2a1900; background: radial-gradient(circle at 50% 42%, #fff6d0, #ffd84a 40%, #a8720a 85%); }
+.pff-fr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pff-w { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; opacity: 0; color: #fff; font-size: clamp(12px, 3.4vmin, 30px); letter-spacing: .08em; text-shadow: 3px 3px 0 #1846c9, 0 0 18px #4fb4ff; }
+.pff.hit .pff-w { color: #ffd84a; text-shadow: 3px 3px 0 #7a4a00, 0 0 18px #ffd84a; }

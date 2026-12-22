@@ -458,7 +458,7 @@ bringClub(t); }, true);
       ${sec('Fouls & cards', ['Slides from behind, reckless slides and careless tackles can be fouls', 'Advantage: play on for 2.5s while the fouled team keeps the ball, otherwise it comes back for a free kick', 'Yellow: reckless or from-behind tackles, persistent fouling (3 fouls), stopping a fast break', 'Red: second yellow, DOGSO outside the box, violent conduct', 'DOGSO in the box: penalty plus yellow when playing the ball'])}
       ${sec('Restarts', ['Direct free kick for physical fouls, with the wall 9.15m back', 'Indirect free kick (goalkeeper holding over 6s, offside): a goal straight from it does not count', 'Penalty: keeper stays on the line until the kick', 'Goal kicks, corners, throw-ins'])}
       ${sec('Stamina & PlayStyles+', ['Below 30% stamina, Acceleration, Sprint Speed and Agility drop proportionally', 'Rapid+: 2 s speed burst when sprinting with the ball (5 s cooldown)', 'Quick Step+: 3 s sharper acceleration when sprinting without the ball (5 s cooldown)', 'Finesse Shot+: +40% curve, faster finesse shots', 'Anticipate+: +35% tackle success, half the foul chance', 'Trivela+: outside-of-the-boot curve under pressure (purple arc)'])}
-      ${sec('Ultimate Team', ['Chemistry: club 2/4/7, league 3/5/8, nation 2/5/8 → 1/2/3 pts, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Untradeables quick sell for 0. Duplicates cannot sit in the club: list them, store them for SBCs or quick sell them', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
+      ${sec('Ultimate Team', ['Chemistry: club 2/4/7, league 3/5/8, nation 2/5/8 → 1/2/3 pts, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Untradeables quick sell for 0. You can own and play the same player more than once, even twice in one squad', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
     </div>`;
   };
 
@@ -746,10 +746,10 @@ bringClub(t); }, true);
     cardPickerModal({ title: 'Pick sub ' + (i + 1), top: `<button class="btn sm r" data-act="bench-remove" data-slot="${i}">Empty spot</button>`, rows, act: 'bench-pick', slot: i, extra: c => c.position + ' · ' + c.rating });
   }
   function autoBench() {
-    const st = D(), used = new Set(st.squad.slots.filter(Boolean)), names = new Set(st.squad.slots.filter(Boolean).map(id => (State.card(id) || {}).name));
-    const pool = st.club.filter(id => !used.has(id)).map(id => ({ id, c: State.card(id) })).filter(x => x.c && !names.has(x.c.name)).sort((a, b) => b.c.rating - a.c.rating);
+    const st = D(), used = new Set(st.squad.slots.filter(Boolean));
+    const pool = st.club.filter(id => !used.has(id)).map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating);
     const out = [], gk = pool.find(x => x.c.position === 'GK'); if (gk) { out.push(gk.id); names.add(gk.c.name); }
-    pool.forEach(x => { if (out.length < 10 && !out.includes(x.id) && !names.has(x.c.name)) { out.push(x.id); names.add(x.c.name); } });
+    pool.forEach(x => { if (out.length < 10 && !out.includes(x.id) ) { out.push(x.id); } });
     while (out.length < 10) out.push(null); st.squad.bench = out;
   }
 
@@ -773,17 +773,17 @@ bringClub(t); }, true);
   }
 
   function autoBuildSquad() {
-    const st = D(), used = new Set(), usedCards = new Set(), slots = new Array(11).fill(null);
+    const st = D(), used = new Set(), slots = new Array(11).fill(null);
     const pool = st.club.map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating);
     // fill exact positions first, best rating
     State.FORMATION.forEach((pos, i) => {
-      const x = pool.find(p => !used.has(p.id) && !usedCards.has(p.c.baseId || p.c.id) && p.c.altPositions.includes(pos));
-      if (x) { slots[i] = x.id; used.add(x.id); usedCards.add(x.c.baseId || x.c.id); }
+      const x = pool.find(p => !used.has(p.id)  && p.c.altPositions.includes(pos));
+      if (x) { slots[i] = x.id; used.add(x.id);  }
     });
     State.FORMATION.forEach((pos, i) => {
       if (slots[i] || pos === 'GK') return;
-      const x = pool.find(p => !used.has(p.id) && !usedCards.has(p.c.baseId || p.c.id) && p.c.position !== 'GK');
-      if (x) { slots[i] = x.id; used.add(x.id); usedCards.add(x.c.baseId || x.c.id); }
+      const x = pool.find(p => !used.has(p.id)  && p.c.position !== 'GK');
+      if (x) { slots[i] = x.id; used.add(x.id);  }
     });
     st.squad.slots = slots;
   }
@@ -1526,7 +1526,7 @@ bringClub(t); }, true);
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
   const camLabel = mode => ({ fc: 'FC27', tv: 'TV', dyn: 'Dynamic', stadium: 'Stadium', wide: 'Wide', low: 'Touchline', close: 'Close', end: 'End to end' }[mode] || 'TV');
-  const TEMPO = 1.1, RUSH_TEMPO = 1.2, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
+  const TEMPO = 1.28, RUSH_TEMPO = 1.36, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
     if (mode === 'rush' || mode === 'rushplay' || mode === 'rushwatch') { const st = D(), ra = Engine.buildOpponent(App.difficulty); runMatch({ tag: 'Rush 5v5', home: { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away: ra, humans: mode === 'rushwatch' ? [] : [0], knockout: true, rush: true, pitch: RUSH_PITCH, halfSeconds: 60, noIntro: true, styles: [myTac(), pickStyle(App.oppStyle)], onEnd: res => finishMatch(res, ra), onQuit: quitMatch }); return; }
@@ -2325,12 +2325,12 @@ bringClub(t); }, true);
     const btnFull = '<button class="btn sm" data-mact="full">Fullscreen</button>', btnQuit = '<button class="btn sm r" data-mact="quit">Quit</button>';
     const ping = o.online ? '<span class="ping" id="m-ping">...</span>' : '';
     const top = touch
-      ? `<div class="match-bar mb-top"><span></span><span></span><span class="mb-right">${ping}${o.online ? '' : '<button class="btn sm ic" data-mact="pause" aria-label="Pause">❚❚</button>'}<button class="btn sm ic" data-mact="menu" aria-label="Menu">☰</button></span><div class="mb-menu" hidden>${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnSnd}${btnFull}${btnQuit}</div></div>`
+      ? `<div class="match-bar mb-top"><span></span><span></span><span class="mb-right">${ping}${o.online ? '' : '<button class="btn sm ic" data-mact="pause" aria-label="Pause">❚❚</button>'}<button class="btn sm ic" data-mact="menu" aria-label="Menu">☰</button></span><div class="mb-menu" hidden><button class="btn sm mm-go" data-mact="menu">▶ Back to the match</button>${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnSnd}${btnFull}${btnQuit}</div></div>`
       : `<div class="match-bar mb-top"><span>${esc(o.home.name)} vs ${esc(o.away.name)}</span>
         <span>${o.live ? "" : hint}</span>
         <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${humans.length ? btnKeys : ''}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"><span class="tc-home"><i></i></span></div><div class="tc-stick"><i></i></div>
-        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k]}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k]}</svg><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
+        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT'], ['skill', 'DRIBBLE'], ['long', 'LONG BALL']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k] || (k === 'long' ? '<path d="M4 25C8 8 20 6 26 19"/><path d="M27 12l-.6 8-7-3"/><circle class="f" cx="5" cy="26" r="3.4"/>' : '')  || '<path d="M5 25c4 0 3-7 7-7s3 7 7 7 3-9 7-9"/><path d="M22 12l5 4-4 5"/><circle class="f" cx="9" cy="9" r="4"/>'}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k] || ''}</svg><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
       : touch ? tcHTML
       : `<div class="match-bar mb-bot"><div class="pad">${['left', 'up', 'down', 'right'].map(d => `<button class="btn sm" data-pad="${d}">${{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}</button>`).join('')}<button class="btn sm" data-pad="sprint">SPR</button></div>
@@ -2344,11 +2344,12 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 7 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 8 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
-      home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: o.halfSeconds || App.halfSeconds, setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
+      home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: (o.halfSeconds || App.halfSeconds) * (humans.length && !o.online && !o.training && !o.duel ? (o.rush ? RUSH_TEMPO / 1.2 : TEMPO / 1.1) : 1),      // v425: the faster pace gives more football, not a shorter match
+      setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => askPens(mm, wrap, humans[0], cb) : undefined,
       training: o.training || null, duel: !!o.duel, rush: !!o.rush, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
@@ -2402,7 +2403,8 @@ bringClub(t); }, true);
       if (a === 'snd' && RUT.MatchFX) b.textContent = 'Sound: ' + (RUT.MatchFX.toggle() ? 'On' : 'Off');
       if (a === 'speed') { m.speed = m.speed === 1 ? 4.5 : 1; b.textContent = 'Speed x' + m.speed; }
       if (a === 'pause') { m.paused = !m.paused; b.textContent = b.classList.contains('ic') ? (m.paused ? '▶' : '❚❚') : (m.paused ? 'Resume' : 'Pause'); }
-      if (a === 'menu') { const mm = wrap.querySelector('.mb-menu'); if (mm) mm.hidden = !mm.hidden; }
+      if (a === 'menu') { const mm = wrap.querySelector('.mb-menu'); if (mm) { mm.hidden = !mm.hidden; wrap.classList.toggle('mm-open', !mm.hidden); const pb = wrap.querySelector('.mb-right [data-mact="pause"]'); if (pb && (mm.hidden ? wrap._mmP && m.paused : !m.paused)) { wrap._mmP = !mm.hidden; pb.click(); } } }
+      if ((a === 'tac' || a === 'subs') && wrap.classList.contains('mm-open')) wrap.querySelector('.mm-go').click();
       if (a === 'subs') subPop(wrap, m, subSt);
       if (a === 'spv') { const ks = Object.keys(SPV), nx = ks[(ks.indexOf(SET.spView || 'behind') + 1) % ks.length]; SET.spView = nx; saveSet(); m.spView = nx; b.textContent = 'Set pieces: ' + SPV[nx]; }
       if (a === 'tac') { const tp = wrap.querySelector('.tac-pop'); if (tp) { tp.hidden = !tp.hidden; tacPopFill(tp, m, humans[0]); } }
@@ -2476,15 +2478,21 @@ bringClub(t); }, true);
     //   no ball:  DASH hold = sprint | PRESSURE hold = close him down, tap = tackle | SWITCH | SLIDE
     // Everything goes through m.press, so online matches and recordings see ordinary button presses.
     const act = wrap.querySelector('.ef-act'), tip = act.querySelector('.ef-tip'), btn = k => act.querySelector('.ef-' + k), held = {};
-    const LAB = { att: { dash: ['DASH', 'flick = skill'], pass: ['PASS', 'flick ↕ lofted'], thru: ['THROUGH', 'flick ↕ lofted'], shot: ['SHOOT', '↑ chip · ↔ curl'] }, def: { dash: ['DASH', 'hold to run'], pass: ['PRESSURE', 'tap = tackle'], thru: ['SWITCH', 'next man'], shot: ['SLIDE', 'last resort'] } };
+    const LAB = { att: { dash: ['DASH', 'flick = skill'], pass: ['PASS', 'flick ↕ lofted'], thru: ['THROUGH', 'flick ↕ lofted'], shot: ['SHOOT', '↑ chip · ↔ curl'], skill: ['DRIBBLE', 'tap'], long: ['LONG BALL', 'hold = further'] }, def: { dash: ['DASH', 'hold to run'], pass: ['PRESSURE', 'tap = tackle'], thru: ['SWITCH', 'next man'], shot: ['SLIDE', 'last resort'], skill: ['DRIBBLE', ''], long: ['LONG BALL', ''] } };
     const onBall = () => { const c = m.ctls && m.ctls[m.human]; return !!(c && c.controlled && m.ball.owner === c.controlled); };
     const buzz = n => { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) { /* no motor */ } };
     let tipT = 0; const say = t => { tip.textContent = t; tip.classList.remove('go'); void tip.offsetWidth; tip.classList.add('go'); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove('go'), 700); };
     const tap = a => { m.press(a, true); setTimeout(() => m.press(a, false), 40); };
+    // v425 (JODIO): one DRIBBLE button. A tap picks the right move for the moment: his own signature move when it is ready and a man is near, a knock-on into open grass, else a feint or a stepover in turn. A flick still picks the move yourself.
+    let alt = 0; const dribble = () => {
+      const p = m.ctls[m.human].controlled; if (!p || p.skill) return; let d = 99, ahead = 99; const hx = p.fx || 0, hy = p.fy || 0;
+      m.players.forEach(o => { if (o.team === p.team) return; const x = o.x - p.x, y = o.y - p.y, l = Math.hypot(x, y); d = Math.min(d, l); if (x * hx + y * hy > 0.5 * l) ahead = Math.min(ahead, l); });
+      const k = p.cool.sigcd <= 0 && d < 9 ? 'sig' : ahead > 9 && Math.hypot(p.vx || 0, p.vy || 0) > 4.5 ? 'knock' : (alt++ % 2 ? 'step' : 'feint'); tap(k); say({ sig: 'SIGNATURE', knock: 'KNOCK ON', step: 'STEPOVER', feint: 'FEINT' }[k]); };
     const flick = (h, dir) => {
       h.fl = dir; buzz(14);
-      if (h.k === 'dash') { if (h.on) { const mv = { up: ['sig', 'SIGNATURE'], right: ['step', 'STEPOVER'], left: ['feint', 'FEINT'], down: ['knock', 'KNOCK ON'] }[dir]; tap(mv[0]); say(mv[1]); } return; }
+      if (h.k === 'dash' || h.k === 'skill') { if (h.on) { const mv = { up: ['sig', 'SIGNATURE'], right: ['step', 'STEPOVER'], left: ['feint', 'FEINT'], down: ['knock', 'KNOCK ON'] }[dir]; tap(mv[0]); say(mv[1]); } return; }
       if (!h.on) return;
+      if (h.k === 'long') return;
       if (h.k === 'shot') { const chip = dir === 'up'; tap(chip ? 'lob' : 'through'); say(chip ? 'CHIP' : 'CURLER'); return; }
       if (dir === 'up' || dir === 'down') { m.press('lob', true); h.a = 'lob'; say('LOFTED'); }
     };
@@ -2492,11 +2500,12 @@ bringClub(t); }, true);
       const b = e.target.closest('[data-ef]'); if (!b) return; e.preventDefault(); const k = b.dataset.ef; if (held[k]) return;
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       const on = onBall(), h = held[k] = { k, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, on, a: null, fl: null }; b.classList.add('down'); buzz(6);
-      if (k === 'dash') { dash = true; send(); } else { h.a = k === 'pass' ? (on ? 'pass' : 'lob') : k === 'thru' ? 'through' : 'shoot'; m.press(h.a, true); }
+      if (k === 'dash') { dash = true; send(); } else if (k === 'skill') { /* on release: tap or flick */ } else { h.a = k === 'pass' ? (on ? 'pass' : 'lob') : k === 'thru' ? 'through' : k === 'long' ? 'lob' : 'shoot'; m.press(h.a, true); }
     });
     act.addEventListener('pointermove', e => { const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId || h.fl) return; const dx = e.clientX - h.x, dy = e.clientY - h.y; if (Math.hypot(dx, dy) > 24) flick(h, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); });
     const up = e => {
       const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId) return; delete held[h.k]; b.classList.remove('down'); const quick = e.timeStamp - h.t < 230;
+      if (h.k === 'skill') { if (!h.fl && onBall()) dribble(); return; }
       if (h.k === 'dash') { dash = false; send(); if (quick && !h.fl && h.on && onBall()) { tap('knock'); say('SHARP TOUCH'); } return; }
       m.press(h.a, false); if (h.k === 'pass' && !h.on && quick) { tap('pass'); say('TACKLE'); }
     };
@@ -2507,8 +2516,8 @@ bringClub(t); }, true);
       requestAnimationFrame(paintUI);
       const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
       if (md !== last) { last = md; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
-      const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.thru ? 'thru' : 'pass' }[c.hold] : null;
-      ['pass', 'thru', 'shot'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
+      const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.long ? 'long' : held.thru ? 'thru' : 'pass' }[c.hold] : null;
+      ['pass', 'thru', 'shot', 'long'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
     };
     requestAnimationFrame(paintUI);
   }
@@ -3474,7 +3483,7 @@ bringClub(t); }, true);
   /** Pack opening → optional 16-bit walkout → reveal grid. */
   function openPack(packId, buy) {
     const res = Packs.open(packId, { buy });
-    if (res.ok && res.dupes && res.dupes.length) setTimeout(() => toast(res.dupes.length + ' duplicate(s) in this pack: list, store in SBC Storage or quick sell.'), 2500);
+    if (res.ok && res.dupes && res.dupes.length) setTimeout(() => toast(res.dupes.length + ' player(s) in this pack you already have: play them together, or sell them.'), 2500);
     if (!res.ok) { toast(res.msg, 'bad'); return; }
     updateHeader();
     if (State.lastTrim) { const n = State.lastTrim; State.lastTrim = 0; setTimeout(() => toast('Unassigned is full (100): ' + n + ' lowest-rated player(s) deleted', 'bad'), 3000); }
@@ -3651,7 +3660,7 @@ bringClub(t); }, true);
   /** v155: 3D pack opening (CSS 3D). The pack spins in, shakes, its front tears open in a flash and the cards follow. The Ballon d'Or pack is golden with a flying golden ball. Click to speed up or skip. */
   function packFX(def, done, best) {
     if (RUT.PackScenes && RUT.PackScenes.packFX(def, done, best)) return;   // v416: every pack has its own scene (js/packscenes.js)
-    if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done);   // v409: each PFTY pack has its own scene (js/pfty.js)
+    if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done, best, best ? cardHTML(best, { mini: true }) : '');   // v409: each PFTY pack has its own scene (js/pfty.js)
     if (/^fstar/.test(def.id)) return fsPackFX(def, done);
     const gold = def.tier === 'bdor', fsP = /^fstar/.test(def.id), el = document.createElement('div');
     el.className = 'pfx' + (gold ? ' gold' : '') + (fsP ? ' fs' : '');
@@ -4264,7 +4273,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li><b>No more login:</b> press Play and you are in. No name or password to type.</li><li><b>Club codes on phones:</b> copy your code on one site, press Paste my club code on the other, and your club opens.</li><li><b>Player looks:</b> Maignan and R&uuml;diger are no longer bald, and hair or beards are corrected for about 30 players.</li><li><b>New card design:</b> every card has the Players of the Year shape, with a glow ring, platform and sharper pixel art.</li><li><b>New card art:</b> every card has a full-body pixel-art player with his own build, hair, skin, kit and number. Special cards show a celebration or trophy pose.</li><li><b>Coached AI:</b> Top 5 and Champions League teams play fewer needless back passes, more through balls and run into space.</li><li><b>Passing:</b> players turn to their man, open the hip and pass with the inside of the foot, then step out of it.</li><li><b>Left and right foot:</b> they use the foot the ball asks for. Every player has his real stronger foot, and there are new side-foot and snap shots.</li><li><b>Top 5 and Champions League teams:</b> they spread out, switch play to the wings, dribble more on the flanks and shoot from better positions.</li><li><b>Gametraits:</b> now special moments, about 15% of chances (25% for plus).</li><li><b>Income:</b> matches, leagues, tournaments, quests and rewards pay 90% more coins.</li><li><b>Free kicks:</b> keepers always dive the way the ball is going, bend included.</li><li><b>Keepers:</b> they move across first and dive only when the ball is about to arrive, so long shots no longer fly in.</li><li><b>Shots:</b> the camera moves in on the ball, and shots from the tightest angles almost never go in.</li><li><b>Pace:</b> normal matches are a little faster.</li><li><b>Defending:</b> defenders close you down sooner, bring help and tackle more. Top 5 and Champions sides think 50% faster.</li><li><b>Replays:</b> the ball is as big as in play.</li><li><b>Shots on the run:</b> players keep running while you load a shot and swing out of their stride.</li><li><b>Goal replays:</b> every goal is shown from up to four angles, and great dribbles get a replay too.</li><li><b>Free kicks and corners:</b> aim anywhere in the goal, see the ball's path past the wall, and watch a real run-up.</li><li><b>Penalties:</b> aim, hold for power and let go when the ring is small. Shootouts are played on the pitch.</li><li><b>Keepers:</b> they now dive sideways to the ball.</li><li><b>Duels:</b> new tackles, slides and headers, and players only jump for a ball they can reach.</li><li><b>Run-ups:</b> stars take dead balls in their own way, from a stutter to a long power run.</li><li><b>Mouse:</b> a cursor aims for you. Hold left to shoot, right to pass, the wheel for a through ball.</li><li><b>Cameras:</b> Dynamic, Stadium, Touchline and End to end.</li><li><b>Mobile:</b> new round buttons, stick and player bars.</li><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
+          <ul style="line-height:1.7"><li><b>Faster matches:</b> everything runs about 16% quicker, with the same playing time.</li><li><b>Players of the Year packs:</b> a new opening with far more animation in 3 seconds.</li><li><b>Through balls:</b> played well ahead of the runner, behind the defence.</li><li><b>Shots:</b> faster, they dip, and hard clean hits can knuckle.</li><li><b>LONG BALL button on phones:</b> hold for more distance. Long balls fly slower and higher.</li><li><b>Keepers:</b> twice as fast, and they rush out more.</li><li><b>Goals:</b> real shape and size for the pitch.</li><li><b>Match menu on phones:</b> smaller buttons, everything on one screen, and it pauses the match.</li><li><b>Replays:</b> shown from the same camera you play with.</li><li><b>Every match is different:</b> computer teams pick a new game plan each match, change it during play, and make fewer mistakes.</li><li><b>DRIBBLE button:</b> on phones, one tap does the right skill move. Flick it to choose your own.</li><li><b>Same player twice:</b> own a card more than once and play both in one squad.</li><li><b>Phone menu:</b> four buttons at the bottom, big tiles, and the rest behind MORE.</li><li><b>No more login:</b> press Play and you are in. No name or password to type.</li><li><b>Club codes on phones:</b> copy your code on one site, press Paste my club code on the other, and your club opens.</li><li><b>Player looks:</b> Maignan and R&uuml;diger are no longer bald, and hair or beards are corrected for about 30 players.</li><li><b>New card design:</b> every card has the Players of the Year shape, with a glow ring, platform and sharper pixel art.</li><li><b>New card art:</b> every card has a full-body pixel-art player with his own build, hair, skin, kit and number. Special cards show a celebration or trophy pose.</li><li><b>Coached AI:</b> Top 5 and Champions League teams play fewer needless back passes, more through balls and run into space.</li><li><b>Passing:</b> players turn to their man, open the hip and pass with the inside of the foot, then step out of it.</li><li><b>Left and right foot:</b> they use the foot the ball asks for. Every player has his real stronger foot, and there are new side-foot and snap shots.</li><li><b>Top 5 and Champions League teams:</b> they spread out, switch play to the wings, dribble more on the flanks and shoot from better positions.</li><li><b>Gametraits:</b> now special moments, about 15% of chances (25% for plus).</li><li><b>Income:</b> matches, leagues, tournaments, quests and rewards pay 90% more coins.</li><li><b>Free kicks:</b> keepers always dive the way the ball is going, bend included.</li><li><b>Keepers:</b> they move across first and dive only when the ball is about to arrive, so long shots no longer fly in.</li><li><b>Shots:</b> the camera moves in on the ball, and shots from the tightest angles almost never go in.</li><li><b>Pace:</b> normal matches are a little faster.</li><li><b>Defending:</b> defenders close you down sooner, bring help and tackle more. Top 5 and Champions sides think 50% faster.</li><li><b>Replays:</b> the ball is as big as in play.</li><li><b>Shots on the run:</b> players keep running while you load a shot and swing out of their stride.</li><li><b>Goal replays:</b> every goal is shown from up to four angles, and great dribbles get a replay too.</li><li><b>Free kicks and corners:</b> aim anywhere in the goal, see the ball's path past the wall, and watch a real run-up.</li><li><b>Penalties:</b> aim, hold for power and let go when the ring is small. Shootouts are played on the pitch.</li><li><b>Keepers:</b> they now dive sideways to the ball.</li><li><b>Duels:</b> new tackles, slides and headers, and players only jump for a ball they can reach.</li><li><b>Run-ups:</b> stars take dead balls in their own way, from a stutter to a long power run.</li><li><b>Mouse:</b> a cursor aims for you. Hold left to shoot, right to pass, the wheel for a through ball.</li><li><b>Cameras:</b> Dynamic, Stadium, Touchline and End to end.</li><li><b>Mobile:</b> new round buttons, stick and player bars.</li><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }

@@ -48,5 +48,10 @@
   }
   /** After an offline match: what worked for this club stays with it, half as strong. */
   function learn(team, adapt) { try { const s = store(), n = String((team && team.name) || ''); if (!n || !adapt) return; s[n] = Array.from(adapt, x => Math.round(x * 0.5 * 1e5) / 1e5); const L = Object.keys(s); if (L.length > 160) delete s[L[0]]; localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage is full or off */ } }
-  RUT.Minds = { of, learn, KINDS: K, CLUBS: C };
+  /** v425: a club's way of thinking pulled a part (a: 0..1) towards one of the characters, for the game plan of the moment. */
+  function tint(w0, fl, kind, a) {
+    const k = K[kind], B = (RUT.Brain && RUT.Brain.BASE) || [1, 0.03, 0.05, 0.008, 0, 0, 0, 0], t = [B[0], B[1] * k[0], B[2] * k[1], B[3] * k[2], TUNE[0] * k[3], TUNE[1] + TUNE[2] * k[4], TUNE[3] + TUNE[4] * k[5], TUNE[5] + TUNE[6] * k[6]];
+    return { w: w0.map((x, i) => (t[i] == null ? x : Math.round((x + (t[i] - x) * a) * 1e5) / 1e5)), flair: fl + (k[7] - fl) * a };
+  }
+  RUT.Minds = { of, tint, learn, KINDS: K, CLUBS: C };
 })();

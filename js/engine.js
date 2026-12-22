@@ -59,7 +59,9 @@ window.RUT = window.RUT || {};
   let PITCH_W = 105, PITCH_H = 68, PW2 = 52.5, PH2 = 34;                // the pitch can be resized per match (setPitch): PW2/PH2 are its centre
   const IC_PSC = 3, SH_PSC = 2;                                          // reach and appetite grow with the pitch (a bigger pitch spreads the play, so shots and interceptions would dry up)
   let PSC = 1;                                                           // how much bigger the pitch is than the standard one (linear); used to keep reach and shot appetite in proportion
-  const GOAL_HALF = 8.0, GOAL_H = 3.4;                                   // JODIO's big arcade goal: 16 m wide (twice the old width) and 3.4 m high (v309 raised it to 5.1 m, reverted in v310)
+  let GOAL_HALF = 8.0, GOAL_H = 3.4;      // v425 (JODIO, hx 8): a real-shaped goal, set per match: 11.2 x 3.6 m = 7.32 x 2.44 scaled to the big pitch
+  const setGoal = real => { GOAL_HALF = real ? 5.6 : 8; GOAL_H = real ? 3.6 : 3.4; };
+  //                                  // JODIO's big arcade goal: 16 m wide (twice the old width) and 3.4 m high (v309 raised it to 5.1 m, reverted in v310)
   const LEARN_FIRST = 12, LEARN_EVERY = 12;                           // seconds into the match of the first read of the other side's play, then how often the AI re-reads it
   const DEF_PUSH = 0.1, DEF_LINE = 3, DEF_UP = 4, DEF_HOLD = 0.25, DEF_FOLLOW = 9;   // v91: AI defenders hold a higher line (depth cap and line shift, metres)
   const AI_SHOOT = 1.5;                                                  // AI shot appetite
@@ -375,7 +377,7 @@ window.RUT = window.RUT || {};
    */
   function Match(cfg) {
     this.cfg = cfg;
-    { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge); setPitch(sz[0], sz[1]); }
+    { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge); setPitch(sz[0], sz[1]); setGoal((cfg.hx | 0) >= 8); }
     let seed = cfg.seed != null ? cfg.seed : (Math.random() * 1e9) | 0;
     this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
     this.rng = RUT.DB.rng(seed);
@@ -1014,9 +1016,15 @@ window.RUT = window.RUT || {};
     if (through) {
       // v92: a through ball always ends up 1 to 3 m in front of the runner (the power bar picks the 1-3 m), whoever plays it. It is aimed with the real roll of the ball
       // (friction slows it, so the runner has moved on by the time it arrives), always has the pace to get there, and carries no aim error.
-      const lead = clamp(o.power != null ? 1 + 2 * o.power : 1 + 2 * nrm(s.vision), 1, 3), rf = this.surf.roll;
-      const hv = len(target.vx, target.vy), ux = hv > 1.5 ? target.vx / hv : dir, uy = hv > 1.5 ? target.vy / hv : 0;
-      const varr = Math.max(8, hv + 3);                                            // it arrives only a little faster than he runs, so he can take it in his stride
+      // v425 (hx 8, JODIO): it goes THROUGH: 4 to 10 m ahead of him, turned towards goal and behind the last man, as long as he gets there before the keeper.
+      let lead = clamp(o.power != null ? 1 + 2 * o.power : 1 + 2 * nrm(s.vision), 1, 3); const rf = this.surf.roll;
+      const hv = len(target.vx, target.vy); let ux = hv > 1.5 ? target.vx / hv : dir, uy = hv > 1.5 ? target.vy / hv : 0;
+      if (this.hx >= 8) {
+        const gX = dir > 0 ? PITCH_W : 0, gl = len(gX - target.x, PH2 - target.y) || 1; ux = ux * 0.6 + (gX - target.x) / gl * 0.4; uy = uy * 0.6 + (PH2 - target.y) / gl * 0.4; const ul = len(ux, uy) || 1; ux /= ul; uy /= ul;
+        lead = 4 + 6 * clamp(o.power != null ? o.power : 0.25 + 0.6 * nrm(s.vision), 0, 1); const gk = this.players.find(q => q.isGK && q.team !== p.team);
+        if (gk) while (lead > 2) { const x = target.x + target.vx * 0.8 + ux * lead, y = target.y + target.vy * 0.8 + uy * lead; if (Math.abs(gX - x) > 5 && len(gk.x - x, gk.y - y) > lead * 0.9 + 1.5) break; lead -= 0.5; }
+      }
+      const varr = this.hx >= 8 ? Math.max(5, hv * 0.85) : Math.max(8, hv + 3);                                            // it arrives only a little faster than he runs, so he can take it in his stride
       const weigh = d1 => { for (const va of [varr, 4, 0]) { let v = Math.max(9, hv + 4); while (v < 36) { const r = rollSim(v, rf, d1); if (r.ok && r.v >= va) return v; v += 0.5; } } return 36; };
       for (let it = 0; it < 12; it++) {
         const d0 = len(tx - p.x, ty - p.y);
@@ -1067,16 +1075,17 @@ window.RUT = window.RUT || {};
       // v205 (JODIO): long balls are driven: faster and flatter, and they come down ON the receiver (about knee height) instead of bouncing short of him. Long Ball Pass(+) adds pace.
       const lbp = p.pf['Long Ball Pass'] || 0, dg = this.ballM.drag;
       speed = (fixed ? 29 * (0.92 + 0.16 * pasN) * (1 + 0.3 * pinged) * (o.power > 0.15 ? 1 + 0.25 * (o.power - 0.15) / 0.85 : 1) : clamp(14 + dd * 0.38, 20, 34)) * (1 + 0.1 * lbp);
-      vz = clamp(4.9 * dd / speed, 3, 13);
+      if (this.hx >= 8) speed = clamp(12.5 + dd * 0.23, 17, 26) * (1 + 0.06 * lbp) * (fixed ? 0.95 + 0.1 * pasN : 1);      // v425 (JODIO): a real long ball: slower off the foot, up in the air, and time to run under it
+      const vm = this.hx >= 8 ? 17 : 13; vz = clamp(4.9 * dd / speed, 3, vm);
       for (let it = 0; it < 8; it++) {
         const f = flightSim(speed, vz, dg, dd);
-        if (!f.ok) { if (vz < 13) vz *= 1.12; else speed *= 1.06; continue; }
+        if (!f.ok) { if (vz < vm) vz *= 1.12; else speed *= 1.06; continue; }
         vz += (0.7 - f.zAt) / Math.max(0.5, f.t) * 0.8;
       }
-      vz = clamp(vz, 3, 14);
+      vz = clamp(vz, 3, vm + 1);
     } else if (lofted) { // chip it so it drops just short of the target and rolls on
       if (fixed) {                                                                // same pace at any range: a longer ball just flies higher
-        speed = 21 * (0.92 + 0.16 * pasN) * (1 + 0.3 * pinged);
+        speed = (this.hx >= 8 ? 17 : 21) * (0.92 + 0.16 * pasN) * (1 + 0.3 * pinged);
         const T = (dd * 0.9) / speed; vz = clamp(4.9 * T * 1.4, 3.6, 17);   // v149: long balls fly higher
         speed = (dd * 0.9) / (2 * vz / 9.8);
       } else {
@@ -1387,10 +1396,15 @@ window.RUT = window.RUT || {};
       const ax = Math.max(0.3, Math.abs(gx - b.x)), ay = Math.abs(b.y - PH2), see = Math.atan2(ay + GOAL_HALF, ax) - Math.atan2(ay - GOAL_HALF, ax); tight = clamp((0.68 - see / (2 * Math.atan2(GOAL_HALF, Math.sqrt(ax * ax + ay * ay)))) / 0.24, 0, 1);      /* against the same distance straight in front, so a long shot from the middle is not a tight one */
       if (tight > 0 && this.rng() < 0.97 * tight) { const sd = b.y > PH2 ? 1 : -1, y = this.rng() < 0.45 ? PH2 + sd * (GOAL_HALF + 0.5 + 0.9 * this.rng() + Math.min(5, Math.max(0, ay - GOAL_HALF) / ax * 0.7)) : PH2 - sd * (GOAL_HALF + 5 + 9 * this.rng() + 6 * tight); ang = Math.atan2(y - b.y, gx - b.x); spin = 0; }
     }
+    // v425 (hx 8, JODIO): livelier strikes with real ball flight. A clean, hard hit without spin is a knuckleball: the air pushes it one way, then the other, and it drops late. The rest leave the foot faster and dip more.
+    let kn = null; if (this.hx >= 8 && !isPen && !head && !chip && !tight) {
+      if (!fkDirect) { speed *= 1.05; if (!finesse) tspin += 0.22 * power; }
+      if (knuck || !finesse && !low && !curlComp && power > 0.72 && d > 13 && this.rng() < 0.25 + 0.5 * nrm(s.shotPower)) { spin = 0; tspin = Math.min(tspin, 0.15); kn = { a: (0.22 + 0.2 * nrm(s.shotPower)) * (this.rng() < 0.5 ? -1 : 1), w: 5.5 + 3 * this.rng(), p: 0.6 * this.rng(), t0: this.t }; }
+    }
     this.kick(p, Math.cos(ang) * speed, Math.sin(ang) * speed, vz, spin, powerPS ? 'power' : (finesse ? 'finesse' : 'shot'), tspin);
     p.kickType = 'shot';
     const q = clamp(1 - err / 0.32, 0, 1);
-    this.ball.shot = { team: p.team, by: p, saveChecked: false, pen: isPen, fk: fkDirect && !isPen, bk, fe, type, q, tight, scuff, green: !!(tm && tm.kind === 'green'), curl: curlAimY != null ? Math.abs(curlComp) : 0, aimY: curlAimY, pw: power, fx: p.x };
+    this.ball.shot = { team: p.team, by: p, saveChecked: false, pen: isPen, fk: fkDirect && !isPen, bk, fe, type, q, tight, scuff, green: !!(tm && tm.kind === 'green'), curl: curlAimY != null ? Math.abs(curlComp) : 0, aimY: curlAimY, pw: power, fx: p.x }; if (kn) this.ball.shot.kn = kn;
     this.stats.shots[p.team]++;
     if (!isPen) this.ev('shot', p, { head: !!head, volley: !!volley, chip: !!chip });
     if (this.learn && !isPen) { const sc = this.scout[p.team]; sc.shots++; if (Math.abs(p.x - (this.teams[p.team].dir > 0 ? PITCH_W : 0)) > 0.19 * PITCH_W) sc.longS++; }
@@ -1508,8 +1522,31 @@ window.RUT = window.RUT || {};
       p.role = RUT.roleOf(p.card, rpos, chosen); p.tr = RUT.effectiveTags(p.card, rpos, chosen);
     });
   };
+  /**
+   * v425 (JODIO: "each game feels the same"), hx 8: a computer side draws a game plan for every match and changes it as the match goes. A plan is a whole way of playing (shape, pressing, line, width)
+   * plus a way of thinking on the ball. Half of it stays the club's own character. It changes after a while, after conceding, and when time is running out. Everything comes from the match's own dice.
+   */
+  const PLANS = [['tikitaka', 'carousel', '3-2-1'], ['positional', 'positional', '2-3-1'], ['gegen', 'storm', '2-2-2'], ['highline', 'vertical', '3-2-1'], ['wings', 'wings', '3-1-2'], ['wings', 'aerial', '2-2-2'], ['counter', 'counter', '1-2-3'], ['counter', 'snipers', '2-1-3'],
+    ['lowblock', 'bunker', '1-2-3'], ['longball', 'direct', '2-1-3'], ['total', 'engine', '2-3-1'], ['total', 'samba', '3-2-1'], ['falsenine', 'icecold', '2-3-1'], ['gegen', 'chaos', '3-1-2']];
+  P.planTick = function () {
+    if (!this._rebuildTac || this.training || this.phase !== 'play') return; const hs = this.halfSeconds;
+    for (let ti = 0; ti < 2; ti++) {
+      if (this.ctls[ti]) continue; const G = this._gp || (this._gp = []), g = G[ti] || (G[ti] = { used: [], next: 0, own: this.minds[ti].w, fl: this.minds[ti].flair, sc: 0, n: 0 });
+      const played = this.t + (this.half === 2 && this.t < hs ? hs : 0), left = 1 - played / (hs * 2), sc = this.score[ti] - this.score[1 - ti];
+      if (sc < g.sc && g.next > this.t + 4) g.next = this.t + 4; g.sc = sc; if (this.t < g.next) continue;
+      let pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); if (!pool.length) { g.used = g.used.slice(-1); pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); }
+      const fit = i => { const k = PLANS[i][0]; let w = 1; if (g.n && sc < 0) w *= k === 'lowblock' || k === 'counter' ? 0.15 : k === 'gegen' || k === 'highline' || k === 'wings' ? 2 : 1; if (g.n && sc > 0 && left < 0.4) w *= k === 'lowblock' || k === 'counter' || k === 'tikitaka' ? 2.5 : 0.7;
+        if (g.n && this.learn && this.learn[ti]) { const f = this.scoutProfile(1 - ti, this.learn[ti].prior); if (f.line > 0.52 && (k === 'counter' || k === 'longball')) w *= 2.5; if (f.line < 0.38 && (k === 'wings' || k === 'positional')) w *= 2.5; if (f.press > 2.1 && (k === 'longball' || k === 'total')) w *= 2; if (f.wing > 0.48 && k === 'lowblock') w *= 2; } return w; };      // from the second plan on it answers what you do
+      const W = pool.map(fit); let r = this.rng() * W.reduce((a, b) => a + b, 0), j = 0; while (j < W.length - 1 && (r -= W[j]) > 0) j++;
+      const id = pool[j], [trait, kind, pts] = PLANS[id]; g.used.push(id); g.id = id; g.n++; g.next = this.t + hs * (0.4 + 0.35 * this.rng());
+      const T = this._rebuildTac(ti, pts + '|' + trait + (SYS_FORM[trait] != null ? '@' + SYS_FORM[trait] : '')); if (sc < 0 && left < 0.25) { T.runs = 3; T.shoot *= 1.2; T.vert += 0.4; }
+      this.tac[ti] = T; const L = this.learn && this.learn[ti]; if (L) { L.base = T; L.trait = trait; } this.reroleTeam(ti);
+      if (RUT.Minds && RUT.Minds.tint) { const q = RUT.Minds.tint(g.own, g.fl, kind, 0.6); this.minds[ti].w = q.w; this.minds[ti].flair = q.flair; }
+      if (!this.headless && g.n > 1) this.say((this.teams[ti].name + ': ' + TACTIC_TRAITS[trait].name).toUpperCase().slice(0, 56));
+    }
+  };
   P.adaptTactic = function (ti, L) {
-    if (L.sw && this._rebuildTac && this.t >= 20 && this.t - L.swAt >= 60) {   // v261 (JODIO): Rivals / Champions / Champions League sides change their whole way of playing to beat the human, and say so
+    if (this.hx < 8 && L.sw && this._rebuildTac && this.t >= 20 && this.t - L.swAt >= 60) {   // v261 (JODIO): Rivals / Champions / Champions League sides change their whole way of playing to beat the human, and say so
       const sp = this.scoutProfile(1 - ti, L.prior), sc0 = this.score[ti] - this.score[1 - ti], sh = this.stats.shots ? this.stats.shots[1 - ti] - this.stats.shots[ti] : 0;
       if (sc0 < 0 || (sc0 === 0 && sh >= 3) || (L.swN === 0 && this.t >= 60 && sc0 <= 0)) {
         const rot = ['gegen', 'counter', 'tikitaka', 'wings', 'highline', 'lowblock', 'positional', 'total', 'falsenine'];
@@ -1685,10 +1722,11 @@ window.RUT = window.RUT || {};
     this.updateControl();
     for (let tm = 0; tm < 2; tm++) { const R = this.tac[tm].rotate; if (R && !this.training && this.t > this.nextRot[tm]) { this.rotateRoles(tm); this.nextRot[tm] = this.t + R * (0.7 + 0.6 * this.rng()); } }
     if (this.training) this.heroTop = Math.max(this.heroTop || 0, len(this.hero.vx, this.hero.vy));
-    this.gtPre();
+    this.gtPre(); if (this.hx >= 8) this.planTick();
     this.players.forEach(p => {
       for (const k in p.cool) if (p.cool[k] > 0) p.cool[k] -= dt;
       const c = this.ctlOf(p);
+      if (this.hx >= 8 && this.penaltyKick && this.sp && this.sp.noShoot) this.penaltyKick = false;      // v425: a penalty the half-time whistle cut off must not hang over the kick-off
       if (this.hx >= 5 && this.penaltyKick && this.ball.owner && !p.isGK && (this.ball.owner !== p || !c)) { p.tx = p.ty = 0; p.vx = p.vy = 0; p.sprinting = false; if (this.ball.owner === p) { if (this._penT == null) this._penT = this.t; if (this.t - this._penT > 0.9 && !p._runUp) this.shoot(p, 0, 0.7); } }
       else if (c) this.humanThink(p, dt, c);
       else if (p.dummy) this.dummyThink(p, dt);
@@ -2006,14 +2044,14 @@ window.RUT = window.RUT || {};
     const R = this._rp, n = R.length, D = this._dir = { kind, s: [], i: -1, T: 0 }, quick = !!(this.cfg.rush || this.net), flat = this.gfx !== '3d' || !!this._u3Fail || !RUT.Render3D, at = f => clamp(Math.round(f), 0, n - 1);
     if (kind === 'skill') {
       const h = this._hl, a = n - 1 - ((this._rpC || 0) - h.f0), b = n - 1 - ((this._rpC || 0) - h.f1); D.pi = h.i;
-      D.s.push({ a: 'run', f0: at(a - 34), f1: at(b + 30), v: 0.7 }); if (!flat) D.s.push({ a: 'front', f0: at(a - 18), f1: at(b + 24), v: 0.42 });
+      D.s.push({ a: 'run', f0: at(a - 34), f1: at(b + 30), v: 0.7 }); if (!flat && !this.oneView) D.s.push({ a: 'front', f0: at(a - 18), f1: at(b + 24), v: 0.42 });
     } else {
       let k = -1; for (let i = n - 1; i > 0 && k < 0; i--) if (R[i].b.shot && !R[i - 1].b.shot) k = i; for (let i = n - 1; i > 0 && k < 0; i--) if (!R[i].b.owner && R[i - 1].b.owner) k = i; if (k < 0) k = at(n - 60);
       const S = R[k].b, dir = this.goalTeam != null ? this.teams[this.goalTeam].dir : 1, gx = dir > 0 ? PITCH_W : 0, d = Math.abs(gx - S.x), sh = S.shot, wide = Math.abs(S.y - PH2) > 9, turn = (this.score[0] + this.score[1]) % 2, h = this._hl;
       Object.assign(D, { k, S: { x: S.x, y: S.y, z: S.z }, gx, dir, pi: sh && sh.by ? this.players.findIndex(q => q.card === sh.by.card && q.team === sh.by.team) : -1 });
       const from = h && this.players[D.pi] === h.p ? Math.min(k - 60, n - 1 - ((this._rpC || 0) - h.f0) - 16) : k - 62;
       const far = d > 17, E = n - 1, air = S.z > 1.2, main = far ? 'ball' : 'behind', low = wide || air || turn ? 'post' : 'face';
-      if (flat) D.s.push({ a: 'run', f0: at(from), f1: E, v: 0.75 });
+      if (flat || this.oneView) D.s.push({ a: 'run', f0: at(from), f1: E, v: 0.75 });
       else if (quick) D.s.push({ a: main, f0: at(k - 26), f1: E, v: 0.75 }, { a: 'net', f0: at(k - 5), f1: E, v: 0.6 });
       else D.s.push({ a: 'run', f0: at(from), f1: at(E - 6), v: 0.95 }, { a: main, f0: at(k - 20), f1: E, v: 0.5 }, { a: low, f0: at(k - (low === 'face' ? 16 : 10)), f1: low === 'face' ? at(k + 9) : E, v: low === 'face' ? 0.3 : 0.5 }, { a: 'net', f0: at(k - 5), f1: E, v: 0.42 });
     }
@@ -2026,8 +2064,9 @@ window.RUT = window.RUT || {};
     const q = D.s[i]; if (D.i !== i) { D.i = i; D.c = null; this._cutN = (this._cutN || 0) + 1; this._bv = null; this._wf = null; } D.t = t; this._slow = q.v; return q.f0 + t * 30 * q.v;
   };
   /** Where the camera of the current replay shot stands: { p: [x, y, height], t: [x, y, height], f: field of view }. */
+  P.oneView = true;      // v425 (JODIO): every replay is shown from the camera you play with, in one go
   P.cineCam = function (dt) {
-    const D = this._dir; if (!D || D.i < 0) return null; const q = D.s[D.i], b = this.ball, u = clamp(D.t / q.T, 0, 1), W = this.players[D.pi], P2 = PH2; let p, t, f = 40, e = 0.12;
+    const D = this._dir; if (this.oneView || !D || D.i < 0) return null; const q = D.s[D.i], b = this.ball, u = clamp(D.t / q.T, 0, 1), W = this.players[D.pi], P2 = PH2; let p, t, f = 40, e = 0.12;
     if (q.a === 'run') { const o = W && D.kind === 'skill' ? W : b, sx = D.kind === 'skill' ? 0 : -D.dir * 5; p = [clamp(o.x + sx, 6, PITCH_W - 6), Math.min(PITCH_H + 9, o.y + (D.kind === 'skill' ? 13 : 23)), D.kind === 'skill' ? 3.2 : 6.5 - 1.5 * u]; t = [o.x, o.y, 0.9 + b.z * 0.4]; f = D.kind === 'skill' ? 30 : 34; e = 0.22; }
     else if (q.a === 'front') { const o = W || b, dr = this.teams[o.team != null ? o.team : 0].dir; p = [clamp(o.x + dr * 9, -3, PITCH_W + 3), o.y - 3.5, 1.7]; t = [o.x, o.y, 1.1]; f = 30; e = 0.25; }
     else { const S = D.S, L = Math.hypot(D.gx - S.x, P2 - S.y) || 1, ux = (D.gx - S.x) / L, uy = (P2 - S.y) / L, sd = S.y > P2 ? 1 : -1;
@@ -3266,7 +3305,7 @@ window.RUT = window.RUT || {};
       const wait = this.t < p._beat && nearOpp > 2.2; if (!opts.length) return false;
       if (L && L.explore[p.team]) { const T = L.noise; for (const o of opts) { if (wait && o.type > 1) continue; const v = this.brainGuess(o, dG) + T * (this.gauss() + (this.rng() < 0.06 ? 3 * this.rng() : 0)); if (v > bv) { bv = v; best = o; } } }
       else {
-        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1), WS = this.hx >= 7 && this.sharp[p.team] > 1 ? this.wideSense(p, dG, nearOpp) : null;
+        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (this.hx >= 8 ? 0.007 + 0.035 * (1 - iq) : 0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1), WS = this.hx >= 7 && this.sharp[p.team] > 1 ? this.wideSense(p, dG, nearOpp) : null;
         for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (WS) v += WS(o); if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
         if (best) mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
       }
@@ -3524,7 +3563,7 @@ window.RUT = window.RUT || {};
         const endY = real != null ? real : curly ? sh.aimY : b.y + b.vy * tl, onTarget = Math.abs(endY - PH2) < GOAL_HALF + 0.15 && zl < GOAL_H + 0.1 && zl > -0.5;        // inside the posts and under the bar, or he stays on his feet
         if (onTarget && this.hx >= 6 && !sh.pen) {      // v420: he does not throw himself down while the ball is still on its way. He gets his feet across to where it is going and goes only when he has to
           const gap = Math.abs(endY - p.y), need = 0.16 + Math.max(0, gap - 0.9) / (7.5 + 5 * nrm(s.gkDiving)), wait = clamp(need + 0.07, 0.24, 0.6);
-          if (tl > wait) { this.face(p, b.x - p.x, b.y - p.y); p.tx = clamp((gx + dir * 0.7 - p.x) * 4, -3, 3); const v = 3.1 + 1.5 * nrm(s.gkPositioning || 60); p.ty = clamp((endY - p.y) * 4, -v, v); return; }
+          if (tl > wait) { this.face(p, b.x - p.x, b.y - p.y); p.tx = clamp((gx + dir * 0.7 - p.x) * 4, -3, 3); const v = (3.1 + 1.5 * nrm(s.gkPositioning || 60)) * (this.hx >= 8 ? 2 : 1); p.ty = clamp((endY - p.y) * 4, -v, v); return; }
         }
         if (onTarget) {
           // anticipation: the sharper the reflexes and positioning, the sooner he moves; a keeper who guesses the corner early gets there
@@ -3541,9 +3580,9 @@ window.RUT = window.RUT || {};
       }
     }
     // crosses and high balls: come off the line and claim it when he can get there first
-    const swp = p.tr.has('swp'), stk = p.tr.has('stk'), cmd = p.tr.has('cmd');
+    const h8 = this.hx >= 8, swp = p.tr.has('swp'), stk = p.tr.has('stk'), cmd = p.tr.has('cmd');
     const inBox = Math.abs(b.x - gx) < (swp ? 22 : 16.5) && Math.abs(b.y - PH2) < 20;
-    const rush = 0.75 + 0.45 * nrm(s.gkPositioning) + (swp ? 0.25 : 0) + 0.25 * (p.pf['Cross Claimer'] || 0);   // good keepers come for loose balls they can win
+    const rush = 0.75 + 0.45 * nrm(s.gkPositioning) + (swp ? 0.25 : 0) + 0.25 * (p.pf['Cross Claimer'] || 0) + (h8 ? 0.45 : 0);   // good keepers come for loose balls they can win
     const chaser = this.chaserFor(1 - p.team);
     if (!b.owner && inBox && b.z > 0.9 && (b.vx * dir) < 4) {
       const tl = (b.vz + Math.sqrt(Math.max(0, b.vz * b.vz + 19.62 * b.z))) / 9.81;      // when it comes down
@@ -3555,10 +3594,10 @@ window.RUT = window.RUT || {};
     }
     // sweeping: a ball played in behind the line that he can reach before the attacker, he comes out and gets it
     { const ki = clamp(p.iq, 0, 1);
-      if (!b.owner && !b.shot && ki > 0.55 && Math.abs(b.x - gx) < 9 + 9 * ki && !p.tr.has('stk')) {
+      if (!b.owner && !b.shot && ki > (h8 ? 0.2 : 0.55) && Math.abs(b.x - gx) < (h8 ? 16 + 14 * ki : 9 + 9 * ki) && !p.tr.has('stk')) {
         const px2 = b.x + b.vx * 0.7, py2 = b.y + b.vy * 0.7, tK = dist(p, { x: px2, y: py2 }) / Math.max(4, p.sprintMax);
         let tO = 1e9; this.players.forEach(o => { if (o.team !== p.team && !o.isGK) tO = Math.min(tO, dist(o, { x: px2, y: py2 }) / Math.max(4, o.sprintMax)); });
-        if (b.z < 2 && tK < tO * (0.58 + 0.2 * ki)) { this.claim(p, 'KEEPER!'); this.seek(p, px2, py2, true); return; }
+        if (b.z < 2 && tK < tO * ((h8 ? 0.72 : 0.58) + 0.2 * ki)) { this.claim(p, 'KEEPER!'); this.seek(p, px2, py2, true); return; }
       } }
     // positioning: on the line between ball and goal centre; the closer the danger the further he comes out to shrink the angle
     const car = b.owner && b.owner.team !== p.team ? b.owner : null, dBall = len(b.x - gx, b.y - PH2);
@@ -3584,7 +3623,7 @@ window.RUT = window.RUT || {};
     let oneOne = false;
     if (car && dBall < 20 && Math.abs(car.y - PH2) < 14 && nrm(s.gkPositioning) > 0.4 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < 8)) { adv = clamp(dBall * 0.55, 3, 11); oneOne = true; }
     // keeper rush: an attacker running at goal in the box area, the keeper charges out at him and smothers the ball at his feet
-    if (car && !oneOne && Math.abs(car.x - gx) < 24 + 4 * (p.pf['1v1 Close Down'] || 0) && Math.abs(car.y - PH2) < 18 && (car.x - gx) * dir > 0 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < 5)) {
+    if (car && (!oneOne || h8) && Math.abs(car.x - gx) < (h8 ? 31 : 24) + 4 * (p.pf['1v1 Close Down'] || 0) && Math.abs(car.y - PH2) < (h8 ? 22 : 18) && (car.x - gx) * dir > 0 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < (h8 ? 3 : 5))) {
       const dc = dist(p, car);
       this.seek(p, car.x - dir * 1.2, car.y, true);
       if (dc < 2.6 && Math.abs(car.x - gx) < 16.5) {
@@ -3610,6 +3649,7 @@ window.RUT = window.RUT || {};
   P.integratePlayers = function (dt, frozen) {
     const b = this.ball;
     this.players.forEach(p => {
+      if (this.hx >= 8 && p.isGK && p._gk2 !== p.card) { p._gk2 = p.card; p.sprintMax *= 2; p.jogMax *= 2; p.accel *= 2; p.turnAcc *= 1.6; }      // v425 (JODIO): keepers move twice as fast
       let tx = p.tx || 0, ty = p.ty || 0;
       if (frozen && !p.celRun) { tx = 0; ty = 0; }
       if (p.cool.stun > 0) { tx = 0; ty = 0; }
@@ -3636,7 +3676,7 @@ window.RUT = window.RUT || {};
         }
         // below 30% stamina, Acceleration / Sprint Speed / Agility degrade proportionally
         const stamMul = p.stamina < 30 && this.ctlOf(p) ? 0.7 + 0.3 * (p.stamina / 30) : 1; tx *= stamMul; ty *= stamMul;
-        { const L2 = len(tx, ty); if (L2 > VCAP) { tx *= VCAP / L2; ty *= VCAP / L2; } }   // nobody ever runs faster than 29 km/h (bursts, catch-up and celebrations included)
+        { const L2 = len(tx, ty); if (L2 > VCAP && !(this.hx >= 8 && p.isGK)) { tx *= VCAP / L2; ty *= VCAP / L2; } }   // nobody ever runs faster than 29 km/h (bursts, catch-up and celebrations included)
         const sp = len(p.vx, p.vy);
         let acc = p.accel * stamMul, turn = p.turnAcc * stamMul; const vx0 = p.vx, vy0 = p.vy, rush = this.hx >= 4 && this.cfg.rush; if (rush) { acc *= 1.35; turn *= 1.3; }      // v418: Rush is quick feet and sharp cuts
         if (p.qbT > 0) acc *= 1 + 0.5 * (p.pf['Quick Step'] || 0);
@@ -3829,9 +3869,11 @@ window.RUT = window.RUT || {};
       const vx = b.vx * c - b.vy * s; b.vy = b.vx * s + b.vy * c; b.vx = vx;
       b.spin *= (1 - 0.5 * dt);
     }
+    const kn = b.shot && b.shot.kn; if (kn && b.z > 0.05) {      // the knuckleball: little side pushes that turn round, and a late drop
+      const t = this.t - kn.t0, sp = len(b.vx, b.vy); if (sp > 12) { const a = kn.a * Math.sin(kn.w * t + kn.p) * clamp(t * 5, 0, 1) * dt, c = Math.cos(a), sn = Math.sin(a), vx = b.vx * c - b.vy * sn; b.vy = b.vx * sn + b.vy * c; b.vx = vx; b.vz += (Math.sin(kn.w * 1.3 * t + kn.p * 2) * 2.2 - clamp((t - 0.35) * 6, 0, 3.2)) * dt; } }
     if (b.tspin) b.tspin *= (1 - 0.35 * dt);
     // a pass in flight bends a little towards its receiver, so it stays on target when he changes direction
-    if (b.passTo && !b.shot && b.passTo.p && b.z < 1.2 && b.passTo.p !== b.last && b.last && this.ctlOf(b.last)) {   // human passes only
+    if (b.passTo && !b.shot && !(this.hx >= 8 && b.passTo.thru) && b.passTo.p && b.z < 1.2 && b.passTo.p !== b.last && b.last && this.ctlOf(b.last)) {   // human passes only
       const tg = b.passTo.p, sp = len(b.vx, b.vy);
       if (sp > 4) {
         const tt = Math.min(1.2, dist(tg, b) / sp), px = tg.x + tg.vx * tt * 0.9, py = tg.y + tg.vy * tt * 0.9;
@@ -4140,6 +4182,7 @@ window.RUT = window.RUT || {};
     p -= 0.2 * clamp(rr - 0.45, 0, 1) * (0.6 + 0.4 * sp / 26);                           // a placed shot away from him
     if (wide && lowBall && gk.dive && Math.abs(gk.dive.y - b.y) > 1.2) p -= 0.1;         // low driven to the far post with him leaning the wrong way: nearly unsaveable
     p -= 0.07 * clamp(Math.abs(b.spin) / 0.8, 0, 1.5) * (1.1 - nrm(s.gkReflexes));          // swerve and dip are hard to read
+    if (b.shot.kn) p -= 0.06;
     p -= 0.05 * clamp(Math.abs(b.tspin || 0), 0, 1) * (1.1 - nrm(s.gkReflexes));
     p -= 0.12 * ((sh.q == null ? 0.5 : sh.q) - 0.5);                                         // a cleanly struck ball is harder to stop
     if (sh.green) p -= 0.05;
@@ -4741,7 +4784,7 @@ window.RUT = window.RUT || {};
       const draw3D = !lowGPU || cameraMoved || this.phase === 'replay' || this.spCamera() || this._spK || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
-      const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine ? null : this.spCamera();      // v419: the set-piece camera stays with the strike for a moment before it lets go
+      const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera();      // v419: the set-piece camera stays with the strike for a moment before it lets go
       if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
       else if (this._spK && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
       U.frame(this, { w: GW, h: GH, mode: this.camMode, endDir: this.endDir(), cine, zoom: this.shotZoom(dt), camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: spc });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
@@ -4844,7 +4887,7 @@ void main(){
       GFX.standsEnd = buildStands(PITCH_H + GMY_FAR + GMY_NEAR, 11);
       GFX.sprite = document.createElement('canvas'); GFX.sprite.width = 32; GFX.sprite.height = 40;
     }
-    this._cine = this.phase === 'replay' && !!this._dir; useCam(this._cine ? 'tv' : this.camMode);
+    this._cine = this.phase === 'replay' && !!this._dir && !this.oneView; if (this.phase === 'replay' && this._cutC !== this._cutN) { this._cutC = this._cutN; const B = this.ball; Object.assign(this.cam, { x: B.x, y: B.y, vx: 0, vy: 0 }); } useCam(this._cine ? 'tv' : this.camMode);
     const b = this.ball;
     // ---- camera: follows the ball, leads it a little
     const ft = this.phase === 'goal' && this.celebration ? this.celebration.p : b;   // after a goal the camera follows the scorer to the corner

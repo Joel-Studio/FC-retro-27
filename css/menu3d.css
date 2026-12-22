@@ -110,3 +110,20 @@
 .so-m { padding: 3px 16px; background: rgba(7,11,34,.8); font-size: 20px; font-weight: 800; } .so-m small { color: #9fe9c2; font-size: 14px; margin-left: 6px; }
 @media (max-height: 460px) { .so-t { padding: 3px 9px; gap: 7px; } .so-t b { font-size: 13px; max-width: 18vw; } .so-t em { font-size: 17px; } .so-t i { width: 8px; height: 8px; } .so-m { font-size: 15px; } }
 .match-wrap.so-on:not(.touch) .mb-top { opacity: 0; pointer-events: none; } .match-wrap.so-on.touch .mb-top { z-index: 7; }
+
+/* v425: the DRIBBLE button (phones, with the ball only) */
+.ef-act { width: 58%; } .ef-skill { --c: #ffd84a !important; width: calc(var(--e) * 1.06); height: calc(var(--e) * 1.06); right: calc(var(--x) + var(--e) * 2.48); bottom: calc(var(--y) + var(--e) * .34); }
+.ef-act[data-mode="def"] .ef-skill { opacity: 0; pointer-events: none; }
+@media (orientation: portrait) { .ef-act { width: 72%; height: 56%; } .ef-skill { right: calc(var(--x) + var(--e) * .2); bottom: calc(var(--y) + var(--e) * 2.52); } .ef-tip { right: calc(var(--e) * 1.6); bottom: calc(var(--y) + var(--e) * 2.7); } }
+
+/* v425: the LONG BALL button, beside THROUGH (phones, with the ball only) */
+.ef-long { --c: #ff9d3c !important; right: calc(var(--x) + var(--e) * 2.76); bottom: calc(var(--y) + var(--e) * 1.5); } .ef-act[data-mode="def"] .ef-long { opacity: 0; pointer-events: none; }
+@media (orientation: portrait) { .ef-long { right: calc(var(--x) + var(--e) * 1.42); bottom: calc(var(--y) + var(--e) * 2.46); } .ef-tip { bottom: calc(var(--y) + var(--e) * 3.7); } }
+
+/* v425: the match menu on phones: small buttons in the corner with a big touch area, and one compact panel in the middle */
+.match-wrap.touch .mb-top { top: 0 !important; } .match-wrap.touch .mb-top .mb-right { position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); display: flex; gap: 14px; }
+.match-wrap.touch .mb-top .mb-right .ic { position: relative; width: 30px; min-width: 30px !important; height: 30px; min-height: 30px !important; font-size: 11px; background: rgba(8,13,38,.72); } .match-wrap.touch .mb-top .ic::after { content: ''; position: absolute; inset: -9px -7px; }
+.match-wrap.touch .mb-menu { position: fixed; z-index: 60; right: auto; left: 50%; top: 50%; width: min(520px, 92vw); transform: translate(-50%, -50%); animation: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; background: rgba(8,12,40,.95); } .match-wrap.touch .mb-menu[hidden] { display: none; }
+.match-wrap.touch .mb-menu .btn { min-height: 46px; padding: 4px 8px; text-align: center; white-space: normal; font-size: 13px; line-height: 1.15; border-radius: 10px; color: #fff; background: rgba(255,255,255,.1); } .match-wrap.touch .mb-menu .mm-go { grid-column: 1 / -1; color: #05061a; background: #ffe45c; } .match-wrap.touch .mb-menu .r { background: #c9304a; }
+.match-wrap.mm-open .tc { visibility: hidden; } .match-wrap.mm-open .mb-top { z-index: 60; }
+@media (orientation: portrait) { .match-wrap.touch .mb-menu { grid-template-columns: repeat(2, 1fr); } }

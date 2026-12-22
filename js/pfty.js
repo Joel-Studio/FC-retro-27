@@ -135,7 +135,59 @@
   }
 
   /** Play the opening scene of a PFTY pack, then done(). */
-  function packFX(def, done) { const sc = SCENES[def.anim] || SCENES.storm; play(def, sc, { title: sc.title, sub: sc.sub, face: packFace(def, sc) }, done); }
+  function packFX(def, done, best, html) { const sc = SCENES[def.anim] || SCENES.storm; quick(def, sc, { title: sc.title, sub: sc.sub, face: packFace(def, sc), best, html }, done); }
+  /** v425 (JODIO): the PFTY opening, about 3 s with everything in it, whatever is inside: the scene runs fast, P F T Y slams in, the pack charges (sparks, speed lines, orbs, beats, shake),
+   *  tears in two over a beam of light, the cards fly out in a fan and the best one flips over. With a PFTY inside the fan turns gold and the walkout follows. */
+  const FB = 1.75, FE = 3.05;
+  function quick(def, sc, o, done) {
+    const hit = !!(o.best && o.best.promo === 'pfty'), N = Math.max(3, Math.min(7, def.count || 5)), mid = (N - 1) / 2, el = document.createElement('div');
+    el.className = 'pfo pff pfo-' + (def.anim || 'storm') + (hit ? ' hit' : '');
+    el.innerHTML = `<canvas></canvas><div class="pff-l">${'PFTY'.split('').map((c, i) => `<b style="--i:${i}">${c}</b>`).join('')}</div><div class="pfo-cap"><b>${esc(o.title)}</b><i>${esc(o.sub)}</i></div><div class="pff-beam"></div>
+      ${Array.from({ length: N }, (_, i) => `<div class="pff-c"><div class="pff-bk">PFTY</div>${i === Math.round(mid) && !hit && o.html ? `<div class="pff-fr">${o.html}</div>` : ''}</div>`).join('')}
+      <div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-pk pff-h t"><div class="pfp" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-pk pff-h b"><div class="pfp" style="--pc:${sc.col}">${o.face}</div></div>
+      <div class="pff-w">${hit ? 'PLAYER OF THE YEAR!' : o.best ? esc(o.best.name.toUpperCase()) + ' ' + o.best.rating : 'NICE PULL!'}</div><div class="pfo-flash"></div><div class="pfo-skip">tap to skip</div>`;
+    document.body.appendChild(el);
+    const lite = !!window.RUT_LITE, cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = lite ? 1 : Math.min(devicePixelRatio || 1, 1.5), W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const pk = el.querySelector('.pfo-pk'), pfp = pk.firstElementChild, [ht, hb] = el.querySelectorAll('.pff-h'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap'), beam = el.querySelector('.pff-beam'), word = el.querySelector('.pff-w'), cards = [...el.querySelectorAll('.pff-c')];
+    const s = sc.init(W, H), M = Math.min(W, H), cx = W / 2, cy = H * 0.46, COL = hit ? ['#ffd84a', '#fff6d0', '#ff9a3c', '#4fb4ff'] : [sc.col, '#ffffff', '#4fb4ff', '#ffd84a']; s.BURST = sc.BURST; s.col = sc.col;
+    const inn = Array.from({ length: lite ? 60 : 140 }, () => ({ a: rnd(0, 6.283), d: rnd(0.35, 1), o: Math.random(), v: rnd(0.8, 1.8), c: COL[Math.random() * 4 | 0] })), out = Array.from({ length: lite ? 90 : 240 }, () => ({ a: rnd(0, 6.283), v: rnd(0.2, 1.3) * M, z: rnd(3, 9), sp: rnd(-9, 9), c: COL[Math.random() * 4 | 0] }));
+    const BEAT = [0.35, 0.75, 1.1, 1.35, 1.55]; let r = reduce() ? FB : 0, last = performance.now(), raf = 0, ended = false;
+    const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
+    el.addEventListener('click', () => { if (r < FB) r = FB; else end(); });
+    const loop = () => {
+      if (ended) return; raf = requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.RUT_PFX_HOLD) r += dt;
+      const u = r - FB, c = clamp01(r / FB), k = sc.BURST / FB, t = u < 0 ? r * k : sc.BURST + u, P = { x: cx, y: cy, s: 1, rx: 0, ry: 0, rz: 0, o: 1, glow: 0.3, pixel: 1 };
+      try { sc.frame(g, t, W, H, s, P, u < 0 ? dt * Math.min(k, 2) : dt); } catch (e) { if (window.console) console.warn('PFTY scene', e); end(); return; }
+      const beat = BEAT.reduce((a, b) => (r >= b ? Math.max(a, 1 - (r - b) * 6) : a), 0);
+      if (u < 0) {
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < (lite ? 24 : 54); i++) { const a = i * 2.399 + Math.floor(r * 18), q = (i * 0.37 + r * 2.4) % 1, r0 = M * (0.35 + q * 0.7); g.strokeStyle = COL[i % 4]; g.globalAlpha = c * c * 0.5 * (1 - q); g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * (r0 + M * 0.3 * c), cy + Math.sin(a) * (r0 + M * 0.3 * c)); g.stroke(); }      // speed lines
+        inn.forEach(q => { const w = (r * q.v + q.o) % 1, d = q.d * (1 - w) * (1 - w) * M * 0.8, a = q.a + w * 3.2; g.fillStyle = q.c; g.globalAlpha = Math.min(1, w * 3) * (0.35 + c * 0.65); g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2 + w * 3, 2 + w * 3); });      // sparks pulled in
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { const a = r * (5 + c * 9) + i * 1.571 - j * 0.09; glowDot(g, cx + Math.cos(a) * M * 0.27, cy + Math.sin(a) * M * 0.27 * (0.45 + 0.4 * Math.sin(i)), M * 0.045 * (1 - j / 8), COL[i], (1 - j / 7) * c); }      // orbs with tails
+        BEAT.forEach((b, i) => { const w = (r - b) * 2.6; if (w > 0 && w < 1) ring(g, cx, cy, M * (0.12 + w * 0.7), 6 * (1 - w), COL[i % 4], 1 - w); }); g.restore();
+        if (!lite || beat > 0.6) if (beat > 0.35) lightning(g, cx + rnd(-W, W) * 0.6, -10, cx + rnd(-60, 60), cy, 2 + c * 2, '#fff', COL[0], 1);
+        const sh = c * c * 9; P.x = lerp(P.x, cx, c) + rnd(-sh, sh); P.y = lerp(P.y, cy, c) + rnd(-sh, sh); P.rz = (P.rz || 0) + rnd(-1, 1) * c * 4; P.s = P.s * (1 + beat * 0.16) * (1 + easeIn((r - FB + 0.35) / 0.35) * 0.25 * (r > FB - 0.35 ? 1 : 0)); P.glow = Math.max(P.glow, c + beat);
+      } else {
+        g.save(); const w = clamp01(u / 1.1); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + u * 0.7; g.globalAlpha = (1 - w) * 0.5; g.fillStyle = COL[i % 4]; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * W, cy + Math.sin(a) * W); g.lineTo(cx + Math.cos(a + 0.12) * W, cy + Math.sin(a + 0.12) * W); g.fill(); }      // god rays
+        out.forEach(q => { const d = q.v * (1 - Math.pow(1 - clamp01(u / 1.2), 3)) * 1.3; g.save(); g.translate(cx + Math.cos(q.a) * d, cy + Math.sin(q.a) * d + u * u * H * 0.22); g.rotate(q.sp * u); g.globalAlpha = 1 - clamp01((u - 0.5) / 0.8); g.fillStyle = q.c; g.fillRect(-q.z / 2, -q.z / 2, q.z, q.z * 0.6); g.restore(); }); g.restore();      // confetti
+        for (let i = 0; i < 3; i++) { const w2 = (u - i * 0.12) * 1.5; if (w2 > 0 && w2 < 1) ring(g, cx, cy, w2 * M * 1.1, 14 * (1 - w2), COL[i], 1 - w2); }
+        if (hit && u < 0.8) lightning(g, cx + rnd(-W, W) * 0.5, -10, cx + rnd(-90, 90), cy, 4, '#fff', '#ffd84a', 2);
+        P.o = 0;
+      }
+      const T = (x, y, z, rx, ry, rz) => `translate(${x}px, ${y}px) translate(-50%,-50%) scale(${z}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
+      pk.style.transform = T(P.x, P.y, P.s, P.rx, P.ry, P.rz || 0); pk.style.opacity = P.o; pfp.style.setProperty('--glow', P.glow);
+      const h = ease(u / 0.55); [ht, hb].forEach((q, i) => { const d = i ? 1 : -1; q.style.opacity = u < 0 ? 0 : 1 - clamp01((u - 0.12) * 2.6); q.style.transform = T(cx + d * h * M * 0.22, cy + d * h * M * 0.5, 1.25 + h * 0.2, d * h * 50, h * 90, d * h * 38); });
+      beam.style.opacity = u < -0.3 ? 0 : u < 0 ? (u + 0.3) * 3 : 1 - clamp01(u / 0.6); beam.style.transform = `translate(-50%,-50%) scale(${u < 0 ? 0.2 + (u + 0.3) * 2 : 1 + u * 4}, ${u < 0 ? 0.4 : 1 + u * 7})`;
+      cards.forEach((q, i) => { const w = ease((u - 0.05 - Math.abs(i - mid) * 0.045) / 0.6), b = i === Math.round(mid), f = b ? ease((u - 0.42) / 0.35) : 0, gone = clamp01((u - 1.02) * 5); q.style.opacity = u > 0.05 ? (w > 0 ? 1 : 0) * (1 - gone * (hit ? 1 : 0.6)) : 0; q.style.zIndex = b ? 9 : 5 - Math.abs(Math.round(i - mid)); const sp = Math.min(W / (N + 1), M * 0.17) * 1.05; q.style.transform = T(cx + (i - mid) * sp * w, cy + Math.abs(i - mid) ** 2 * M * 0.018 * w - (b ? f * M * 0.03 : 0) + (1 - w) * M * 0.1, (0.25 + 0.75 * w) * (b ? 1 + f * 0.5 : 1), 0, (1 - w) * 540 + (b && q.children[1] ? f * 180 : 0), (i - mid) * 8 * w); });
+      word.style.opacity = u > 0.5 ? 1 : 0; word.style.transform = `scale(${1 + (1 - ease((u - 0.5) / 0.22)) * 1.8})`;
+      const q = u < 0 ? c * c * 5 + beat * 7 : Math.max(0, 1 - u * 2.4) * 22; cv.style.transform = `scale(1.05) translate(${rnd(-q, q)}px, ${rnd(-q, q)}px)`;
+      cap.style.opacity = clamp01(r * 5) * (1 - clamp01((u + 0.3) * 5)); flash.style.opacity = u >= 0 ? Math.max(0, 1 - u * 3.4) : beat * 0.12;
+      if (r >= FE) end();
+    };
+    loop();
+  }
+
   /** Any scene with any pack face (v416: js/packscenes.js plays every other pack through this). o: {title, sub, face, best} */
   function play(def, sc, o, done) {
     const el = document.createElement('div');
@@ -173,7 +225,7 @@
     document.body.appendChild(el);
     const cv = el.querySelector('canvas'), g = cv.getContext('2d'), W = innerWidth, H = innerHeight, dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     const clue = el.querySelector('.pfw-clue'), stage = el.querySelector('.pfw-stage'), spin = el.querySelector('.pfw-spin'), name = el.querySelector('.pfw-name'), flash = el.querySelector('.pfo-flash');
-    const REV = 4.6; let t = reduce() ? REV : 0, last = performance.now(), raf = 0, ended = false, strikes = [], next = 0.3, ci = -1;
+    const REV = 1.8, conf = Array.from({ length: window.RUT_LITE ? 80 : 200 }, () => ({ a: rnd(0, 6.283), v: rnd(0.2, 1.2), z: rnd(3, 9), sp: rnd(-8, 8), c: ['#ffd84a', '#fff', '#4fb4ff', '#7cc8ff'][Math.random() * 4 | 0] })); let t = reduce() ? REV : 0, last = performance.now(), raf = 0, ended = false, strikes = [], next = 0.3, ci = -1;
     const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
     el.addEventListener('click', () => { if (t < REV) t = REV; else end(); });
     const loop = () => {
@@ -183,9 +235,12 @@
       for (let i = 0; i < 4; i++) ring(g, cx, cy, ((t * 160 + i * 120) % 520), 2, '#4fb4ff', 0.25);
       if (t > next) { next = t + rnd(0.18, 0.5); strikes.push({ t, a: rnd(0, 6.283) }); }
       strikes = strikes.filter(k => t - k.t < 0.16); strikes.forEach(k => lightning(g, cx + Math.cos(k.a) * W, cy + Math.sin(k.a) * H, cx + Math.cos(k.a) * 140, cy + Math.sin(k.a) * 180, 2, '#f0f9ff', '#4fb4ff', 1));
-      const k = Math.min(2, Math.floor(t / 1.4)); if (t < REV && k !== ci) { ci = k; clue.querySelector('i').textContent = clues[k][0]; clue.querySelector('b').textContent = clues[k][1]; clue.classList.remove('on'); void clue.offsetWidth; clue.classList.add('on'); }
-      if (t >= REV) { clue.style.opacity = 0; const u = t - REV; stage.classList.add('on'); spin.style.transform = `rotateY(${(1 - ease(u / 1.4)) * 900}deg) scale(${lerp(0.2, 1, ease(u / 0.9))})`; flash.style.opacity = Math.max(0, 1 - u * 2.2);
-        if (u > 1.2) { name.textContent = c.name.toUpperCase() + ' · ' + c.rating; name.classList.add('on'); }
+      const bt = t < REV ? 1 - (t % 0.6) * 4 : 1 - (t - REV) * 2.5, sk = Math.max(0, bt) * (t < REV ? 9 : 22); cv.style.transform = `scale(1.05) translate(${rnd(-sk, sk)}px, ${rnd(-sk, sk)}px)`; if (bt > 0) ring(g, cx, cy, (1 - bt) * Math.min(W, H) * 0.8, 10 * bt, '#ffd84a', bt);
+      g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + t * 0.5; g.globalAlpha = t < REV ? 0.05 : 0.11; g.fillStyle = i % 2 ? '#4fb4ff' : '#ffd84a'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * W, cy + Math.sin(a) * W); g.lineTo(cx + Math.cos(a + 0.16) * W, cy + Math.sin(a + 0.16) * W); g.fill(); } g.restore();
+      if (t > REV && t < REV + 2.4) { const v = t - REV; conf.forEach(q => { const d = q.v * Math.min(W, H) * ease(v / 1.3); g.save(); g.translate(cx + Math.cos(q.a) * d, cy + Math.sin(q.a) * d + v * v * H * 0.1); g.rotate(q.sp * v); g.globalAlpha = 1 - clamp01((v - 1.2) / 1.2); g.fillStyle = q.c; g.fillRect(-q.z / 2, -q.z / 2, q.z, q.z * 0.6); g.restore(); }); }
+      const k = Math.min(2, Math.floor(t / 0.6)); if (t < REV && k !== ci) { ci = k; clue.querySelector('i').textContent = clues[k][0]; clue.querySelector('b').textContent = clues[k][1]; clue.classList.remove('on'); void clue.offsetWidth; clue.classList.add('on'); }
+      if (t >= REV) { clue.style.opacity = 0; const u = t - REV; stage.classList.add('on'); spin.style.transform = `rotateY(${(1 - ease(u / 0.9)) * 1080}deg) scale(${lerp(3.2, 1, ease(u / 0.55))})`; flash.style.opacity = Math.max(0, 1 - u * 2.2);
+        if (u > 0.7) { name.textContent = c.name.toUpperCase() + ' · ' + c.rating; name.classList.add('on'); }
         if (u < 1) for (let q = 0; q < 2; q++) lightning(g, cx + rnd(-W / 2, W / 2), -10, cx + rnd(-80, 80), cy, 3, '#ffffff', '#7cc8ff', 3); }
     };
     loop();
