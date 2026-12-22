@@ -215,7 +215,7 @@ Jack Grealish||P|B|slick|0|n
 Phil Foden||P|L|short|0|s
 Gavi||F|B|curly|0|s
 Bernardo Silva||L|N|short|1|s
-Casemiro||T|K|bald|0|w
+Casemiro||T|K|fade|0|w
 Romelu Lukaku|191|D|K|short|0|w
 Wilfried Zaha||D|K|short|0|s
 Luis Suárez||T|Y|short|-|w
