@@ -77,7 +77,7 @@ window.RUT = window.RUT || {};
                odds: ['PFTY card: 16% (not guaranteed)', '86+ player: 100%', '88+ player: about 15% a slot'] },
     pftyv:  { id: 'pftyv', name: 'PFTY Vortex Pack', price: 2000000, count: 6, tier: 'pfty', anim: 'vortex', guaranteeMin: 86, bands: [[84, 85, 25], [86, 87, 55], [88, 99, 20]], untradeable: true, pfty: { chance: 0.25, pool: 'all' },
                odds: ['PFTY card: 25% (not guaranteed)', '86+ player: 100%', '88+ player: about 20% a slot'] },
-    // v428 (JODIO): the free pack of every 30 minutes played (js/hourly.js). Never sold
+    // v428 (JODIO): the free pack of every 30 minutes (js/hourly.js). Never sold
     pftyh:  { id: 'pftyh', name: 'PFTY Half-Hour Pack', price: 0, storeHidden: true, count: 5, tier: 'pfty', anim: 'any', guaranteeMin: 84, bands: [[82, 84, 55], [85, 86, 35], [87, 88, 8], [89, 99, 2]], untradeable: true, pfty: { chance: 0.15, pool: 'all' },
                odds: ['PFTY card: 15% (not guaranteed)', '84+ player: 100%', '87+ player: about 10% a slot'] },
     pftyn:  { id: 'pftyn', name: 'PFTY Supernova Pack', price: 3500000, count: 6, tier: 'pfty', anim: 'nova', guaranteeMin: 87, bands: [[85, 87, 65], [88, 99, 35]], untradeable: true, pfty: { chance: 0.4, pool: 'all', featuredBoost: 2 },
