@@ -820,6 +820,8 @@ window.RUT = window.RUT || {};
     this.players.forEach(p => { if (p.team === team && !(p.isGK && label !== 'GOAL KICK')) { const d = dist(p, b); if (d < best) { best = d; taker = p; } } });
     if (label === 'GOAL KICK') taker = this.players.find(p => p.team === team && p.isGK);
     else if (label === 'CORNER' || label === 'FREE KICK' || label === 'THROW IN') { const tk = this.pickTaker(team, label, b.x, b.y); if (tk) taker = tk; }   // v95: the dead-ball specialist, or the full-back for a throw-in
+    if (!taker) taker = this.players.find(p => p.team === team && !p.isGK) || this.players.find(p => p.team === team);   // v422: never without a taker
+    if (!taker) return;
     taker.x = b.x; taker.y = b.y; this.giveBall(taker);
     taker.cool.decide = 0.6;
     this.say(label);
@@ -3202,9 +3204,9 @@ window.RUT = window.RUT || {};
   P.brainGuess = function (q, dG) { const f = q.f; return q.type < 2 ? f[8] * 5 + f[12] * 2.2 + (q.type ? (f[12] > 0.6 ? 0.6 : -0.7) : 0) - 1.2 : q.type === 5 ? 6.2 - dG / 5 + f[11] * 1.4 - f[16] * 1.5 : f[8] * 1.7 + f[11] * 1.9 + f[12] * 2.4 - f[10] * 0.8 - 2 - (q.type === 4 ? 0.9 : 0) - f[18] * 1.2; };
   /** v421 (hx 7): what a Top 5 or Champions League side adds to the network's own reading of the pitch: get the ball out of a crowded middle to the free man on the wing, switch sides, let wingers run at
    *  their man, look for the cut-back or the cross, and shoot from good positions instead of from far out. Same unit as the network's values: about 0.01 is a small nudge, 0.05 a clear preference. */
-  const WX = [0.1, 0.06, 3, 0.2, 0.02, 0.03, 4, 0.02, 0.6, 0.03, 0.02], oWide = q => /^[LR][WM]$/.test(q.o.card.position);
+  const WX = [0.1, 0.06, 3, 0.2, 0.02, 0.03, 4, 0.02, 0.6, 0.03, 0.02, 1], oWide = q => /^[LR][WM]$/.test(q.o.card.position);
   P.wideSense = function (p, dG, nearOpp) {
-    const dir = this.teams[p.team].dir, yN = Math.abs(p.y - PH2) / PH2, W = /^[LR][WM]$/.test(p.card.position), S = Math.sign(p.y - PH2) || 1, held = this.t - (this.ball.gotT || 0), k = this.sharp[p.team] - 0.5, X = this._wx || WX; let crowd = 0;
+    const dir = this.teams[p.team].dir, yN = Math.abs(p.y - PH2) / PH2, W = /^[LR][WM]$/.test(p.card.position), S = Math.sign(p.y - PH2) || 1, held = this.t - (this.ball.gotT || 0), k = this.sharp[p.team] - 0.5, X = this._wx || WX, C = X[11] || 0; let crowd = 0;
     for (const o of this.players) if (o.team !== p.team && !o.isGK && (o.x - p.x) * dir > -4 && (o.x - p.x) * dir < 14 && Math.abs(o.y - p.y) < 11) crowd++;
     const mid = yN < 0.42, last = dG < 40, jam = mid ? Math.min(1, crowd / 3) : 0;
     return q => { const f = q.f; let v = 0;
@@ -3232,6 +3234,15 @@ window.RUT = window.RUT || {};
       }
       if (q.type !== 5) v += (q.type < 2 ? X[5] * (W && !mid ? 1.6 : 1) : X[1]) * clamp(f[8], -0.6, 0.8) * (f[11] > 0.25 ? 1 : 0.3) + (q.type > 1 && f[11] > 0.4 && (q.type === 4 || f[12] > 0.42) ? X[4] * (oWide(q) ? 1.5 : 1) : 0);      // forwards when it is on
       if (!mid && last) v += X[2] * 0.02 * clamp((yN - Math.abs(f[7])) * 2, -0.5, 1);      // from the wing the way is towards goal
+      if (C) {      // v422, the coach: 922 decisions were stopped and every option played out for 6 seconds. What paid: running into space and the through ball. What did not: going back without need, long balls sideways, dribbling into a tackle.
+        const fwd = f[13], calm = nearOpp > 2.6;
+        if (q.type === 0 || q.type === 1) { if (!calm && !W && q.free < 6) v -= 0.018 * C; else if (fwd > 0.5 && q.free > 7) v += (q.type ? 0.016 : 0.004) * C; }
+        else if (q.type !== 5) {
+          if (fwd < -0.25 && calm) v -= (0.014 - 0.02 * fwd + 0.008 * f[10] * 2) * C;      // nobody near: do not pass back
+          if (q.type === 3 && f[11] > 0.25 && f[12] > 0.3) v += (0.016 + 0.012 * Math.max(0, fwd)) * C;      // play him through
+          if (q.type === 4 && fwd < 0.3 && f[15] * 60 > 24) v -= 0.012 * C;
+        }
+      }
       return v * k; };
   };
   P.neuralThink = function (p, dt) {
@@ -3257,7 +3268,7 @@ window.RUT = window.RUT || {};
       else {
         const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1), WS = this.hx >= 7 && this.sharp[p.team] > 1 ? this.wideSense(p, dG, nearOpp) : null;
         for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (WS) v += WS(o); if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
-        mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
+        if (best) mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
       }
       if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
       if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });

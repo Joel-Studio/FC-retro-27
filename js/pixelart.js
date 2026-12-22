@@ -315,7 +315,7 @@ window.RUT = window.RUT || {};
     opts = opts || {};
     const r = rng(hashStr(name + '#look'));
     const real = RUT.LOOKS && RUT.LOOKS[name];
-    const skin = (RUT.REAL && RUT.REAL[name] && RUT.REAL[name].skin) || (real ? real.skin : SKINS[Math.floor(r() * SKINS.length)]);
+    const skin = (RUT.SKIN && RUT.SKIN[name]) || (RUT.REAL && RUT.REAL[name] && RUT.REAL[name].skin) || (real ? real.skin : SKINS[Math.floor(r() * SKINS.length)]);
     let style = STYLES[Math.floor(r() * STYLES.length)];
     if (real && real.style) style = real.style;
     else if (real && real.bald) style = 'bald';
@@ -1863,6 +1863,7 @@ window.RUT = window.RUT || {};
   const figCache = {};
   /** PNG data URL of a card's figure (used by main.js on cards): a three-quarter view, idle or a signature pose. 77 px, shown at 2x. */
   function cardFigure(card, pose) {
+    const ca = RUT.CardArt && RUT.CardArt.img(card); if (ca) return ca;   // v422: the pixel portraits
     const R2 = RUT.Rig2DGame, rf = R2 && R2.cardFigure(card, pose); if (rf) return rf;   // v403: the supplied 2.5D player, same art and kit as the match
     const kit = RUT.DB.kitFor(card.club);
     const key = card.name + '|' + card.club + '|' + card.position + '|' + (pose || 'idle');
