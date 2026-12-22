@@ -127,3 +127,10 @@
 .match-wrap.touch .mb-menu .btn { min-height: 46px; padding: 4px 8px; text-align: center; white-space: normal; font-size: 13px; line-height: 1.15; border-radius: 10px; color: #fff; background: rgba(255,255,255,.1); } .match-wrap.touch .mb-menu .mm-go { grid-column: 1 / -1; color: #05061a; background: #ffe45c; } .match-wrap.touch .mb-menu .r { background: #c9304a; }
 .match-wrap.mm-open .tc { visibility: hidden; } .match-wrap.mm-open .mb-top { z-index: 60; }
 @media (orientation: portrait) { .match-wrap.touch .mb-menu { grid-template-columns: repeat(2, 1fr); } }
+
+/* v426: a shootout only shows the buttons that do something */
+.so-on .ef-long, .so-on .ef-skill, .so-on .ef-dash, .so-on .ef-act[data-mode="def"] { opacity: 0; pointer-events: none; }
+/* v426: penalties on a phone: only SHOOT when you kick, only LEFT / STAY / RIGHT when you are in goal */
+.so-pens .ef-thru, .so-pens .ef-pass { opacity: 0; pointer-events: none; }
+.so-keep .tc { visibility: hidden; } .so-pick { position: absolute; z-index: 8; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(460px, 92vw); font-family: Barlow, system-ui, sans-serif; }
+.so-pick button { min-height: 64px; font: 800 18px Barlow, system-ui, sans-serif; color: #fff; background: rgba(8,13,38,.78); border: 2px solid rgba(255,255,255,.55); border-radius: 14px; touch-action: manipulation; } .so-pick button.on { color: #05061a; background: #5fe39a; border-color: #fff; }

@@ -228,12 +228,12 @@ window.RUT = window.RUT || {};
     SBCS.push({ id: 'fstar_' + id, name: 'Future Star: ' + c.name, group: 'Future Stars', repeatable: false, desc: 'A Future Star ' + c.name + ' (+1%, no PlayStyles, potential ' + c.pot + ').',
       reqs: [{ type: 'minRating', value: need }, { type: 'maxSameNation', count: 3 }], reward: { type: 'card', baseId: id, promo: 'fstar', boost } }); }); } catch (e) { /* optional */ }
 
-  // v425 (JODIO): Players of the Year in the SBCs: twelve PFTY cards rated 90 to 94 (squad rating = card - 5, 85 to 88, then the 91+ rule below), and two challenges that pay out a PFTY pack
+  // v425 (JODIO): Players of the Year in the SBCs: twelve PFTY cards rated 90 to 94 (squad rating 89 to 92), and two challenges that pay out a PFTY pack
   try {
     const ids = RUT.DB.PFTY_IDS || [], L = [];
-    ['p273', 'p048', 'p010', 'p004', 'p106', 'p075', 'p015', 'p005', 'p056', 'p017', 'p160', 'p117'].forEach(id => { const boost = ids.indexOf(id) + 1, c = boost > 0 ? RUT.DB.registerPromo(id, 'pfty', boost) : null; if (!c) return; const need = Math.max(85, Math.min(88, c.rating - 5));
+    ['p273', 'p048', 'p010', 'p004', 'p106', 'p075', 'p015', 'p005', 'p056', 'p017', 'p160', 'p117'].forEach(id => { const boost = ids.indexOf(id) + 1, c = boost > 0 ? RUT.DB.registerPromo(id, 'pfty', boost) : null; if (!c) return; const need = c.rating >= 94 ? 92 : c.rating >= 93 ? 91 : c.rating >= 92 ? 90 : 89;      // v426 (JODIO): strict: squads rated 89 to 92
       L.push({ id: 'pfty_' + id, name: 'PFTY: ' + c.name, group: 'Players of the Year', repeatable: false, desc: 'The ' + c.rating + ' rated Player of the Year card of ' + c.name + ': 4 PlayStyles+ and 2 Gametraits+.',
-        reqs: [{ type: 'minRating', value: need }, { type: 'minPlayerRating', value: need - 1, count: c.rating >= 94 ? 5 : 3 }, { type: 'maxSameNation', count: 3 }], reward: { type: 'card', baseId: id, promo: 'pfty', boost } }); });
+        reqs: [{ type: 'minRating', value: need }, { type: 'minPlayerRating', value: need - 1, count: 5 }, { type: 'maxSameNation', count: 2 }, { type: 'maxSameClub', count: 2 }, { type: 'minUniqueLeagues', count: 4 }], strict: true, reward: { type: 'card', baseId: id, promo: 'pfty', boost } }); });
     if (L.length) L.push({ id: 'pfty_pack_a', name: 'PFTY Arcade Challenge', group: 'Players of the Year', repeatable: false, desc: 'A PFTY Arcade Pack. Back again every day.', reqs: [{ type: 'minRating', value: 84 }, { type: 'maxSameNation', count: 3 }], reward: { type: 'pack', packId: 'pftya' } },
       { id: 'pfty_pack_c', name: 'PFTY Crystal Challenge', group: 'Players of the Year', repeatable: false, desc: 'A PFTY Crystal Pack. Back again every day.', reqs: [{ type: 'minRating', value: 86 }, { type: 'minPlayerRating', value: 87, count: 2 }, { type: 'maxSameNation', count: 3 }], reward: { type: 'pack', packId: 'pftyc' } });
     SBCS.unshift(...L);
@@ -242,7 +242,7 @@ window.RUT = window.RUT || {};
   // v145 (JODIO): reward cards rated 91+ are harder: the squad rating is one higher (cap 90) and four players need to be rated 2 below that
   try {
     SBCS.forEach(sbc => {
-      const c = rewardCard(sbc); if (!c || c.rating < 91) return;
+      const c = rewardCard(sbc); if (!c || c.rating < 91 || sbc.strict) return;
       const rr = sbc.reqs.find(r => r.type === 'minRating'), pr = sbc.reqs.find(r => r.type === 'minPlayerRating');
       if (rr) rr.value = Math.min(90, rr.value + 1); else sbc.reqs.push({ type: 'minRating', value: 88 });
       const sq = (sbc.reqs.find(r => r.type === 'minRating') || {}).value || 88;

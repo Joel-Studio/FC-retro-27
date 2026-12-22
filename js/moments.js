@@ -63,6 +63,11 @@
     },
     /** The AI kick against me: my dive side decides. */
     defend(dive, shotSide, rnd) { if (dive !== shotSide) return rnd < 0.93 ? 'goal' : 'saved'; return rnd < 0.7 ? 'saved' : 'goal'; },
+    // v426: the free-kick shootout has its own three rewarded games a day
+    PAY_FK: { goal: 5000, win: 15000, perfect: 30000 },
+    fkState() { const d = S(), k = dayKey(); if (!d.fks || d.fks.day !== k) d.fks = { day: k, plays: 0, best: (d.fks && d.fks.best) || 0 }; return d.fks; },
+    fkLeft() { return Math.max(0, PEN_DAILY - this.fkState().plays); },
+    fkFinish(goals, won) { const s = this.fkState(), P = this.PAY_FK, first = s.plays < PEN_DAILY; s.plays++; s.best = Math.max(s.best || 0, goals); let c = 0; if (first) c = goals * P.goal + (won ? P.win : 0) + (goals >= 5 ? P.perfect : 0); if (c) RUT.State.addCoins(c, 'Free-kick shootout'); RUT.State.save(); return c; },
     finish(goals, won) { const s = this.state(), first = s.plays < PEN_DAILY; s.plays++; s.best = Math.max(s.best || 0, goals); let c = 0; if (first) c = goals * PEN_PAY.goal + (won ? PEN_PAY.win : 0) + (goals >= 5 ? PEN_PAY.perfect : 0); if (c) RUT.State.addCoins(c, 'Penalty shootout'); RUT.State.save(); return c; },
   };
   RUT.Moments = Moments; RUT.Battles = Battles; RUT.Pen = Pen;

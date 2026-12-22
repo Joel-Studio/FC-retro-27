@@ -274,3 +274,30 @@ dialog.ax-more::backdrop { background: rgba(5, 6, 26, .72); }
   .ax-moreb { display: block; grid-column: 1 / -1; min-height: 48px; font: 400 11px var(--ax-px); color: var(--ax-cyan); background: rgba(8,12,44,.7); border: 2px solid rgba(77,238,255,.45); cursor: pointer; }
   .ax-screen .ax-win { padding: 14px 12px; }
 }
+
+/* v426: phone menus. Upright: one clean frame, a one-row page head. Sideways: the tabs stand on the left edge, so the whole height is for the page */
+@media (max-width: 800px), (max-height: 500px) and (pointer: coarse) {
+  html, body { overflow-x: clip; max-width: 100%; }
+  .ax-screen .ax-win { padding: 10px; background: rgba(6,9,36,.82); border: 2px solid var(--ax-cyan); outline: 0; box-shadow: 0 8px 24px rgba(0,0,0,.45); } .ax-screen .ax-win::before, .ax-screen .ax-win::after { display: none; }
+  .ax-screen .ax-plist .ax-it { min-height: 70px; padding: 10px 12px; font-size: 13px; background: linear-gradient(180deg, #1b2468, #111848); border: 0; border-left: 4px solid var(--ax-cyan); }
+  .ax-screen .ax-plist .ax-it:active { background: #2b379a; } .ax-screen .ax-plist .ax-d { color: #c3cbff; font-size: 12px; }
+  .ax-moreb { color: #05061a; background: var(--ax-cyan); border: 0; font-size: 12px; }
+  .ax-sb { display: block; } .ax-sb-l { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px !important; padding: 10px !important; }
+  .ax-sb-back { min-width: 44px; width: 44px; min-height: 44px; padding: 0 !important; justify-content: center; font-size: 0 !important; } .ax-sb-back span { display: none; }
+  .ax-sb-ic, .ax-sb-d { display: none !important; } .ax-sb-id { margin: 0 !important; min-width: 0; } .ax-sb-t { font-size: 15px !important; line-height: 1.25; text-shadow: none !important; overflow-wrap: anywhere; } .ax-sb-chips { margin: 0 !important; flex-wrap: nowrap; } .ax-sb-chips .ax-chip:nth-child(n+2) { display: none; }
+  .ax-crumbs { display: none !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  :root { --side: calc(68px + env(safe-area-inset-left)); }
+  body:has(#mnav.ax-mnav) { padding-left: var(--side); padding-bottom: 0; }
+  #mnav.ax-mnav { display: grid; position: fixed; z-index: 80; top: 0; bottom: 0; left: 0; right: auto; width: var(--side); height: auto; padding: 0 0 0 env(safe-area-inset-left); grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); align-items: stretch; gap: 0; border: 0; border-right: 2px solid var(--ax-cyan); border-radius: 0; background: var(--ax-bg); box-shadow: none; }
+  #mnav.ax-mnav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 0; padding: 0; font: 400 9px var(--ax-px); color: #fff; background: none; border: 0; border-radius: 0; } #mnav.ax-mnav .ax-mkick { display: none; }
+  #mnav.ax-mnav button .ax-ic { width: 22px; height: 22px; color: var(--ax-cyan); } #mnav.ax-mnav button.on { color: var(--ax-bg); background: var(--ax-cyan); } #mnav.ax-mnav button.on .ax-ic { color: var(--ax-bg); }
+  .ax-top .ax-bar { height: 44px; min-height: 0; padding-top: 0; padding-bottom: 0; } .ax-top .ax-logo, .ax-top .ax-crest { width: 30px; height: 30px; } .ax-top .ax-more-btn { height: 34px; }
+  body.ax-hub main#view, body main#view { padding-top: 0; margin-top: 2px; padding-bottom: 10px; }
+  .ax-screen .ax-crt, .ax-screen { height: auto !important; min-height: calc(100vh - 56px); } .ax-screen .ax-grid { display: block; padding: 12px; } .ax-screen .ax-win { width: 100%; }
+  .ax-screen .ax-plist { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .ax-screen .ax-plist .ax-it { min-height: 84px; }
+  .ax-screen .ax-plist:not(.all) { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ax-screen .ax-plist:not(.all) .ax-it { min-height: 118px; } .ax-moreb { min-height: 44px; }
+  #toasts { left: calc(var(--side) + 8px); right: 8px; bottom: 10px; }
+}
+@media (max-width: 800px), (max-height: 500px) and (pointer: coarse) { .ax-screen .ax-win { box-shadow: 0 8px 24px rgba(0,0,0,.45) !important; } }

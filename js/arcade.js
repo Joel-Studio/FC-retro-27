@@ -38,7 +38,7 @@
     play: { label: 'PLAY', desc: 'Pick a match and go.', groups: [
       ['Find a match', [['play', 'Kick off', 'Play a match now'], ['casual', 'Casual match', 'Pick any two teams'], ['online', 'Online match', 'Quick match or invite a friend'], ['rivals', 'Rivals & Champions', 'Divisions and finals']]],
       ['Competitions', [['league', 'League', 'Your season table'], ['top5', 'Top 5 Leagues', 'PL, LaLiga, Serie A and more', { t5: 'lg' }], ['top5', 'Champions League', 'Europe\'s best', { t5: 'ucl' }], ['cup', 'Knockout cup', 'Three rounds, big prizes'], ['campaign', 'Campaign', 'Ten fixtures, season prizes']]],
-      ['Challenges', [['battles', 'Squad battles', 'Weekly rank against the AI'], ['penalties', 'Penalty shootout', 'Score and save'], ['play', 'Testing ground', 'Practise freely', { train: 1 }]]],
+      ['Challenges', [['battles', 'Squad battles', 'Weekly rank against the AI'], ['penalties', 'Penalty shootout', 'Score and save'], ['freekicks', 'Free-kick shootout', 'Bend it over the wall'], ['play', 'Testing ground', 'Practise freely', { train: 1 }]]],
     ] },
     club: { label: 'CLUB', desc: 'Build, upgrade and manage your team.', groups: [
       ['Your team', [['squad', 'Squad', 'XI, subs and chemistry'], ['tactics', 'Tactics', 'Style and set pieces'], ['club', 'My club', 'All your players'], ['unassigned', 'Unassigned', 'Items waiting for a place', null, 'un'], ['staff', 'Staff & training', 'Coaches and sessions'], ['pstats', 'Player stats', 'Goals, ratings and form'], ['compare', 'Compare players', 'Side by side stats']]],
@@ -56,7 +56,7 @@
     ] },
     more: { label: 'MORE', desc: 'Guides and your account.', groups: [
       ['Guides', [['rules', 'Match rules', 'How it plays'], ['playstyles', 'PlayStyles guide', 'What each one does'], ['gametraits', 'Gametraits guide', 'What each one does']]],
-      ['Account', [['settings', 'Settings and saves', 'Options, account, transfer code']]],
+      ['Account', [['updates', 'Update log', 'What changed in each version'], ['settings', 'Settings and saves', 'Options, account, transfer code']]],
     ] },
   };
   const ORDER = ['play', 'club', 'market', 'goals', 'more'];

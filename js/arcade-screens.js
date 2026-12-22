@@ -76,6 +76,8 @@
     top5: { t: 'TOP 5 LEAGUES', i: 'crown', c: C.vi, d: 'The Premier League, LaLiga, Serie A and more.', sc: [S('crown', C.ye, 50, 60, 'bob', 0, 24), S('star', C.vi, 22, 26, 'blink', .3, 60), S('star', C.vi, 80, 26, 'blink', .7, 56)] },
     cup: { t: 'KNOCKOUT CUP', i: 'bracket', c: C.ye, d: 'Win every round to lift it.', sc: [S('bracket', C.vi, 24, 52, 'bob', 0), S('bracket', C.vi, 52, 40, 'bob', .3), S('cup', C.ye, 82, 48, 'bob', .6)] },
     battles: { t: 'SQUAD BATTLES', i: 'swords', c: C.pk, d: 'Weekly rank against the AI.', sc: [S('swords', C.pk, 50, 66, 'pop', 0, 22), S('star', C.ye, 22, 24, 'blink', .2, 60), S('star', C.ye, 82, 24, 'blink', .6, 54)] },
+    freekicks: { t: 'FREE-KICK SHOOTOUT', i: 'net', c: C.ye, d: 'Bend it over the wall.', sc: [S('net', C.cy, 74, 64, 'bob', 0, 18), S('person', C.pk, 46, 34, 'bob', .3), S('ball', C.wh, 18, 26, 'slide', 0, 16)] },
+    updates: { t: 'UPDATE LOG', i: 'table', c: C.cy, d: 'What changed in each version.', sc: [S('table', C.cy, 34, 58, 'bob', 0), S('star', C.ye, 74, 30, 'blink', .3, 50)] },
     penalties: { t: 'PENALTY SHOOTOUT', i: 'net', c: C.cy, d: 'Score and save.', sc: [S('net', C.cy, 70, 64, 'bob', 0, 18), S('ball', C.wh, 24, 28, 'slide', 0, 16)] },
     squad: { t: 'SQUAD', i: 'shirt', c: C.cy, d: 'Your XI, subs and chemistry.', sc: [S('shirt', C.cy, 22, 46, 'bob', 0), S('shirt', C.cy, 46, 46, 'bob', .2), S('shirt', C.cy, 70, 46, 'bob', .4), S('star', C.ye, 90, 22, 'blink', .1, 62)],
       ch: d => [chip('RATING', d.rating), chip('CHEMISTRY', d.chem + '/33')] },
