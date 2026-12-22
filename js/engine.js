@@ -1531,7 +1531,7 @@ window.RUT = window.RUT || {};
   P.planTick = function () {
     if (!this._rebuildTac || this.training || this.phase !== 'play') return; const hs = this.halfSeconds;
     for (let ti = 0; ti < 2; ti++) {
-      if (this.ctls[ti]) continue; const G = this._gp || (this._gp = []), g = G[ti] || (G[ti] = { used: [], next: 0, own: this.minds[ti].w, fl: this.minds[ti].flair, sc: 0, n: 0 });
+      if (this.ctls[ti]) continue; const G = this._gp || (this._gp = []), g = G[ti] || (G[ti] = { used: [], next: 0, w0: this.tac[ti].width, form: this.tac[ti].formKey || '433', own: this.minds[ti].w, fl: this.minds[ti].flair, sc: 0, n: 0 });
       const played = this.t + (this.half === 2 && this.t < hs ? hs : 0), left = 1 - played / (hs * 2), sc = this.score[ti] - this.score[1 - ti];
       if (sc < g.sc && g.next > this.t + 4) g.next = this.t + 4; g.sc = sc; if (this.t < g.next) continue;
       let pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); if (!pool.length) { g.used = g.used.slice(-1); pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); }
@@ -1539,7 +1539,8 @@ window.RUT = window.RUT || {};
         if (g.n && this.learn && this.learn[ti]) { const f = this.scoutProfile(1 - ti, this.learn[ti].prior); if (f.line > 0.52 && (k === 'counter' || k === 'longball')) w *= 2.5; if (f.line < 0.38 && (k === 'wings' || k === 'positional')) w *= 2.5; if (f.press > 2.1 && (k === 'longball' || k === 'total')) w *= 2; if (f.wing > 0.48 && k === 'lowblock') w *= 2; } return w; };      // from the second plan on it answers what you do
       const W = pool.map(fit); let r = this.rng() * W.reduce((a, b) => a + b, 0), j = 0; while (j < W.length - 1 && (r -= W[j]) > 0) j++;
       const id = pool[j], [trait, kind, pts] = PLANS[id]; g.used.push(id); g.id = id; g.n++; g.next = this.t + hs * (0.4 + 0.35 * this.rng());
-      const T = this._rebuildTac(ti, pts + '|' + trait + (SYS_FORM[trait] != null ? '@' + SYS_FORM[trait] : '')); if (sc < 0 && left < 0.25) { T.runs = 3; T.shoot *= 1.2; T.vert += 0.4; }
+      const T = this._rebuildTac(ti, pts + '|' + trait + '@' + Math.max(0, FORM_KEYS.indexOf(g.form))); if (sc < 0 && left < 0.25) { T.runs = 3; T.shoot *= 1.2; T.vert += 0.4; }
+      T.width = Math.max(T.width, g.w0 * (trait === 'falsenine' || trait === 'counter' || trait === 'lowblock' ? 0.92 : trait === 'wings' ? 1.12 : 1.02));      // he keeps using the whole pitch
       this.tac[ti] = T; const L = this.learn && this.learn[ti]; if (L) { L.base = T; L.trait = trait; } this.reroleTeam(ti);
       if (RUT.Minds && RUT.Minds.tint) { const q = RUT.Minds.tint(g.own, g.fl, kind, 0.6); this.minds[ti].w = q.w; this.minds[ti].flair = q.flair; }
       if (!this.headless && g.n > 1) this.say((this.teams[ti].name + ': ' + TACTIC_TRAITS[trait].name).toUpperCase().slice(0, 56));
@@ -3625,6 +3626,7 @@ window.RUT = window.RUT || {};
     // keeper rush: an attacker running at goal in the box area, the keeper charges out at him and smothers the ball at his feet
     if (car && (!oneOne || h8) && Math.abs(car.x - gx) < (h8 ? 31 : 24) + 4 * (p.pf['1v1 Close Down'] || 0) && Math.abs(car.y - PH2) < (h8 ? 22 : 18) && (car.x - gx) * dir > 0 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < (h8 ? 3 : 5))) {
       const dc = dist(p, car);
+      if (h8 && Math.abs(car.x - gx) > 15) { const k = clamp(1.05 - Math.abs(car.x - gx) / 32, 0.12, 0.55), sx = gx + (car.x - gx) * k, sy = PH2 + (car.y - PH2) * k; this.seek(p, sx, sy, dist(p, { x: sx, y: sy }) > 2.5); p.rushT = 0; return; }      // v425: from range he comes out part of the way and stays on the line of the shot; he charges once the man is close
       this.seek(p, car.x - dir * 1.2, car.y, true);
       if (dc < 2.6 && Math.abs(car.x - gx) < 16.5) {
         p.rushT = (p.rushT || 0) + dt;
