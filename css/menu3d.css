@@ -143,8 +143,13 @@
 .pt-ready .pt-goal button:not(.on) { background: none; border-color: rgba(255,255,255,.25); } .pt-ready .pt-goal button:not(.on)::after { opacity: .4; }
 .pt-h { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 18px; white-space: nowrap; font-size: 17px; font-weight: 800; color: #05061a; background: #ffe45c; border-radius: 999px; } .pt-keep .pt .pt-h { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); }
 .pt-on .tc-zone, .pt-on .tc-home, .pt-on .tc-stick, .pt-on .ef-dash, .pt-on .ef-skill, .pt-on .ef-long, .pt-pick .ef-act, .pt-keep .tc { opacity: 0 !important; pointer-events: none !important; } .pt-pick .ef-act *, .pt-keep .tc * { pointer-events: none !important; }
-.pt-on:not(.so-fk) .ef-thru, .pt-on:not(.so-fk) .ef-pass { opacity: 0; pointer-events: none; } .pt-ready .ef-shot { animation: ptGo .7s ease-in-out infinite alternate; } @keyframes ptGo { to { transform: scale(1.1); } }
+.pt-on:not(.so-fk):not(.fk-on) .ef-thru, .pt-on:not(.so-fk):not(.fk-on) .ef-pass { opacity: 0; pointer-events: none; } .pt-ready .ef-shot { animation: ptGo .7s ease-in-out infinite alternate; } @keyframes ptGo { to { transform: scale(1.1); } }
 .pt.fk.pt-kick .pt-h { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); }
 @media (orientation: portrait) { .so-bar { top: calc(max(6px, env(safe-area-inset-top)) + 42px); } .so-t { padding: 4px 8px; gap: 6px; } .so-t b { font-size: 12px; max-width: 21vw; } .so-t i { width: 8px; height: 8px; } .so-t em { font-size: 17px; } .so-m { font-size: 15px; padding: 3px 12px; }
   .pt .pt-h, .pt.fk.pt-kick .pt-h, .pt-keep .pt .pt-h { bottom: auto; top: 54%; } }
 .pt-goal[hidden] { display: none; } .so-on .tc-zone, .so-on .tc-home, .so-on .tc-stick, .match-wrap.touch.so-on .tc-rot { opacity: 0 !important; pointer-events: none !important; } .so-on:not(.pt-ready) .ef-act { opacity: 0; pointer-events: none; } .so-on:not(.pt-ready) .ef-act * { pointer-events: none !important; }
+.pt-drag { position: absolute; inset: 0; z-index: 2; touch-action: none; } @media (orientation: portrait) { .pt-drag { bottom: 50%; } }
+.pt-far .ef-shot, .pt-far .ef-dash, .pt-far .ef-skill { opacity: 0 !important; pointer-events: none !important; } .pt-far .pt-h { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 58px); font-size: 14px; } .pt-far .ef-long { animation: ptGo .7s ease-in-out infinite alternate; }
+@media (orientation: portrait) { .pt-far .pt .pt-h { top: 54%; } }
+@media (orientation: landscape) { .pt.fk.pt-kick .pt-h { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 58px); font-size: 14px; } .so-on .pt.fk.pt-kick .pt-h { top: calc(max(8px, env(safe-area-inset-top)) + 78px); } }
+.so-on #m-ping { display: none; }

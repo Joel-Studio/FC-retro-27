@@ -374,6 +374,7 @@
       if (spBlend > 0 && spLast) {
         const s = spLast, bx = s.bx - PW2, bz = s.by - PH2, gx = s.gx - PW2, gz = s.gy - PH2, L = Math.hypot(gx - bx, gz - bz) || 1, dx = (gx - bx) / L, dz = (gz - bz) / L;
         let back = s.pen ? 11 : s.corner ? 15 : 13, side = (s.pen ? 2.6 : s.corner ? 3.2 : 2.4) * (s.lf || 1), hgt = s.pen ? 3.8 : s.corner ? 8.2 : 5.3; const ahead = Math.min(L, 16), run = s.run || 0;
+        if (s.lng) { back = 15; hgt = 9; side *= 0.7; }      // v431: a free kick from far out: higher, so you see your men
         // v231 (JODIO): set-piece camera choice. behind (FC style, default), high (raised behind), side (from the side of the ball's path)
         if (s.view === 'high') { back *= 1.5; hgt *= 2.8; } else if (s.view === 'side') { back = 3; side = 18; hgt = 6; }
         const far = (s.far || 0) * (1 - run); back += far * 1.7; hgt += far * 0.35; back -= run * 1.8; hgt -= run * 0.4;

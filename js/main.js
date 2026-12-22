@@ -185,7 +185,7 @@
   (function loadApp() { let o = {}; try { o = JSON.parse(localStorage.getItem(SETKEY) || '{}') || {}; } catch (e) { /* ignore */ }
     ['difficulty', 'halfSeconds', 'style', 'oppStyle', 'knockout', 'pitch'].forEach(k => { if (o[k] != null) App[k] = o[k]; }); if (SET.camera) App.camMode = SET.camera; })();
   /** On-screen touch controls: always, never, or (auto) when the main pointer is a finger. */
-  const touchOn = () => SET.touch === 'on' || (SET.touch !== 'off' && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches));
+  const touchOn = () => SET.touch === 'on' || (SET.touch !== 'off' && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600));      // v431: a phone always gets the buttons
   const physCfg = () => ({ surface: SET.surface, ballModel: SET.ballModel, assist: SET.assist });
 
   function setView(v) { App.view = v; render(); window.scrollTo(0, 0); }
@@ -1526,7 +1526,7 @@ bringClub(t); }, true);
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
   const camLabel = mode => ({ fc: 'FC27', tv: 'TV', dyn: 'Dynamic', stadium: 'Stadium', wide: 'Wide', low: 'Touchline', close: 'Close', end: 'End to end' }[mode] || 'TV');
-  const TEMPO = 1.28, RUSH_TEMPO = 1.36, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
+  const TEMPO = 1.28, ONLINE_TEMPO = 1.32, RUSH_TEMPO = 1.36, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
     if (mode === 'rush' || mode === 'rushplay' || mode === 'rushwatch') { const st = D(), ra = Engine.buildOpponent(App.difficulty); runMatch({ tag: 'Rush 5v5', home: { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away: ra, humans: mode === 'rushwatch' ? [] : [0], knockout: true, rush: true, pitch: RUSH_PITCH, halfSeconds: 60, noIntro: true, styles: [myTac(), pickStyle(App.oppStyle)], onEnd: res => finishMatch(res, ra), onQuit: quitMatch }); return; }
@@ -2006,10 +2006,11 @@ bringClub(t); }, true);
   function soStart(fk) {
     const cards = State.matchCards(); if (cards.filter(Boolean).length < 11) { toast('You need 11 players in your squad.', 'bad'); return; }
     let r = null; const back = () => { App.view = fk ? 'freekicks' : 'penalties'; updateHeader(); render(); };
-    const m = runMatch({ home: { name: D().clubName, short: 'RFC', cards }, away: Engine.buildOpponent(App.difficulty), humans: [0], noIntro: true, noSpeed: true, shootout: fk ? 'fk' : 'pens', onEnd: res => { const sc = res.pens || [0, 0]; r = { fk, sc, won: !!res.won }; r.paid = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, sc[0]), r.won); App.soLast = r; back(); }, onQuit: () => { App.soLast = null; back(); } }); return m;
+    const m = runMatch({ home: { name: D().clubName, short: 'RFC', cards }, away: Engine.buildOpponent(App.difficulty), humans: [0], noIntro: true, noSpeed: true, shootout: fk ? 'fk' : 'pens', onEnd: res => { const sc = res.pens || [0, 0]; r = { fk, sc, won: !!res.won }; r.paid = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, sc[0]), r.won); if (r.won && r.paid > 0 && winFloor(0) > r.paid) { State.addCoins(winFloor(0) - r.paid, 'Shootout win'); r.paid = winFloor(0); State.save(); } App.soLast = r; back(); }, onQuit: () => { App.soLast = null; back(); } }); return m;
   }
   /* v426: the update log */
   const UPDATES = [
+    [431, '22 Dec 2026', ['<b>Online:</b> matches run 32% faster, on a smaller pitch, with sharper team-mates. Both players need this version.', '<b>Online on phones:</b> the player who joins now gets the right buttons: PASS and SHOOT when he has the ball.', '<b>Fouls:</b> every foul stops play for a free kick or a penalty, with its own camera, aim and power bar, from anywhere on the pitch.', '<b>Free kicks on phones:</b> tap a spot in the goal or drag a finger to aim, then hold SHOOT. CURL and KNUCKLE have their own buttons.', '<b>Rivals:</b> pick 11v11, Rush 5v5, Penalties or Free kicks. Everyone in a mode waits in one queue, so Rivals players find each other.', '<b>Online shootouts:</b> both players take their own kicks and guard their own goal.', '<b>Extra time:</b> a match that is level after 90 minutes now goes to extra time, then to penalties.', '<b>100,000 coins at least for every win</b> once the Top 5 Leagues are open (not in Leagues C, B and A).']],
     [430, '22 Dec 2026', ['<b>Penalties:</b> choose first, then shoot. On a phone, tap one of six spots in the goal, then hold SHOOT.', '<b>In goal:</b> the taker waits until you have picked LEFT, STAY or RIGHT.', '<b>Shots:</b> slower and more natural. <b>Keepers</b> dive about half a second after the shot and no further than the ball.', '<b>Corners:</b> saved and blocked shots go behind for a corner much more often.', '<b>Net:</b> it catches the ball and moves in shootouts too.', '<b>Tied matches</b> go straight to a penalty shootout. The winner gets the win in the table too.', '<b>Champions League:</b> no daily match limit.', '<b>Phones:</b> Penalty and Free-kick shootout are on the Play page.']],
     [429, '22 Dec 2026', ['<b>PFTY packs:</b> cards now turn one by one, from the lowest to the highest, each with its own animation. Tap for the next card, or SKIP.', '<b>43 special scenes:</b> every Players of the Year player has his own.']],
     [428, '22 Dec 2026', ['<b>Free gift:</b> everybody gets one PFTY Half-Hour Pack with this update. Open it on Home or in the Store.', '<b>Free pack every 30 minutes you play</b> (it was every hour): a PFTY pack with a 15% chance of a Players of the Year card.', '<b>PFTY pack opening:</b> much more animation: neon floor, a wheel of cards, comets, breaking glass, fireworks, footballs and ribbons.']],
@@ -2068,21 +2069,28 @@ bringClub(t); }, true);
   /* v430 (JODIO): on a phone you choose first, then shoot. A penalty (in a match or a shootout) and a free kick of the shootout show the goal split in six: tap where it should go, tap again to change, then hold SHOOT.
    * In goal: LEFT, STAY or RIGHT, and the taker waits for your pick. Everything goes through the finger's aim or the stick, so recordings and online matches see ordinary inputs. */
   function penTouch(m, wrap, hu) {
-    let mode = '', el = null, aimed = null, key = null; const view = wrap.querySelector('canvas');
-    const clear = () => { if (el) el.remove(); el = null; mode = ''; aimed = null; wrap.classList.remove('pt-on', 'pt-pick', 'pt-ready', 'pt-keep'); };
+    let mode = '', el = null, aimed = null, key = null, drag = null, pt = null, since = 0; const view = wrap.querySelector('canvas');
+    const clear = () => { if (el) el.remove(); el = null; mode = ''; aimed = null; wrap.classList.remove('pt-on', 'pt-pick', 'pt-ready', 'pt-keep', 'fk-on', 'pt-far'); if (drag) drag.remove(); drag = null; pt = null; const c9 = m.ctls && m.ctls[hu]; if (c9) c9.lngW = null; };
+    const ready = () => { if (wrap.classList.contains('pt-ready') || !el) return; wrap.classList.remove('pt-pick'); wrap.classList.add('pt-ready'); el.querySelector('.pt-h').textContent = '2. HOLD SHOOT, THEN LET GO'; };
     const stick = (x, y) => { m.setStick(x, y, false); setTimeout(() => m.setStick(0, 0, false), 130); };
     const place = () => {      // the six fields lie on the goal, wherever the camera shows it
       const pr = m.proj, r = view.getBoundingClientRect(), D = RUT.Engine.dims(), G = RUT.Engine.goal(), own = m.ball.owner; if (!pr || !own || !el) return; const gx = m.teams[own.team].dir > 0 ? D[0] : 0, a = pr(gx, D[1] / 2 - G[0], G[1]), b = pr(gx, D[1] / 2 + G[0], 0), VW = view.width / view.height * 360, k = Math.min(r.width / VW, r.height / 360), ox = r.left + (r.width - VW * k) / 2, oy = r.top + (r.height - 360 * k) * (innerWidth < innerHeight ? 0 : 0.5);
-      const w0 = wrap.getBoundingClientRect(), x1 = Math.min(a.x, b.x) * k + ox - w0.left, x2 = Math.max(a.x, b.x) * k + ox - w0.left, y1 = Math.min(a.y, b.y) * k + oy - w0.top, y2 = Math.max(a.y, b.y) * k + oy - w0.top; const Z = el.querySelector('.pt-goal'), ok = x2 - x1 > r.width * 0.2 && y2 - y1 > 14 && x1 > -40 && x2 < r.width + 40; Z.hidden = !ok; if (!ok) return; Z.style.cssText = `left:${x1}px;top:${y1}px;width:${x2 - x1}px;height:${y2 - y1}px`; };
+      const w0 = wrap.getBoundingClientRect(), x1 = Math.min(a.x, b.x) * k + ox - w0.left, x2 = Math.max(a.x, b.x) * k + ox - w0.left, y1 = Math.min(a.y, b.y) * k + oy - w0.top, y2 = Math.max(a.y, b.y) * k + oy - w0.top; const Z = el.querySelector('.pt-goal'), ok = x2 - x1 > 24 && performance.now() - since > 1100 && y2 - y1 > 14 && x1 > -40 && x2 < r.width + 40; Z.hidden = !ok; if (!ok) return; Z.style.cssText = `left:${x1}px;top:${y1}px;width:${x2 - x1}px;height:${y2 - y1}px`; };
     const tick = () => {
-      if (!wrap.isConnected || m.stopped) { clear(); return; } requestAnimationFrame(tick); const o = m.ball.owner, S = m._so, fk = !!(S && S.fk), live = o && !o._runUp && (m.penaltyKick || fk && m.sp) && !m.paused && !(S && S.res), c = m.ctls[hu], want = !live ? '' : o.team === hu && c ? 'kick' : o.team !== hu && c ? 'keep' : '';
+      if (!wrap.isConnected || m.stopped) { clear(); return; } requestAnimationFrame(tick); const o = m.ball.owner, S = m._so, mfk = !S && !m.penaltyKick && m.sp && m.sp.kind === 'FREE KICK' && m.sp.taker === o, fk = !!(S && S.fk || mfk), lng = mfk && m.ctls[hu] && o.team === hu && (q => q && q.lng)(m.spMode(o, m.ctls[hu])), live = o && !o._runUp && (m.penaltyKick || fk && m.sp) && (m.phase === 'play' || !mfk) && !m.paused && !(S && S.res), c = m.ctls[hu], want = !live ? '' : o.team === hu && c ? (lng ? 'far' : 'kick') : o.team !== hu && c && !mfk ? 'keep' : '';
       const id = want ? want + (S ? 's' + (S.taker && S.taker.slot) + S.taker.team : 'm') : ''; if (id !== key) { key = id; clear(); if (want) {
-        mode = want; el = document.createElement('div'); el.className = 'pt pt-' + want + (fk ? ' fk' : ''); wrap.classList.add('pt-on', want === 'kick' ? 'pt-pick' : 'pt-keep');
-        el.innerHTML = want === 'kick' ? `<div class="pt-goal">${[0, 1].map(r => [0, 1, 2].map(q => `<button data-q="${q}" data-r="${r}" aria-label="${['Left', 'Middle', 'Right'][q]} ${r ? 'low' : 'high'}"></button>`).join('')).join('')}</div><div class="pt-h">1. TAP WHERE TO SHOOT</div>`
+        mode = want; el = document.createElement('div'); el.className = 'pt pt-' + want + (fk ? ' fk' : ''); since = performance.now(); if (want === 'far') wrap.classList.add('pt-far'); else wrap.classList.add('pt-on', want === 'kick' ? 'pt-pick' : 'pt-keep'); if (fk && want === 'kick') wrap.classList.add('fk-on');
+        if (fk && want !== 'keep') {      // v431 (JODIO): put a finger anywhere on the picture and drag: the target follows it
+          drag = document.createElement('div'); drag.className = 'pt-drag'; wrap.appendChild(drag); const mv = ev => { ev.preventDefault(); const M = m.screenToPitch(ev.clientX, ev.clientY), o = m.ball.owner, S = o && m.spMode(o, m.ctls[hu]), pr = m.proj; if (!M || !S || !pr) return; const D = RUT.Engine.dims(); m.ctls[hu].lngW = S.lng ? m.lngAt(M, S) : null; pt = S.lng ? () => M : (q => () => m.proj(S.gx, q[0], q[1]))(m.underCursor(M, (y, z) => pr(S.gx, y, z), D[1] / 2, 1.2)); aimed = null;      // the point on the goal or the grass, so it stays put while the camera turns
+          if (el) el.querySelectorAll('[data-q]').forEach(x => x.classList.remove('on')); if (mode === 'kick') ready(); };
+          drag.addEventListener('pointerdown', ev => { try { drag.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ } mv(ev); }); drag.addEventListener('pointermove', ev => { if (ev.buttons || ev.pointerType === 'touch') mv(ev); }); }
+        el.innerHTML = want === 'far' ? '<div class="pt-h">DRAG TO AIM, THEN PASS OR LONG BALL</div>' : want === 'kick' ? `<div class="pt-goal">${[0, 1].map(r => [0, 1, 2].map(q => `<button data-q="${q}" data-r="${r}" aria-label="${['Left', 'Middle', 'Right'][q]} ${r ? 'low' : 'high'}"></button>`).join('')).join('')}</div><div class="pt-h">1. TAP WHERE TO SHOOT</div>`
           : `<div class="pt-h">${fk ? 'MOVE YOUR KEEPER' : 'PICK YOUR DIVE'}</div><div class="so-pick">${[['\u25C0 LEFT', -1], [fk ? 'MIDDLE' : 'STAY', 0], ['RIGHT \u25B6', 1]].map(([l, v]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`; wrap.appendChild(el);
         el.addEventListener('pointerdown', ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no motor */ }
-          if (mode === 'keep') { const v = +b.dataset.v; if (fk) { if (m._so) m._so.gy = v ? Math.max(-3.6, Math.min(3.6, m._so.gy + v * 1.2)) : 0; } else stick(v, v ? 0 : 1); if (!fk) el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); return; }
-          aimed = b; el.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); wrap.classList.remove('pt-pick'); wrap.classList.add('pt-ready'); el.querySelector('.pt-h').textContent = '2. HOLD SHOOT, THEN LET GO'; }); } }
+          if (mode === 'keep') { const v = +b.dataset.v; if (fk && m.net) { const gy = m._so ? m._so.gy : 0, d = v || -Math.sign(gy); if (v || Math.abs(gy) > 0.1) { m.setStick(d, 0, false); setTimeout(() => m.setStick(0, 0, false), v ? 220 : Math.abs(gy) / 4.5 / (m.tempo || 1) * 1000); } } else if (fk) { if (m._so) m._so.gy = v ? Math.max(-3.6, Math.min(3.6, m._so.gy + v * 1.2)) : 0; } else stick(v, v ? 0 : 1); if (!fk) el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); return; }
+          aimed = b; pt = null; el.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); ready(); }); } }
+      if (pt && (mode === 'kick' || mode === 'far')) { const c9 = m.ctls[hu], q = pt(); if (c9 && Number.isFinite(q.x) && Math.abs(q.x) < 5000) { c9.mouseP = { x: q.x, y: q.y }; c9.mouseOn = performance.now(); c9.mouseK = true; } }
+      if (mode === 'kick' && !wrap.classList.contains('pt-ready') && performance.now() - since > 2200 && el.querySelector('.pt-goal').hidden) ready();      // the goal is out of the picture: never leave him without a SHOOT button
       if (mode === 'kick') { place(); if (aimed && !el.querySelector('.pt-goal').hidden) { const r = aimed.getBoundingClientRect(), q = +aimed.dataset.q; m.mouse('aim', r.left + r.width * (q === 0 ? 0.42 : q === 2 ? 0.58 : 0.5), r.top + r.height * (+aimed.dataset.r ? 0.62 : 0.5), hu); } } };
     requestAnimationFrame(tick);
   }
@@ -2104,6 +2112,16 @@ bringClub(t); }, true);
       if (!alive()) return; draw(-1, `${esc(m.teams[sc[0] > sc[1] ? 0 : 1].name)} WIN ${Math.max(...sc)} - ${Math.min(...sc)}`); await sleep(2000);
       m.t = keep.t; m.teams.forEach((t, i) => { t.dir = keep.dir[i]; }); m.stats = JSON.parse(keep.stats); box.remove(); wrap.classList.remove('so-on', 'so-pens', 'so-fk'); done({ sc, kicks });
     })();
+  }
+
+  /** v431: the strip on top during an online shootout (the kicks themselves run inside the match, the same on both screens). */
+  function netShootBar(m, wrap, hu) {
+    let box = null, last = ''; const iv = setInterval(() => {
+      if (!wrap.isConnected || m.stopped) { clearInterval(iv); return; } const H = m._sho; if (!H || m.over && !m._so) { if (box && m.over) { box.remove(); box = null; wrap.classList.remove('so-on', 'so-pens', 'so-fk'); } return; }
+      if (!box) { box = document.createElement('div'); box.className = 'so-bar'; wrap.appendChild(box); wrap.classList.add('so-on', H.fk ? 'so-fk' : 'so-pens'); }
+      const k = H.k, txt = H.msg ? esc(H.msg) : k ? `${esc(k.card.name)} <small>${H.now === hu ? 'YOUR KICK' : 'YOU ARE IN GOAL'}</small>` : '', key = H.n + '|' + H.now + '|' + txt; if (key === last) return; last = key;
+      box.innerHTML = `<div class="so-in">${[0, 1].map(t => `<div class="so-t ${t === hu ? 'me' : ''} ${H.now === t ? 'on' : ''}"><b>${esc(m.teams[t].name)}</b><span>${Array.from({ length: Math.max(5, H.kicks[t].length + (H.now === t ? 1 : 0)) }, (_, i) => `<i class="${H.kicks[t][i] == null ? (H.now === t && i === H.kicks[t].length ? 'n' : '') : H.kicks[t][i] ? 'g' : 'x'}"></i>`).join('')}</span><em>${H.sc[t]}</em></div>`).join('')}</div>${txt ? `<div class="so-m">${txt}</div>` : ''}`;
+    }, 100);
   }
 
   /* v136 (JODIO): in a knockout match the human takes the penalty shootout kicks: pick a corner, stop the timing bar; as the keeper pick the dive. The AI side's kicks use the old odds. */
@@ -2372,28 +2390,29 @@ bringClub(t); }, true);
     wrap.innerHTML = `${top}<canvas class="game"></canvas>${o.training ? trainPanelHTML() : ''}${canTac ? tacPopHTML() : ''}${bottom}`;
     document.body.appendChild(wrap);
     // v103: with a human in a local match every AI player reads the game better (smart 1.5: the reading attributes go half way to 99), and the club's own tactics run twice as strong (stretch 3 instead of 1.5)
-    const hu = humans.length > 0 && !o.online && !o.training && !o.duel && !o.shootout, sm = t => (hu && t && !(t.smart >= 1.5) ? Object.assign({}, t, { smart: 1.5 }) : t);
+    const hu = humans.length > 0 && !o.online && !o.training && !o.duel && !o.shootout, sm = t => ((hu || o.online && !o.duel) && t && !(t.smart >= 1.5) ? Object.assign({}, t, { smart: 1.5 }) : t);
     const own = !o.online && !o.training && !o.duel && !o.rush && !o.shootout && o.home && o.home.name === D().clubName;
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 10 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 11 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: (o.halfSeconds || App.halfSeconds) * (humans.length && !o.online && !o.training && !o.duel ? (o.rush ? RUSH_TEMPO / 1.2 : TEMPO / 1.1) : 1),      // v425: the faster pace gives more football, not a shorter match
       setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout || !!o.shootout || (humans.length === 1 && !o.online && !o.training && !o.duel),      // v430 (JODIO): a tied match always goes to a shootout
-      extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
+      extraTime: !!o.extraTime || (humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush && !o.shootout), camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => (o.shootout ? shootout3D(mm, wrap, humans[0], cb, o.shootout === 'fk') : askPens(mm, wrap, humans[0], cb)) : undefined,
       training: o.training || null, duel: !!o.duel, rush: !!o.rush, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
         { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
         if (RUT.Minds && m.minds && !o.online && !o.training && !o.duel && !o.shootout) [o.home, o.away].forEach((t, i) => { if (!humans.includes(i)) RUT.Minds.learn(t, m.minds[i].adapt); });   // v416: the computer's club remembers what worked against you
-        if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); if (!o.shootout) playsLive(m); setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
+        if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); if (!o.shootout) playsLive(m); res.human = humans.length > 0; setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
     const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? RUSH_TEMPO : TEMPO;   // v418 (JODIO): normal matches smooth rather than fast, Rush fast rather than smooth
+    if (o.online) m.tempo = o.duel ? TEMPO : ONLINE_TEMPO;      // v431 (JODIO): online ran at the old slow pace
     m.spView = SET.spView || "behind"; m.touchUI = touch;
     if (recOn) m.recStart(snap);
 
@@ -2414,14 +2433,15 @@ bringClub(t); }, true);
     if (o.online) {                                                      // lockstep: inputs travel, both machines run the same match
       const on = o.online, sess = on.session;
       m.ticker = 'ONLINE MATCH'; m.tickerT = 3;
-      m.netSetup({ me: on.me, D: on.delay || 8, pumpMs: () => sess.pumpGap(), rtt: () => sess.rtt, minD: SET.netq === 'smooth' ? 6 : 3, maxD: 36, send: msg => sess.sendInput(msg), sendState: (at, st) => sess.sendState(at, st) });
+      m.netSetup({ me: on.me, D: on.delay || 8, pumpMs: () => sess.pumpGap(), rtt: () => sess.rtt, minD: SET.netq === 'smooth' ? 8 : 4, maxD: 46, send: msg => sess.sendInput(msg), sendState: (at, st) => sess.sendState(at, st) });
       sess.inHandler = d => m.netRecv(d);
       const gone = msg => { clearInterval(watch); sess.close(true); m.stop(); wrap.remove(); App.match = null; App.online = null; toast(msg, 'bad'); render(); };
       on.abort = gone;
       const watch = setInterval(() => { if (!App.match || App.match !== m) { clearInterval(watch); return; } if (performance.now() - m.net.lastRx > 20000) gone('The other player stopped responding. Match ended.'); }, 1000);
       m.cfg.onEnd0 = m.cfg.onEnd; m.cfg.onEnd = res => { clearInterval(watch); m.cfg.onEnd0(res); };   // the session stays open for a rematch
     }
-    const kick = () => { if (!wrap.isConnected) return; m.start(wrap.querySelector('canvas')); if (o.shootout) { const t0 = performance.now(), iv = setInterval(() => { if (!wrap.isConnected || m.stopped) { clearInterval(iv); return; } if (m.gfx === '3d' && !m._u3Fail && !m._cam3 && performance.now() - t0 < 6000) return; clearInterval(iv); m.score = [0, 0]; m.stats && (m.half = 2); m.finish(); }, 150); } };      // v426: a shootout on its own goes straight to the spot
+    if (o.online) { if (o.shootout) m.shoStart(o.shootout === 'fk'); netShootBar(m, wrap, o.online.me); }
+    const kick = () => { if (!wrap.isConnected) return; m.start(wrap.querySelector('canvas')); if (o.shootout && !o.online) { const t0 = performance.now(), iv = setInterval(() => { if (!wrap.isConnected || m.stopped) { clearInterval(iv); return; } if (m.gfx === '3d' && !m._u3Fail && !m._cam3 && performance.now() - t0 < 6000) return; clearInterval(iv); m.score = [0, 0]; m.stats && (m.half = 2); m.finish(); }, 150); } };      // v426: a shootout on its own goes straight to the spot
     if (!o.online && !o.training && !o.duel && !o.noIntro && !(SET.intro === false)) preMatch(o, wrap, kick); else kick();   // v226: FC-style pre-match show first
     { const cv = wrap.querySelector('canvas');   // left mouse button = hold SHOOT and aim with the pointer
       const mp = (t, e) => { if (e.pointerType !== 'mouse') { if (t !== 'up' && m.mouse) m.mouse('aim', e.clientX, e.clientY); return; } m.mouse(t, e.clientX, e.clientY, null, t === 'move' ? null : e.button); };      // v419: hold left = shoot, right = pass, wheel = through ball; a finger on the goal moves the target
@@ -2549,7 +2569,7 @@ bringClub(t); }, true);
       if (!wrap.isConnected) { m.setStick(0, 0, false); return; }
       requestAnimationFrame(paintUI);
       const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
-      const mk = md + (wrap.classList.contains('so-fk') ? 'f' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (wrap.classList.contains('so-fk') && md === 'att' && { thru: 'CURL', pass: 'KNUCKLE' }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
+      const mk = md + (wrap.classList.contains('so-fk') || wrap.classList.contains('fk-on') ? 'f' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (mk === 'attf' && { thru: 'CURL', pass: 'KNUCKLE' }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
       const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.long ? 'long' : held.thru ? 'thru' : 'pass' }[c.hold] : null;
       ['pass', 'thru', 'shot', 'long'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
     };
@@ -2680,16 +2700,16 @@ bringClub(t); }, true);
   }
   VIEWS.online = function () {
     const O = App.online, ready = duelMode() || onlineSquadReady();
-    const head = (SET.net === 'offline' ? `<div class="px mb"><b class="gold">Offline mode is on.</b> <span class="dim">Switch to Online mode in Settings to play other people.</span></div>` : '') + `<h2>Online Match</h2><p class="dim" style="font-size:8px;line-height:1.9">Tap <b>Quick match</b> to be paired with another player automatically, or play a friend over the internet: a Club XI match (11v11, huge pitch) or a 1v1 Duel (any player you like, small pitch). One of you hosts and shares the game code, the other types it in. No account is needed: just open the website. Matches are for fun: no coins or rewards.</p>`;
+    const head = (SET.net === 'offline' ? `<div class="px mb"><b class="gold">Offline mode is on.</b> <span class="dim">Switch to Online mode in Settings to play other people.</span></div>` : '') + `<h2>Online Match</h2><p class="dim" style="font-size:8px;line-height:1.9">Tap <b>Quick match</b> to be paired with another player automatically, or play a friend over the internet: a Club XI match (11v11, huge pitch) or a 1v1 Duel (any player you like, small pitch). One of you hosts and shares the game code, the other types it in. No account is needed: just open the website. Quick match wins pay 100,000 coins once your Top 5 Leagues are open; games with a code are for fun.</p>`;
     let body;
     const steps = O => { const st = O.theirRating ? 3 : O.theirClub ? 2 : 1; const L = ['Connect', 'Friend found', 'Squads swapped', 'Play'];
       return `<div class="lobby-steps">${L.map((l, i) => `<span class="${i < st ? 'done' : i === st ? 'now' : ''}">${i < st ? '✓ ' : ''}${l}</span>`).join('')}</div>`; };
     let lastCode = ''; try { lastCode = localStorage.getItem('rut_last_code') || ''; } catch (e) { /* ignore */ }
     if (!O && App.quick) {
       const Q = App.quick;
-      body = `<div class="qm-search">${Q.kind ? `<p class="gold">${Q.kind === 'champs' ? 'CHAMPIONS' : 'DIVISION RIVALS · ' + rivDivName(RV().div).toUpperCase()}</p><p class="dim" style="font-size:8px">No free player after ${RIV_WAIT} s? You play an AI rival instead.</p>` : ''}${mmSearchHTML(Q)}<h3 id="qm-status">${esc(Q.status)}</h3><p class="dim" id="qm-count" style="font-size:8px">${Q.online} ${Q.online === 1 ? 'player' : 'players'} in the queue</p>
-        <p class="dim" style="font-size:8px;line-height:1.9">Keep this page open. You will be matched with the next player who taps Quick match, and the game starts by itself. Tell a friend to tap it too.</p>
-        <div class="row" style="justify-content:center"><button class="btn r" data-act="qm-cancel">Cancel</button></div></div>`;
+      body = `<div class="qm-search">${Q.kind ? `<p class="gold">${Q.kind === 'champs' ? 'CHAMPIONS' : 'DIVISION RIVALS · ' + rivDivName(RV().div).toUpperCase() + ' · ' + RIV_GM[Q.gm][0].toUpperCase()}</p><p class="dim" style="font-size:8px">No free player after ${RIV_WAIT} s? You play an AI rival instead.</p>` : ''}${mmSearchHTML(Q)}<h3 id="qm-status">${esc(Q.status)}</h3><p class="dim" id="qm-count" style="font-size:8px">${Q.online} ${Q.online === 1 ? 'player' : 'players'} in the queue</p>
+        <p class="dim" style="font-size:8px;line-height:1.9">Keep this page open. You will be matched with the next player who ${Q.kind ? 'picks the same Rivals mode' : 'taps Quick match'}, and the game starts by itself. Tell a friend to tap it too.</p>
+        <div class="row" style="justify-content:center">${Q.kind ? '<button class="btn g" data-act="riv-ai">Play an AI rival now</button>' : ''}<button class="btn r" data-act="qm-cancel">Cancel</button></div></div>`;
     } else if (!O) {
       const dp = duelMode() ? duelPlayer() : null;
       body = `<div class="qm-hero"><button class="btn y qm-btn" data-act="qm-start">⚡ QUICK MATCH</button><p class="dim" style="font-size:8px">Finds an opponent automatically. No codes, no setup. 11v11 on the immense pitch, 150 s halves, real time.${ready ? '' : ' Your XI is built for you.'}</p><button class="btn g" data-act="nav" data-v="rivals">🏆 Division Rivals &amp; Champions</button></div>
@@ -2735,7 +2755,7 @@ bringClub(t); }, true);
     else if (ev.type === 'bye') { if (App.match && O.abort) O.abort('The other player left the match.'); else if (!quickRetry(O, 'Your opponent left. Searching again...')) { toast('The other player left.', 'bad'); App.online = null; if (App.view === 'online') render(); } }
     else if (ev.type === 'start') {
       const cfg = ev.cfg; if (O.quick) { O.quick.played = true; clearTimeout(O.quick.timer); } O.me = cfg.me; O.delay = cfg.delay; closeModal(); O.rematchAsked = false;
-      runMatch({ tag: 'Online · vs ' + (cfg.me === 0 ? cfg.away.name : cfg.home.name), home: cfg.home, away: cfg.away, humans: [0, 1], knockout: true, extraTime: true, noSpeed: true, styles: cfg.styles, seed: cfg.seed, halfSeconds: cfg.half, pitch: cfg.duel ? DUEL_PITCH : (cfg.pitch || 'huge'), duel: !!cfg.duel, brain: cfg.brain, phys: cfg.phys,
+      runMatch({ tag: 'Online · vs ' + (cfg.me === 0 ? cfg.away.name : cfg.home.name), home: cfg.home, away: cfg.away, humans: [0, 1], knockout: true, extraTime: cfg.gm === '11' || !cfg.gm, noSpeed: true, styles: cfg.styles, seed: cfg.seed, halfSeconds: cfg.half, pitch: cfg.duel ? DUEL_PITCH : cfg.gm === 'rush' ? RUSH_PITCH : (cfg.pitch || 'huge'), rush: cfg.gm === 'rush', shootout: cfg.gm === 'pens' || cfg.gm === 'fk' ? cfg.gm : undefined, duel: !!cfg.duel, brain: cfg.brain, phys: cfg.phys,
         online: O, onEnd: res => onlineResult(res, cfg.home, cfg.away, cfg.me), onQuit: () => { App.online = null; render(); } });
     }
   }
@@ -2790,26 +2810,29 @@ bringClub(t); }, true);
     away.name = '[AI AGENT] ' + a.displayName;
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
     const O = App.online = { role: 'host', theirClub: a.displayName, theirRating: p.rating, agent: a.id, quick: { agent: true, played: true } };
-    runMatch({ tag: 'Online · [AI AGENT] ' + a.displayName, home, away, humans: [0], knockout: true, extraTime: true, noSpeed: true, pitch: 'colossal', halfSeconds: 150, seed: a.seed + p.matches, styles: [myTac(), withShape(a.style)],
+    runMatch({ tag: 'Online · [AI AGENT] ' + a.displayName, home, away, humans: [0], knockout: true, extraTime: true, noSpeed: true, pitch: 'huge', halfSeconds: 150, seed: a.seed + p.matches, styles: [myTac(), withShape(a.style)],
       onEnd: res => onlineResult(res, home, away, 0), onQuit: () => { if (App.online === O) App.online = null; render(); } });
   }
-  function quickSearch(skip, kind) {
+  // v431 (JODIO): what a Rivals match is, and its share of the full Rivals pay (the short ones pay less)
+  const RIV_GM = { 11: ['11v11', 1], rush: ['Rush 5v5', 0.8], pens: ['Penalties', 0.6], fk: ['Free kicks', 0.6] }, rivGm = () => (RIV_GM[SET.rivMode] ? String(SET.rivMode) : '11'), rivK = g => (RIV_GM[g] || RIV_GM[11])[1];
+  function quickSearch(skip, kind, gm) {
+    gm = kind === 'rivals' ? (RIV_GM[gm] ? String(gm) : rivGm()) : '11';
     if (!Net || !Net.Quick) { toast('Online play is not available in this build.', 'bad'); return; }
-    if (SET.net === 'offline') { if (kind) { toast('Offline mode: you face an AI rival.', 'good'); rivalsAI(kind); } else toast('Offline mode is on. Switch to Online mode in Settings to play online.', 'bad'); return; }   // v198
+    if (SET.net === 'offline') { if (kind) { toast('Offline mode: you face an AI rival.', 'good'); rivalsAI(kind, gm); } else toast('Offline mode is on. Switch to Online mode in Settings to play online.', 'bad'); return; }   // v198
     if (kind && duelMode()) { SET.onlineMode = 'club'; saveSet(); }               // Rivals and Champions are always Club XI
     if (!duelMode() && !onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your XI needs 11 players. Go to Squad → Auto-build.', 'bad'); return; } }
     if (App.quick && App.quick.q) App.quick.q.close();
-    const duel = duelMode(), Q = App.quick = { status: 'Searching for an opponent...', online: 1, skip: skip || [], q: null, t0: Date.now(), kind: kind || null };
-    if (kind) Q.ai = setTimeout(() => { if (App.quick !== Q) return; clearTimeout(Q.wide); Q.q.close(); App.quick = null; toast('No player free right now: you face an AI rival.', 'good'); rivalsAI(kind); }, RIV_WAIT * 1000);
+    const duel = duelMode(), Q = App.quick = { status: 'Searching for an opponent...', online: 1, skip: skip || [], q: null, t0: Date.now(), kind: kind || null, gm };
+    if (kind) Q.ai = setTimeout(() => { if (App.quick !== Q) return; clearTimeout(Q.wide); Q.q.close(); App.quick = null; toast('No player free right now: you face an AI rival.', 'good'); rivalsAI(kind, gm); }, RIV_WAIT * 1000);
     else Q.bot = setTimeout(() => { if (App.quick !== Q) return; const a = RUT.Agents.pick(Q.skip); toast('Matched with [AI AGENT] ' + a.displayName + '.', 'good'); agentMatch(a); }, 8000);
     // v229 (JODIO): look for someone close by first (same time-zone band, so likely the same country or wifi area: lower ping), then anyone after 12 s
     const near = 'z' + Math.round(-new Date().getTimezoneOffset() / 180);
-    const mk = region => new Net.Quick({ mode: kind || (duel ? 'duel' : 'club'), region, club: duel ? duelPlayer().name : D().clubName, rating: quickRating(), skip: Q.skip,
+    const mk = region => new Net.Quick({ mode: kind ? kind + (gm === '11' ? '' : '-' + gm) : duel ? 'duel' : 'club', region, club: duel ? duelPlayer().name : D().clubName, rating: quickRating(), skip: Q.skip,
       onStatus: (text, n) => { if (App.quick !== Q) return; Q.status = text; Q.online = n; const el = $('#qm-status'); if (el) { el.textContent = text; const c = $('#qm-count'); if (c) c.textContent = n + (n === 1 ? ' player' : ' players') + ' in the queue'; } else if (App.view === 'online' && !App.match) render(); },
-      onMatch: m => { if (App.quick !== Q) return; clearTimeout(Q.ai); clearTimeout(Q.bot); clearTimeout(Q.wide); App.quick = null; onlineStartSession(m.role, m.code, null, { peer: m.peer, skip: Q.skip, t0: Date.now(), kind: Q.kind }); },
+      onMatch: m => { if (App.quick !== Q) return; clearTimeout(Q.ai); clearTimeout(Q.bot); clearTimeout(Q.wide); App.quick = null; onlineStartSession(m.role, m.code, null, { peer: m.peer, skip: Q.skip, t0: Date.now(), kind: Q.kind, gm: Q.gm }); },
       onFail: text => { if (App.quick !== Q) return; App.quick = null; toast(text, 'bad'); if (App.view === 'online' && !App.match) render(); } });
-    Q.q = mk(near); Q.status = 'Searching for a player near you...';
-    Q.wide = setTimeout(() => { if (App.quick !== Q) return; try { Q.q.close(); } catch (e) { /* gone */ } Q.q = mk(''); Q.status = 'Searching everywhere...'; Q.q.start(); }, 12000);
+    Q.q = mk(kind ? '' : near); Q.status = kind ? 'Searching for a Rivals player...' : 'Searching for a player near you...';      // v431 (JODIO): Rivals players all wait in one queue, so two of them always find each other
+    if (!kind) Q.wide = setTimeout(() => { if (App.quick !== Q) return; try { Q.q.close(); } catch (e) { /* gone */ } Q.q = mk(''); Q.status = 'Searching everywhere...'; Q.q.start(); }, 12000);
     render();
     Q.q.start();
   }
@@ -2819,7 +2842,7 @@ bringClub(t); }, true);
     if (!O.quick || O.quick.played || App.online !== O || App.match) return false;
     const skip = (O.quick.skip || []).concat(O.quick.peer || []).slice(-8);
     if (O.session) O.session.close(true);
-    App.online = null; toast(why || 'Opponent did not answer. Searching again...', 'bad'); quickSearch(skip, O.quick.kind); return true;
+    App.online = null; toast(why || 'Opponent did not answer. Searching again...', 'bad'); quickSearch(skip, O.quick.kind, O.quick.gm); return true;
   }
   function quickWatch(O) {
     O.quick.timer = setTimeout(() => { if (App.online === O && !O.theirClub && !O.rematching) quickRetry(O); }, 20000);
@@ -2832,27 +2855,28 @@ bringClub(t); }, true);
       if (App.online !== O || !O.session || O.session.closed) return;
       if ((O.session.rttN || 0) < 4 && performance.now() - t0 < 2500) { setTimeout(go, 150); return; }       // a few pings first: the input delay is sized from them
       const gt = O.session.theirTac, opp = gt && validStyle(gt) ? gt : 'balanced';
-      O.session.start({ duel: duelMode(), seed: 1 + Math.floor(Math.random() * 2e9), half: O.quick.kind ? 90 : QUICK_HALF, pitch: duelMode() ? 'huge' : 'colossal', brain: gfxPref() === 'ultra' ? 'ultra' : 'std', phys: physCfg(), styles: [myTac(), opp] });   // Quick match: 11v11 on the immense (colossal) pitch, 150 s halves, real time
+      O.session.start({ duel: duelMode(), seed: 1 + Math.floor(Math.random() * 2e9), half: O.quick.kind ? 90 : QUICK_HALF, gm: O.quick.gm || '11', pitch: 'huge', brain: gfxPref() === 'ultra' ? 'ultra' : 'std', phys: physCfg(), styles: [myTac(), opp] });   // Quick match: 11v11 on the immense (colossal) pitch, 150 s halves, real time
       onlineSet({ status: 'Starting the match...' });
     };
     setTimeout(go, 400);
   }
   function frCopy(name, code) { const t = 'Hi ' + name + ', join my FC Retro 27 match! Open the game, go to Play > Online, tap Join a game and type the code ' + code + '. Club: ' + D().clubName; try { navigator.clipboard.writeText(t).then(() => toast('Invite message copied. Send it to ' + name, 'good'), () => toast(t)); } catch (e) { toast(t); } }
   function onlineResult(res, home, away, me) {
-    const st2 = res.stats, mine = res.score[me], theirs = res.score[1 - me], O = App.online;
-    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs', c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs)) * State.weekendK()); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : '') + rivRecord(O.quick.kind, mine, theirs); State.save(); }
+    const st2 = res.stats, ps9 = penScore(res), mine = ps9[me], theirs = ps9[1 - me], O = App.online;
+    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs'; let c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs) * rivK(O.quick.gm)) * State.weekendK()); if (mine > theirs) c = winFloor(c); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : '') + rivRecord(O.quick.kind, mine, theirs); State.save(); }
+    else if (O && O.quick && mine > theirs && winFloor(0)) { const c = winFloor(0); State.addCoins(c, 'Online win'); rv = `<p class="gold">+${fmt(c)} coins</p>`; State.save(); }
     let frH = ''; if (O && O.theirClub && RUT.Friends && !(O.quick && O.quick.kind)) { const f = RUT.Friends.record(O.theirClub, mine, theirs); frH = f ? `<p class="gold" style="font-size:9px">Friend ${esc(f.name)}: W${f.w} D${f.d} L${f.l}</p>` : `<p><button class="btn sm c" id="fr-addopp" data-act="fr-addopp">Add ${esc(O.theirClub)} as a friend</button></p>`; }
     modal(`<h1>${mine > theirs ? 'YOU WIN!' : mine < theirs ? 'YOU LOSE' : 'DRAW'}</h1>${frH}
       <h2>${esc(home.name)} ${res.score[0]} - ${res.score[1]} ${esc(away.name)}</h2>
       ${[['Possession', st2.possession[0] + '%', st2.possession[1] + '%'], ['Shots', st2.shots[0], st2.shots[1]], ['On target', st2.onTarget[0], st2.onTarget[1]], ['Passes', st2.passes[0], st2.passes[1]], ['Tackles', st2.tackles[0], st2.tackles[1]]]
         .map(r => `<div class="row between"><span>${r[1]}</span><span class="dim">${r[0]}</span><span>${r[2]}</span></div>`).join('')}
-      ${rv}<p class="gold" id="rm-note" style="font-size:9px">${O && O.rematchAsked ? 'Your opponent wants a rematch!' : ''}</p>
+      ${res.pens ? `<p class="gold">Penalties: ${res.pens.join(' - ')}</p>` : ''}${rv}<p class="gold" id="rm-note" style="font-size:9px">${O && O.rematchAsked ? 'Your opponent wants a rematch!' : ''}</p>
       <div class="row mt">${O && O.session && !O.session.closed ? '<button class="btn y" data-act="on-rematch" id="rm-btn">Rematch</button>' : ''}${O && O.quick ? '<button class="btn g" data-act="qm-again">New opponent</button>' : ''}<button class="btn" data-act="on-back">Back to Online</button></div>`);
   }
 
   /* ---- v172: Division Rivals and Champions (JODIO: "online, Rivals/Champs"). Online matches against real players found by Quick match;
      if nobody is free within RIV_WAIT seconds an AI rival of your division's level steps in. State lives in D().rivals, weeks start Monday (UTC). ---- */
-  const RIV_WAIT = 40, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
+  const RIV_WAIT = 60, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
   const rivDivName = i => (i >= 10 ? 'Elite' : 'Division ' + (10 - i));
   const rivWeekCoins = (div, w) => (w < 3 ? 0 : Math.round(INCOME * (10000 + div * 6000 + Math.min(w, 20) * 1500)));
   const champCoins = w => Math.round(INCOME * (w * 8000 + (w >= 13 ? 100000 : w >= 11 ? 60000 : w >= 7 ? 25000 : 0)));
@@ -2899,7 +2923,8 @@ bringClub(t); }, true);
     }
     State.save(); return out;
   }
-  function rivalsAI(kind) {
+  function rivalsAI(kind, gm) {
+    gm = kind === 'rivals' && RIV_GM[gm] ? String(gm) : '11';
     if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your XI needs 11 players. Go to Squad → Auto-build.', 'bad'); return; } }
     // v261 (JODIO): Division 10 to 6 rivals field 81-96 players, Division 5 to 1, Elite and the Champions finals 90-96. Every rival has its own way of playing, and switches it mid-match to beat you.
     const r = RV(), top = kind === 'champs' || r.div >= 5, lo = top ? 90 : 81, seed = (Math.random() * 1e9) | 0;
@@ -2910,8 +2935,8 @@ bringClub(t); }, true);
     let prior = null; try { prior = T5().root().scout || null; } catch (e) { /* no memory yet */ }
     away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
-    runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals', home, away, humans: [0], knockout: true, extraTime: true, noSpeed: true, pitch: 'colossal', halfSeconds: 90, styles: [myTac(), RV0[1]],
-      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) / EARN,
+    runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals' + (gm === '11' ? '' : ' · ' + RIV_GM[gm][0]), home, away, humans: [0], knockout: true, extraTime: gm === '11', noSpeed: true, pitch: gm === 'rush' ? RUSH_PITCH : 'huge', rush: gm === 'rush', shootout: gm === 'pens' || gm === 'fk' ? gm : undefined, noIntro: gm !== '11', halfSeconds: 90, styles: [myTac(), RV0[1]],
+      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) * rivK(gm) / EARN,
         after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1) }),
       onQuit: () => quitMatch(kind === 'champs' ? CH_PAY.quit : null) });
   }
@@ -2927,8 +2952,9 @@ bringClub(t); }, true);
         <p class="dim" style="font-size:8px">${elite ? 'Top division: ' + r.pts + ' rank points' : r.pts + '/' + RIV_NEED + ' rank points to ' + rivDivName(r.div + 1)} · win +3, draw +1, loss -1</p>
         <p>This week: <b>${r.w}</b> W · ${r.d} D · ${r.l} L</p>
         <p class="dim" style="font-size:8px">Weekly reward (3+ wins): ${fmt(rivWeekCoins(r.div, Math.max(3, r.w)))} coins, paid when the week ends (Monday). Each match also pays coins.</p>
-        <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS</button>
-        <p class="dim" style="font-size:8px">You are paired with a real player through Quick match (11v11). If nobody is free after ${RIV_WAIT} s, an AI rival of your division's level plays you.</p></div>
+        <div class="row riv-gm" style="justify-content:center;gap:8px;margin:10px 0">${Object.keys(RIV_GM).map(g => `<button class="btn sm ${rivGm() === g ? 'y' : ''}" data-act="riv-gm" data-g="${g}">${RIV_GM[g][0]}</button>`).join('')}</div>
+        <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS · ${RIV_GM[rivGm()][0].toUpperCase()}</button>
+        <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode; Rush pays 80% and shootouts 60% of the coins. If nobody is free after ${RIV_WAIT} s, an AI rival of your division's level plays you.</p></div>
       <div class="px"><h2>Champions</h2>${ch}
         <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +47.5K bonus, 11+ = +114K, 13+ = +190K, plus 15.2K per win.</p></div></div>`;
   };
@@ -3064,6 +3090,8 @@ bringClub(t); }, true);
 
   /** v430: the score that goes in a table after a shootout: the winner gets one goal more, so a tie on the pitch counts as a win there. */
   const penScore = r => { const s = r.score.slice(); if (r.pens && s[0] === s[1]) s[r.pens[0] > r.pens[1] ? 0 : 1]++; return s; };
+  /** v431 (JODIO): once the Top 5 Leagues are open, every win pays at least 100,000 coins, except in Leagues C, B and A. */
+  const WIN_FLOOR = 100000, winFloor = c => { try { return T5().unlocked() ? Math.max(c, WIN_FLOOR) : c; } catch (e) { return c; } };
   function finishMatch(res, away, xo) {
     const st = D(), s = st.stats;
     // Coins = Skill Multiplier × (Completion + Goals − Conceded + Clean Sheet + Corner/Possession bonuses) − DNFs
@@ -3074,6 +3102,7 @@ bringClub(t); }, true);
     let coins = Math.max(0, Math.round(INCOME * mult * Object.values(parts).reduce((x, y) => x + y, 0) - dnfPenalty));
     if (xo && xo.coins) coins = xo.coins(res);                                                  // League: a fixed payout per win and per goal
     coins = Math.round(coins * EARN * State.weekendK());                                                          // v103: +30% on everything earned by playing
+    if (res.won && res.human && !(xo && xo.q && xo.q.mode === 'league')) coins = winFloor(coins);
     if (st.dnf > 0) st.dnf--; // each completed match clears one DNF
     s.matches++; s.goalsFor += res.score[0]; s.goalsAgainst += res.score[1];
     if (res.won) s.wins++; else if (res.draw) s.draws++; else s.losses++;
@@ -4041,8 +4070,10 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     // online
     'qm-start': () => quickSearch(),
     'qm-cancel': () => quickCancel(),
-    'qm-again': () => { const k = App.online && App.online.quick ? App.online.quick.kind : null; if (App.online && App.online.session) App.online.session.close(); App.online = null; closeModal(); setView('online'); quickSearch(null, k); },
+    'qm-again': () => { const k = App.online && App.online.quick ? App.online.quick.kind : null, g = k ? App.online.quick.gm : null; if (App.online && App.online.session) App.online.session.close(); App.online = null; closeModal(); setView('online'); quickSearch(null, k, g); },
     'riv-play': el => { const k = el.dataset.k === 'champs' ? 'champs' : 'rivals'; if (k === 'champs' && !rivChampsOpen()) return; setView('online'); quickSearch(null, k); },
+    'riv-gm': el => { SET.rivMode = el.dataset.g; saveSet(); render(); },
+    'riv-ai': () => { const Q = App.quick; if (!Q || !Q.kind) return; clearTimeout(Q.ai); clearTimeout(Q.wide); if (Q.q) Q.q.close(); App.quick = null; rivalsAI(Q.kind, Q.gm); },
     'riv-claim': () => { const r = RV(), p = r.pending; if (!p) return; r.pending = null; const pc = Math.round(p.coins * State.weekendK()); State.addCoins(pc, 'Weekly Rivals and Champions rewards'); State.save(); toast('+' + fmt(pc) + ' coins claimed', 'good'); render(); },
     'on-host': () => onlineStartSession('host', Net ? Net.newCode() : ''),
     'dr-test': () => {

@@ -563,13 +563,14 @@ window.RUT = window.RUT || {};
     const b = this.ball, R = { 'KICKOFF': 12, 'CORNER': 10, 'FREE KICK': 10, 'INDIRECT FREE KICK': 10, 'THROW IN': 4, 'GOAL KICK': 0 };
     this.sp = { kind, team, taker, x: taker.x, y: taker.y, bx: b.x, by: b.y, t: 0, r: R[kind] || 0, noShoot: !(kind === 'CORNER' || kind === 'FREE KICK') };
     this.spAfter = null; this.fkWall = null;
+    if (this.hx >= 11 && kind === 'FREE KICK') this.ctls.forEach(c => { if (c) { c.spAim = 0; c.spH = Math.abs((this.teams[team].dir > 0 ? PITCH_W : 0) - b.x) < 40 ? 0.7 : 0.4; c.spCurve = 1; c.spKnuckle = false; c.hold = c.queued = c.strike = null; } });      // v431: a fresh aim for every free kick, and a button held during the foul does not take it
     if (kind === 'CORNER') this.planCorner(team, taker);
     else if (kind === 'FREE KICK') this.planFreeKick(team, taker);
   };
   P.enforceSet = function (dt) {
     const s = this.sp; if (!s) return;
     const b = this.ball; s.t += dt;
-    if (b.owner !== s.taker || dist(b, { x: s.bx, y: s.by }) > 3 || s.t > 16) {
+    if (b.owner !== s.taker || dist(b, { x: s.bx, y: s.by }) > 3 || s.t > (this.hx >= 11 && this.ctls[0] && this.ctls[1] ? 10 : 16)) {
       if (s.plan && b.owner !== s.taker && s.t < 16) { this.spAfter = { plan: s.plan, kind: s.kind, team: s.team, taker: s.taker, until: this.t + 3.2, wall: s.wall }; if (s.wall) { this.fkWall = { players: s.wall, until: this.t + 2.2, jump: this.rng() < 0.6, t0: this.t }; } }
       this.sp = null; return;
     }
@@ -1650,8 +1651,9 @@ window.RUT = window.RUT || {};
   /* ------------------------------- update -------------------------------- */
   P.update = function (dt) {
     if (this.over) return; DET = this.det;
-    if (this._so && !this.headless) this.ctls.forEach(c => { if (!c) return; const mp = c.mouseP ? this.mousePad(c) : null; if (mp) c.touch = mp; else if (c.touch && c.touch.m) c.touch = null; c.tdir = 0; });      // v430: the finger and the mouse aim in a shootout too (they were skipped)
+    if (this._so && !this.headless && !this.net) this.ctls.forEach(c => { if (!c) return; const mp = c.mouseP ? this.mousePad(c) : null; if (mp) c.touch = mp; else if (c.touch && c.touch.m) c.touch = null; c.tdir = 0; });      // v430: the finger and the mouse aim in a shootout too (they were skipped)
     if (this._so) { this.soStep(dt); return; }
+    if (this._sho) { this.shoStep(dt); return; }
     this.tk++;
     if (!this.net && !this.headless && !(this.rec && this.rec.mode === 'play')) this.ctls.forEach(c => { if (!c) return; const mp = c.mouseP ? this.mousePad(c) : null; if (mp) c.touch = mp; else if (c.touch && c.touch.m) c.touch = null; c.tdir = c.idx || mp ? 0 : this.stickDir(c); });
     if (this.penaltyKick) this._penC = (this._penC || 0) + dt;
@@ -1725,6 +1727,7 @@ window.RUT = window.RUT || {};
     if (this.learn) this.learnStep(dt);
 
     this.updateControl();
+    if (this.hx >= 11 && this.penaltyKick && this.ctls[0] && this.ctls[1] && this._penC > 14 && this.ball.owner && this.ctlOf(this.ball.owner) && !this.ball.owner._runUp) this.shoot(this.ball.owner, 0, 0.7);      // v431: nobody can hold up an online match at a penalty
     for (let tm = 0; tm < 2; tm++) { const R = this.tac[tm].rotate; if (R && !this.training && this.t > this.nextRot[tm]) { this.rotateRoles(tm); this.nextRot[tm] = this.t + R * (0.7 + 0.6 * this.rng()); } }
     if (this.training) this.heroTop = Math.max(this.heroTop || 0, len(this.hero.vx, this.hero.vy));
     this.gtPre(); if (this.hx >= 8) this.planTick();
@@ -1873,7 +1876,7 @@ window.RUT = window.RUT || {};
     const b = this.ball, o = b.owner; if (!o || this.phase === 'goal') return null;
     const s = this.sp, pen = !!this.penaltyKick, fk = s && s.kind === 'FREE KICK' && s.taker === o, cn = s && s.kind === 'CORNER' && s.taker === o;
     if (!pen && !fk && !cn && !o._runUp) return null;
-    const dir = this.teams[o.team].dir, gx = dir > 0 ? PITCH_W : 0; if (fk && !pen && Math.abs(gx - b.x) > 40) return null;
+    const dir = this.teams[o.team].dir, gx = dir > 0 ? PITCH_W : 0; if (fk && !pen && Math.abs(gx - b.x) >= 40) return this.hx >= 11 && this.ctlOf(o) ? { bx: b.x, by: b.y, gx, gy: PH2, pen: false, lng: true } : null;
     if (cn) return { bx: b.x, by: b.y, gx: gx - dir * 11, gy: PH2, pen: false, corner: true };
     if (o._runUp && !pen && !fk) return o._runUp.cam || null;
     return { bx: b.x, by: b.y, gx, gy: PH2, pen };
@@ -1920,9 +1923,11 @@ window.RUT = window.RUT || {};
     if (!s || s.taker !== p) return null;
     if (s.kind === 'CORNER') return { corner: true, dir, gx, cx: gx - dir * 10, cy: PH2 };
     if (s.kind === 'FREE KICK' && Math.abs(gx - b.x) < 40) return { corner: false, dir, gx, cx: gx, cy: PH2 };
+    if (s.kind === 'FREE KICK' && this.hx >= 11) return { corner: false, lng: true, dir, gx, cx: gx, cy: PH2 };      // v431: further out the same view, for a pass or a long ball
     return null;
   };
-  P.spTarget = function (m, c) { return m.corner ? { x: m.cx + (this.hx >= 5 ? m.dir * (0.55 - (c.spH == null ? 0.55 : c.spH)) * -9 : 0), y: m.cy + (c.spAim || 0) * 12 } : { x: m.gx, y: PH2 + (c.spAim || 0) * (GOAL_HALF - 0.55) }; };
+  P.spTarget = function (m, c) { if (m.lng) { const b = this.ball, a = Math.atan2(PH2 - b.y, m.gx - b.x) + (c.spAim || 0) * m.dir * 1.05, d = 14 + 40 * (c.spH == null ? 0.4 : c.spH); return { x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d }; }
+    return m.corner ? { x: m.cx + (this.hx >= 5 ? m.dir * (0.55 - (c.spH == null ? 0.55 : c.spH)) * -9 : 0), y: m.cy + (c.spAim || 0) * 12 } : { x: m.gx, y: PH2 + (c.spAim || 0) * (GOAL_HALF - 0.55) }; };
   /** v419: the strike of a direct free kick. pow = the bar, h = how high in the goal (0..1). Finds the lift that takes the ball to that height when it crosses the line. */
   P.fkSolve = function (p, pow, h, kn) {
     const b = this.ball, gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, d = len(gx - b.x, PH2 - b.y), z = 0.35 + (h == null ? 0.55 : h) * 2.75;
@@ -2162,11 +2167,16 @@ window.RUT = window.RUT || {};
     for (let i = 0; i < 9; i++) { const a = f(u, v), b = f(u + 0.05, v), c = f(u, v + 0.05), j1 = (b.x - a.x) / 0.05, j2 = (c.x - a.x) / 0.05, j3 = (b.y - a.y) / 0.05, j4 = (c.y - a.y) / 0.05, D = j1 * j4 - j2 * j3, ex = m.x - a.x, ey = m.y - a.y; if (Math.abs(D) < 1e-6 || a.x < -900) break; const du = clamp((ex * j4 - ey * j2) / D, -6, 6), dv = clamp((j1 * ey - j3 * ex) / D, -6, 6); u += du; v += dv; if (Math.abs(du) + Math.abs(dv) < 0.005) break; }
     return [u, v];
   };
+  /** v431: a free kick from far out: the aim [side, distance] whose spot on the grass lies closest to a point of the screen. */
+  P.lngAt = function (M, S) {
+    let a0 = 0, h0 = 0.5, da = 1.3, dh = 0.5; for (let k = 0; k < 4; k++) { let bd = 1e18, A = a0, H = h0; for (let i = -5; i <= 5; i++) for (let j = -4; j <= 4; j++) { const a = clamp(a0 + da * i / 5, -1.3, 1.3), h = clamp(h0 + dh * j / 4, 0, 1), T = this.spTarget(S, { spAim: a, spH: h }), q = this.proj(T.x, T.y, 0), d = q.x < -900 ? 1e17 : (q.x - M.x) ** 2 + (q.y - M.y) ** 2; if (d < bd) { bd = d; A = a; H = h; } } a0 = A; h0 = H; da *= 0.25; dh *= 0.3; } return [a0, h0];
+  };
   /** v419: the cursor as stick input, so that recordings and online matches need nothing new. null = the mouse is not in use. */
   P.mousePad = function (c) {
     const M = c && c.mouseP, p = c && c.controlled, b = this.ball, pr = this.proj; if (!M || !pr || !c.mouseK || !p) return null; const I = this.net ? this.net.cur : c.input; if (I.up || I.down || I.left || I.right) { if (!c.mBtn) c.mouseK = false; return null; }
     const S = this.spMode(p, c);
-    if (S) { let wa, wh; if (S.corner) { const q = this.underCursor(M, (x, y) => pr(x, y, 0), S.cx, S.cy); wa = (q[1] - S.cy) / 12; wh = 0.55 + (q[0] - S.cx) / (9 * S.dir); }
+    if (S) { let wa, wh; if (S.lng) { const w = c.lngW || this.lngAt(M, S); wa = w[0]; wh = w[1]; }
+      else if (S.corner) { const q = this.underCursor(M, (x, y) => pr(x, y, 0), S.cx, S.cy); wa = (q[1] - S.cy) / 12; wh = 0.55 + (q[0] - S.cx) / (9 * S.dir); }
       else { const q = this.underCursor(M, (y, z) => pr(S.gx, y, z), PH2, 1.2), H = GOAL_HALF - (S.pen ? 0.35 : 0.55); wa = (q[0] - PH2) / H; wh = (q[1] - (S.pen ? 0.25 : 0.35)) / 2.75; }
       const sg = Math.sign((S.cx - b.x) || S.dir) || 1, ax = clamp((clamp(wa, -1.3, 1.3) - (c.spAim || 0)) * 9, -1, 1) * sg, ay = -clamp((clamp(wh, 0, 1) - (c.spH == null ? 0.55 : c.spH)) * 9, -1, 1); return { x: Math.abs(ax) < 0.03 ? 0 : ax, y: Math.abs(ay) < 0.03 ? 0 : ay, sprint: false, m: 1 }; }
     if (this.penaltyKick && b.owner && b.owner.team !== c.team) { const g = pr(this.teams[c.team].dir > 0 ? 0 : PITCH_W, PH2, 1), d = M.x - g.x; return Math.abs(d) < 26 ? null : { x: d > 0 ? 1 : -1, y: 0, sprint: false, m: 1 }; }
@@ -4502,7 +4512,8 @@ window.RUT = window.RUT || {};
     else if (len(car.vx, car.vy) > 6 && (car.vx * (gx - car.x)) > 0 && Math.abs(car.x - PW2) < 30) this.card(def, 'yellow', 'stopping a fast break');
     if (box) { this.event('PENALTY! ' + def.name + ' fouls ' + car.name, 'penalty'); this.penalty(car.team); return; }
     // advantage: fouled team keeps clean possession and momentum → play on for 2.5s
-    if (this.ball.owner && this.ball.owner.team === car.team && this.ball.owner !== car) {
+    if (this.hx < 11 && this.ball.owner && this.ball.owner.team === car.team && this.ball.owner !== car) {      // v431 (JODIO): no more advantage: every foul stops play for a free kick or a penalty
+     
       this.advantage = { team: car.team, x: car.x, y: car.y, t: 2.5, startX: this.ball.x };
       this.say('ADVANTAGE!'); return;
     }
@@ -4594,10 +4605,27 @@ window.RUT = window.RUT || {};
     if (this.hx < 10 || !this.ctls[1 - team] || waited > 7) return false; const g = this.players.find(q => q.isGK && q.team !== team); if (!g) return false;
     if (g._penPick == null) { g._penAt = null; return true; } if (g._penAt == null) g._penAt = this.t; return this.t - g._penAt < 0.5;
   };
+  /** v431 (JODIO): the shootout inside the simulation, for online matches: both screens play the same kicks, each player strikes his own and guards against the other's. fk = free kicks. */
+  const SHO_FK = [[20, -5], [22, 7], [24, -10], [19, 9], [26, 0]];
+  P.shoStart = function (fk) {
+    const st = p => fk ? (p.card.sub.fkAccuracy || p.card.sub.freeKickAccuracy || p.card.sub.curve || 60) + (p.tr.has('fk') ? 12 : 0) : (p.card.sub.penalties || 50) + (p.tr.has('pen') ? 25 : 0);
+    this._sho = { fk: !!fk, takers: [0, 1].map(t => this.players.filter(p => p.team === t && !p.isGK).sort((a, b) => st(b) - st(a) || a.slot - b.slot)), gks: [0, 1].map(t => this.players.find(p => p.team === t && p.isGK)), sc: [0, 0], kicks: [[], []], n: 0, wait: 3, now: -1, msg: fk ? 'FREE-KICK SHOOTOUT' : 'PENALTY SHOOTOUT', end: false, keep: { t: this.t, dir: this.teams.map(t => t.dir) } };
+    this.half = Math.max(2, this.half); this.over = false; this.phase = 'pens'; this.penaltyKick = false; this.sp = null; this.ball.owner = null; this.ball.shot = null;
+  };
+  P.shoStep = function (dt) {
+    const H = this._sho; H.wait -= dt; if (H.wait > 0) return;
+    if (H.end) { this.t = H.keep.t; this.teams.forEach((t, i) => { t.dir = H.keep.dir[i]; }); this.pens = { sc: H.sc, kicks: H.kicks }; this.event('PENALTIES ' + H.sc.join('-'), 'pens'); this.finish(); return; }
+    const t = H.n % 2, r = H.n >> 1, k = H.takers[t][r % H.takers[t].length], f = SHO_FK[r % 5]; H.now = t; H.k = k; H.msg = '';
+    this.soKick(k, H.gks[1 - t], res => {
+      this.over = false; const g = res === 'goal'; H.kicks[t].push(g); if (g) H.sc[t]++; H.n++; H.now = -1; H.wait = 0.5; H.msg = g ? 'GOAL!' : res === 'saved' ? 'SAVED!' : res === 'blocked' ? 'BLOCKED!' : 'MISSED!';
+      const left = n => Math.max(0, 5 - n), a = H.kicks[0].length, b = H.kicks[1].length;
+      if (r < 5 && (H.sc[0] + left(a) < H.sc[1] || H.sc[1] + left(b) < H.sc[0]) || t === 1 && r >= 4 && H.sc[0] !== H.sc[1] || H.n >= 60) { H.end = true; H.wait = 2; if (H.sc[0] === H.sc[1]) H.sc[this.rng() < 0.5 ? 0 : 1]++; H.msg = this.teams[H.sc[0] > H.sc[1] ? 0 : 1].name + ' WIN ' + Math.max(...H.sc) + ' - ' + Math.min(...H.sc); }
+    }, H.fk ? { d: f[0], y: f[1] } : null);
+  };
   P.soStep = function (dt) {
     const S = this._so, b = this.ball; S.t += dt; this.soT = (this.soT || 0) + dt; this.runUpTick(dt); this.effects.forEach(e => { e.t += dt; }); this.effects = this.effects.filter(e => e.t < e.life); if (!this.headless) this.stepNets(dt); if (this.netHit) this.netHit.t += dt;
     const t0 = this.t; this.t += dt; this.players.forEach(p => { for (const k in p.cool) if (p.cool[k] > 0) p.cool[k] -= dt; });
-    const c = this.ctls[S.taker.team]; if (c) { c.controlled = S.taker; if (b.owner === S.taker) { if (S.t > 0.6) this.humanThink(S.taker, dt, c); } } else if (b.owner === S.taker && !S.taker._runUp && S.t > (S.fk ? 2.6 : 1.7) && !(!S.fk && this.penWait(S.taker.team, S.t))) { if (S.fk) this.fkShoot(S.taker, this.rng() < 0.8 ? 'curl' : 'low'); else this.shoot(S.taker, 0, 0.7); }
+    const c = this.ctls[S.taker.team]; if (c) { c.controlled = S.taker; if (b.owner === S.taker) { if (S.t > 0.6) this.humanThink(S.taker, dt, c); if (this._sho && S.t > 14 && b.owner === S.taker && !S.taker._runUp) { if (S.fk) this.fkShoot(S.taker, 'curl'); else this.shoot(S.taker, 0, 0.7); } } } else if (b.owner === S.taker && !S.taker._runUp && S.t > (S.fk ? 2.6 : 1.7) && !(!S.fk && this.penWait(S.taker.team, S.t))) { if (S.fk) this.fkShoot(S.taker, this.rng() < 0.8 ? 'curl' : 'low'); else this.shoot(S.taker, 0, 0.7); }
     if (S.fk && this.sp) this.sp.t += dt;
     if (c && S.hit) c.hold = c.queued = null; this.gkThink(S.gk, dt); if (b.owner === S.gk || this.hx >= 10 && S.hit && !S.gk.dive && (S.res || !b.shot || b.shot.beat)) S.gk.tx = S.gk.ty = 0; this.integratePlayers(dt, false);
     if (b.owner !== S.taker && !S.hit) { S.hit = S.t; S.sh = b.shot; if (S.fk) { this.fkWall = { players: S.wall, until: this.t + 2.2, jump: this.rng() < 0.6, t0: this.t }; if (this.fkWall.jump) S.wall.forEach(p => { p.cool.head = 0.5; }); this.sp = null; } }
@@ -4626,6 +4654,7 @@ window.RUT = window.RUT || {};
 
   P.finish = function () {
     if (this.cfg.knockout && this.score[0] === this.score[1] && !this.pens) {
+      if (this.net && this.hx >= 11 && !this._sho) { this.shoStart(false); return; }      // v431: online ties are kicked by both players
       const penEv = () => this.event('PENALTIES ' + this.pens.sc.join('-') + ' ' + this.pens.kicks.map(k => k.map(x => (x ? 'O' : 'X')).join('')).join(' / '), 'pens');
       if (this.cfg.penAsk && !this._penAsked) {          // v136: the human takes the shootout kicks (or picks the keeper's dive); main.js shows the kick screen, then hands the result back
         this._penAsked = true; this.over = true; this.phase = 'pens';
@@ -4796,7 +4825,7 @@ window.RUT = window.RUT || {};
   P.endDir = function () { const t = this.net ? this.net.me : this.human != null && this.human >= 0 ? this.human : 0; return this.teams[t] ? this.teams[t].dir : 1; };
   /** v419: should this player's stick be turned for the end-to-end camera? +1 / -1 = the way he looks, 0 = no. Free-kick, penalty and shot aiming already think in screen directions. */
   P.stickDir = function (c) {
-    if (this.camMode !== 'end' || !c || !this._u3 || this._u3Fail || this.gfx !== '3d') return 0; const p = c.controlled, b = this.ball;
+    if (this._so || this.net && this.penaltyKick || this.camMode !== 'end' || !c || !this._u3 || this._u3Fail || this.gfx !== '3d') return 0; const p = c.controlled, b = this.ball;
     if (p && b.owner === p && (c.hold === 'shoot' || this.penaltyKick || this.spMode(p, c))) return 0; return this.endDir();
   };
   /** v420: 0..1, how far the camera has moved in on the ball: quickly in when a shot is struck, gently out again when it is over. Drawing only. */
@@ -4828,8 +4857,9 @@ window.RUT = window.RUT || {};
       const draw3D = !lowGPU || cameraMoved || this.phase === 'replay' || this.spCamera() || this._spK || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
-      const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera();      // v419: the set-piece camera stays with the strike for a moment before it lets go
-      if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
+      const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera(); if (spc && spc.lng) { const o9 = this.ball.owner, c9 = o9 && this.ctlOf(o9), m9 = o9 && this.spMode(o9, c9); if (this.net && c9 !== this.ctls[this.net.me]) spc = null; else if (m9) { const T9 = this.spTarget(m9, { spAim: (c9.spAim || 0) * 0.5, spH: c9.spH });      // the camera turns half as far as the aim, so the cursor settles
+        spc.gx = T9.x; spc.gy = T9.y; this._lngT = T9; } else if (this._lngT) { spc.gx = this._lngT.x; spc.gy = this._lngT.y; } }      // v419: the set-piece camera stays with the strike for a moment before it lets go
+      if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: spc.lng ? 0 : cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
       else if (this._spK && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
       U.frame(this, { w: GW, h: GH, mode: this.camMode, endDir: this.endDir(), cine, zoom: this.shotZoom(dt), camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: spc });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
@@ -5993,6 +6023,15 @@ void main(){
       [['\u25C0 LEFT', -1], ['STAY', 0], ['RIGHT \u25B6', 1]].forEach(([l, v], i) => { const X = x + 5 + i * 63, on = pk === v; ctx.fillStyle = on ? '#5fe39a' : 'rgba(255,255,255,.12)'; ctx.fillRect(X, y0 + 13, 60, 11); this.fcText(ctx, l, X + 30, y0 + 19, on ? '#06122a' : '#fff', 'center', 7, 800); });
       this.fcText(ctx, 'YOUR KEEPER: PICK A SIDE BEFORE HE STRIKES IT', x + W / 2, y0 + 7, '#ffffff', 'center', 7, 800); this.fcText(ctx, this.touchUI ? 'PUSH THE STICK' : 'MOUSE OR  A  LEFT      W / S  STAY      D  RIGHT', x + W / 2, y0 + 28.5, 'rgba(255,255,255,.75)', 'center', 6, 700); ctx.restore();
     }
+    if (!this.penaltyKick && sp && sp.kind === 'FREE KICK' && sp.taker && b.owner === sp.taker && this.phase === 'play' && this.ctlOf(sp.taker) && (!this.net || this.ctlOf(sp.taker) === this.ctls[this.net.me])) {      // v431: a free kick from further out: who the ball will find, and the same panel
+      const p = sp.taker, c = this.ctlOf(p), M = this.spMode(p, c);
+      if (M && M.lng) {
+        const lob = !c.hold || c.hold === 'lob', pow = c.hold ? 0.25 + 0.75 * (c.charge || 0) : null; let q = null; try { q = this.pickTarget(p, p.fx, p.fy, c.hold === 'through', pow == null ? clamp((c.spH == null ? 0.4 : c.spH) * 0.5, 0.1, 1) : pow, lob); } catch (e) { q = null; }
+        if (q && q.x != null) { const d = Math.hypot(q.x - b.x, q.y - b.y); ctx.save(); ctx.setLineDash([3, 2]); ctx.beginPath(); for (let i = 0; i <= 28; i++) { const u = i / 28, s = proj(b.x + (q.x - b.x) * u, b.y + (q.y - b.y) * u, lob ? Math.sin(u * Math.PI) * (2 + d * 0.13) : 0.1); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); } ctx.strokeStyle = 'rgba(95,240,170,.95)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+          ring(q.x, q.y, 1.6 + 0.25 * Math.sin(this.t * 6), 'rgba(95,240,170,.95)', 1.5); const s1 = proj(q.x, q.y, 0); this.fcText(ctx, q.card.name.split(' ').pop().toUpperCase(), s1.x, s1.y + 9, '#5fe39a', 'center', 7.5, 800); }
+        this.spPanel(ctx, p, c, c.hold === 'pass' ? 'PASS' : c.hold === 'through' ? 'THROUGH BALL' : 'LONG BALL', 'FREE KICK', Math.round(Math.hypot(M.gx - b.x, PH2 - b.y)) + ' M', p.card.sub.longPassing || 70, this.touchUI ? 'STICK OR DRAG  AIM      PASS      THROUGH      HOLD LONG BALL' : 'MOUSE / W A S D  AIM      CLICK / X  LONG BALL      Z  PASS      C  THROUGH');
+      }
+    }
     // v181 (JODIO: "copy FC27 corners"): at your corner, the delivery arc to the man it will find and a pulsing landing zone, with the delivery type
     if (sp && sp.kind === 'CORNER' && sp.taker && this.ctlOf(sp.taker) && b.owner === sp.taker) {
       const p = sp.taker, c = this.ctlOf(p), pow = c && c.hold ? 0.3 + 0.7 * (c.charge || 0) : 0.8, dir = this.teams[p.team].dir;
@@ -6011,11 +6050,11 @@ void main(){
     }
   };
   /** v419: the panel under a free kick or corner: who takes it, the kind of strike, the power bar and the buttons. */
-  P.spPanel = function (ctx, p, c, kind, title, dist, stat) {
+  P.spPanel = function (ctx, p, c, kind, title, dist, stat, hint) {
     const W = 262, H = 33, x = Math.round(VIEW_W / 2 - W / 2), y = VIEW_H - H - 9, nm = p.card.name.split(' ').pop().toUpperCase(), pw = c.hold ? c.charge || 0 : 0, sk = (X, Y, w, h, c0) => { ctx.fillStyle = c0; ctx.beginPath(); ctx.moveTo(X + 5, Y); ctx.lineTo(X + w, Y); ctx.lineTo(X + w - 5, Y + h); ctx.lineTo(X, Y + h); ctx.fill(); };
     ctx.save(); sk(x, y, W, H, 'rgba(7,11,34,.84)'); sk(x, y, 68, 11, '#5fe39a'); this.fcText(ctx, title + (dist ? ' ' + dist : ''), x + 34, y + 5.8, '#06122a', 'center', 7, 800); this.fcText(ctx, nm + '  ' + Math.round(stat), x + 75, y + 5.8, '#ffffff', 'left', 7.5, 800); this.fcText(ctx, kind, x + W - 9, y + 5.8, '#ffe15a', 'right', 7.5, 800);
     sk(x + 7, y + 14, W - 14, 6, 'rgba(255,255,255,.16)'); if (pw > 0) { const g = ctx.createLinearGradient(x, 0, x + W, 0); g.addColorStop(0, '#5fe39a'); g.addColorStop(0.68, '#ffe15a'); g.addColorStop(0.94, '#ff4d5e'); sk(x + 7, y + 14, Math.max(7, (W - 14) * pw), 6, g); } ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x + 7 + (W - 14) * 0.62, y + 13, 1, 8);
-    if (title === 'PENALTY') this.fcText(ctx, this.touchUI ? (this._so ? 'STICK  AIM      HOLD SHOOT, LET GO ON THE SMALL RING' : 'STICK  AIM      HOLD SHOOT, LET GO ON THE SMALL RING      THROUGH  PANENKA') : 'MOUSE / W A S D  AIM      HOLD CLICK / X, LET GO ON THE SMALL RING      C  PANENKA', x + W / 2, y + 26.5, 'rgba(255,255,255,.78)', 'center', 6, 700); else this.fcText(ctx, this.touchUI ? 'STICK  AIM      HOLD ' + (title === 'CORNER' ? 'SHOOT  CROSS' : 'SHOOT  POWER') + '      THROUGH  CURL      PASS  KNUCKLE' : 'MOUSE / W A S D  AIM      HOLD CLICK / X  ' + (title === 'CORNER' ? 'CROSS' : 'POWER') + '      C  CURL      Z  KNUCKLE', x + W / 2, y + 26.5, 'rgba(255,255,255,.78)', 'center', 6, 700); ctx.restore();
+    if (hint) this.fcText(ctx, hint, x + W / 2, y + 26.5, 'rgba(255,255,255,.78)', 'center', 6, 700); else if (title === 'PENALTY') this.fcText(ctx, this.touchUI ? (this._so ? 'STICK  AIM      HOLD SHOOT, LET GO ON THE SMALL RING' : 'STICK  AIM      HOLD SHOOT, LET GO ON THE SMALL RING      THROUGH  PANENKA') : 'MOUSE / W A S D  AIM      HOLD CLICK / X, LET GO ON THE SMALL RING      C  PANENKA', x + W / 2, y + 26.5, 'rgba(255,255,255,.78)', 'center', 6, 700); else this.fcText(ctx, this.touchUI ? (title === 'CORNER' ? 'STICK' : 'DRAG') + '  AIM      HOLD ' + (title === 'CORNER' ? 'SHOOT  CROSS' : 'SHOOT  POWER') + '      THROUGH  CURL      PASS  KNUCKLE' : 'MOUSE / W A S D  AIM      HOLD CLICK / X  ' + (title === 'CORNER' ? 'CROSS' : 'POWER') + '      C  CURL      Z  KNUCKLE', x + W / 2, y + 26.5, 'rgba(255,255,255,.78)', 'center', 6, 700); ctx.restore();
   };
   /** v167: a live FC-style match rating (6.0 start) from what he has done so far. */
   P.liveRating = function (p) {
@@ -6226,12 +6265,12 @@ void main(){
     if (c.strike) { if (down && a === 'shoot' && c.strike.press == null) c.strike.press = c.strike.t; return; }   // the timing press
     if (down && a === 'shoot' && c.grace > 0) return;
     const spm = onBall && this.spMode(c.controlled, c);
-    if (spm && (a === 'pass' || a === 'through')) {                                 // v187: Z = knuckleball on / off, C = curl inward / outward
+    if (spm && !spm.lng && (a === 'pass' || a === 'through')) {                                 // v187: Z = knuckleball on / off, C = curl inward / outward
       if (down) { if (spm.pen) { if (a === 'through') c.spCurve = (c.spCurve || 1) > 0 ? -1 : 1; } else if (a === 'pass') c.spKnuckle = !c.spKnuckle; else { c.spCurve = (c.spCurve || 1) > 0 ? -1 : 1; c.spKnuckle = false; } }
       return;
     }
-    if (spm && spm.corner && a === 'shoot') {                                        // X delivers the corner: a lofted ball to the man nearest the aim
-      if (down) { c.hold = 'lob'; c.charge = 0; } else if (c.hold === 'lob') { c.hold = null; c.power = Math.max(0.55, c.charge); c.queued = 'lob'; }
+    if (spm && (spm.corner || spm.lng) && a === 'shoot') {                                        // X delivers the corner: a lofted ball to the man nearest the aim
+      if (down) { c.hold = 'lob'; c.charge = 0; } else if (c.hold === 'lob') { c.hold = null; c.power = Math.max(spm.lng ? 0.25 : 0.55, c.charge); c.queued = 'lob'; }
       return;
     }
     if (down && onBall && c.hold === 'shoot' && (a === 'lob' || a === 'through')) { c.mod = c.mod || {}; c.mod[a] = true; return; }
@@ -6276,9 +6315,11 @@ void main(){
     const n = this.net = Object.assign({ D: 8, tick: 0, frames: [{}, {}], acts: [], cur: { up: 0, down: 0, left: 0, right: 0, sprint: 0 }, pad: null, rx: [-1, -1], peerAck: -1,
       hashes: {}, theirHash: {}, desync: false, stall: 0, lastRx: performance.now(), sentAt: 0,
       fill: 0, ahead: 0, low: 99, lowT: 0, theirLow: null, okT: 0, fix: null, snaps: {}, fixes: 0 }, net);   // v416: fill = my last scheduled tick, ahead = ticks I run in front of the other side, low = the thinnest their inputs' buffer got lately
+    if (this.tempo > 1) n.D = Math.round(n.D * this.tempo);      // v431: faster ticks, the same delay in milliseconds
     this.ctls.forEach((c, i) => { if (c) c.keys = i === n.me ? 'all' : 'none'; });
     for (let k = 0; k < n.D; k++) { n.frames[0][k] = 0; n.frames[1][k] = 0; }
-    n.rx = [n.D - 1, n.D - 1]; n.fill = n.D - 1; this.speed = 1; this.paused = false;
+    n.rx = [n.D - 1, n.D - 1]; this.human = n.me;      // v431: on the joining player's screen "my player" is his own, not the host's (phone buttons, name plates)
+    n.fill = n.D - 1; this.speed = 1; this.paused = false;
   };
   P.netIn = function (a, down) {
     const n = this.net; if (!n) return;
@@ -6351,8 +6392,8 @@ void main(){
     const buf = n.rx[1 - n.me] - n.tick;                                                            // their inputs that are already here, in ticks
     // pace: whoever is in front eases off, whoever is behind picks up, never by more than 6%, which nobody can see. A long hiccup is caught up at up to 2x.
     let rate = 1 - clamp(n.ahead * 0.012, -0.06, 0.06); if (n.ahead < -10) rate = Math.min(2, 1 + (-n.ahead - 6) * 0.05); else if (buf <= 0) rate *= 0.9; n.rate = rate;
-    n.acc = Math.min(n.acc + dt * rate, step * 6); let did = 0;
-    while (n.acc >= step && did < 6 && !this.over) { if (n.acc < step * 2 || did === 5) this.lerpSave(); if (!this.netStep(step)) { n.acc = Math.min(n.acc, step * 1.5); break; } n.acc -= step; did++; }
+    n.acc = Math.min(n.acc + dt * rate * this.tempo, step * 8); let did = 0;
+    while (n.acc >= step && did < 8 && !this.over) { if (n.acc < step * 2 || did === 7) this.lerpSave(); if (!this.netStep(step)) { n.acc = Math.min(n.acc, step * 1.5); break; } n.acc -= step; did++; }
     // the input delay follows the link: thin buffer on their side = schedule a little earlier; comfortably full for a while = give the time back
     n.lowT += dt; if (n.lowT > 1) { n.lowT = 0; n.myLow = n.low; n.low = 99; if (n.theirLow != null) { if (n.theirLow < 1 && n.D < (n.maxD || 30)) { n.D += n.theirLow < 0 ? 2 : 1; n.okT = 0; } else if (n.theirLow > 3) { if (++n.okT >= 4 && n.D > (n.minD || 3)) { n.D--; n.okT = 2; } } else n.okT = 0; n.theirLow = null; } }
     return n.stall > 0 ? 1 : clamp(n.acc / step, 0, 1);
@@ -6381,7 +6422,7 @@ void main(){
     }
     if (Number.isInteger(msg.a) && msg.a <= n.fill) n.peerAck = Math.max(n.peerAck, msg.a);
     if (Number.isInteger(msg.m)) n.theirLow = n.theirLow == null ? msg.m : Math.min(n.theirLow, msg.m);
-    if (Number.isInteger(msg.t) && msg.t >= (n.peerTick || 0) && msg.t < n.tick + 6000) { n.peerTick = msg.t; const lag = clamp((n.rtt ? n.rtt() : 60) || 60, 0, 1500) / 2 / 16.667, a = n.tick - (msg.t + lag); n.ahead += (clamp(a, -60, 60) - n.ahead) * (Math.abs(a - n.ahead) > 20 ? 0.5 : 0.12); }
+    if (Number.isInteger(msg.t) && msg.t >= (n.peerTick || 0) && msg.t < n.tick + 6000) { n.peerTick = msg.t; const lag = clamp((n.rtt ? n.rtt() : 60) || 60, 0, 1500) / 2 / 16.667 * this.tempo, a = n.tick - (msg.t + lag); n.ahead += (clamp(a, -60, 60) - n.ahead) * (Math.abs(a - n.ahead) > 20 ? 0.5 : 0.12); }
     if (msg.S && n.me === 1 && Number.isInteger(msg.S.at) && msg.S.st && Array.isArray(msg.S.st.p)) n.snaps[msg.S.at] = msg.S.st;
     if (Array.isArray(msg.h) && msg.h.length === 2) { n.theirHash[msg.h[0]] = msg.h[1]; this.netCheck(msg.h[0]); }
   };

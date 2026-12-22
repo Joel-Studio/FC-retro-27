@@ -13,10 +13,12 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const PHYSICS_VERSION = 13;   // v416: the neural brain, device-independent maths, adaptive input delay
+  const PHYSICS_VERSION = 14;   // v416: the neural brain, device-independent maths, adaptive input delay
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
   const FACE = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];
+  const cleanGm = v => (['rush', 'pens', 'fk'].includes(v) ? v : '11');      // v431: the kind of Rivals match
+  const qRoom = m => (/^(duel|champs|rivals(-(rush|pens|fk))?)$/.test(m) ? m : 'club');
   const str = (v, n, d) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').slice(0, n) : d);
   const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
 
@@ -221,7 +223,7 @@
       if (this.theirs.length < 11) return;                      // not ready: no ack, the host keeps asking
       this.emit({ k: 'ack', a: n });
       if (this.seen.has(key)) return; this.seen.add(key);
-      this.begin({ delay: num(d.delay, 4, 30, 8), seed: num(d.seed, 1, 2e9, 1), half: num(d.half, 20, 600, 90), pitch: d.pitch === 'colossal' ? 'colossal' : 'huge', brain: d.brain === 'ultra' ? 'ultra' : 'std', phys: cleanPhys(d.phys), duel: !!this.o.duel && !!d.duel, styles: [str(d.styles && d.styles[0], 20, 'balanced'), str(d.styles && d.styles[1], 20, 'balanced')] });
+      this.begin({ delay: num(d.delay, 4, 30, 8), seed: num(d.seed, 1, 2e9, 1), half: num(d.half, 20, 600, 90), pitch: d.pitch === 'colossal' ? 'colossal' : 'huge', brain: d.brain === 'ultra' ? 'ultra' : 'std', phys: cleanPhys(d.phys), duel: !!this.o.duel && !!d.duel, styles: [str(d.styles && d.styles[0], 20, 'balanced'), str(d.styles && d.styles[1], 20, 'balanced')], gm: cleanGm(d.gm) });
       return;
     }
     this.emit({ k: 'ack', a: n });
@@ -242,13 +244,13 @@
     if (this.linkOpen() && (this.rttN || 0) < 4 && !(this.rttWait > 12)) { this.rttWait = (this.rttWait || 0) + 1; setTimeout(() => { if (!this.closed) this.sendStart(); }, 200); return; }
     this.startSent = true;
     c.delay = this.inputDelay();                                  // fewer stalls on slow links: sized from the measured round trip
-    this.startN = this.rel('start', { physicsVersion: PHYSICS_VERSION, delay: c.delay, seed: c.seed, half: c.half, pitch: c.pitch === 'colossal' ? 'colossal' : 'huge', brain: c.brain, phys: cleanPhys(c.phys), duel: !!c.duel, styles: c.styles });
+    this.startN = this.rel('start', { physicsVersion: PHYSICS_VERSION, delay: c.delay, seed: c.seed, half: c.half, pitch: c.pitch === 'colossal' ? 'colossal' : 'huge', brain: c.brain, phys: cleanPhys(c.phys), duel: !!c.duel, styles: c.styles, gm: c.gm });
     const wait = setInterval(() => { if (this.closed) { clearInterval(wait); return; } if (!this.pending.has(this.startN)) { clearInterval(wait); this.begin(c); } }, 100);   // the guest acknowledged: both go
   };
   S.begin = function (c) {
     this.state = 'playing'; this.rm = null;
     const host = this.role === 'host', mine = this.mine, theirs = this.theirs;
-    this.o.onEvent({ type: 'start', cfg: { delay: num(c.delay, 4, 30, 8), seed: c.seed, half: c.half, pitch: c.pitch === 'colossal' ? 'colossal' : 'huge', brain: c.brain, phys: cleanPhys(c.phys), duel: !!c.duel, styles: c.styles, me: host ? 0 : 1,
+    this.o.onEvent({ type: 'start', cfg: { delay: num(c.delay, 4, 30, 8), seed: c.seed, half: c.half, pitch: c.pitch === 'colossal' ? 'colossal' : 'huge', brain: c.brain, phys: cleanPhys(c.phys), duel: !!c.duel, styles: c.styles, gm: cleanGm(c.gm), me: host ? 0 : 1,
       home: { name: host ? this.club : this.theirClub, cards: host ? mine : theirs }, away: { name: host ? this.theirClub : this.club, cards: host ? theirs : mine } } });
   };
   /** Input delay in 60 Hz ticks, from the measured round trip: half of it plus twice the jitter and a small margin (v293: 3 ticks = 50 ms is the floor on direct links, 6 on the relay). */
@@ -552,7 +554,7 @@
     return true;
   };
   Quick.prototype.loop = async function () {
-    const base = 'rutq1-' + (['duel', 'rivals', 'champs'].includes(this.o.mode) ? this.o.mode : 'club') + (this.o.region ? '-' + this.o.region : '') + '-';   // v207: Rivals and Champions have their own queues on the website too
+    const base = 'rutq1-' + qRoom(this.o.mode) + (this.o.region ? '-' + this.o.region : '') + '-';   // v207: Rivals and Champions have their own queues on the website too
     while (!this.closed && !this.done) {
       // v209 fix: a slot held by a player who froze or left without closing (a phone put to sleep, a killed tab) stays taken on the broker for a while.
       // Everyone used to keep retrying that dead slot, so two real players who did not start at the same moment never met. Dead slots are now skipped for 30 s.
@@ -632,15 +634,15 @@
     let room = null;
     try { room = window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
     if (!room && dbRooms.ok()) {                                                   // v234: the database relay first (plain HTTPS, can't be blocked)
-      try { this.q = await dbRooms.join('rut-q1-' + (['duel', 'rivals', 'champs'].includes(this.o.mode) ? this.o.mode : 'club') + (this.o.region ? '-' + this.o.region : '')); this.relay = true; } catch (e) { this.q = null; }
+      try { this.q = await dbRooms.join('rut-q1-' + qRoom(this.o.mode) + (this.o.region ? '-' + this.o.region : '')); this.relay = true; } catch (e) { this.q = null; }
       if (this.q) return this.queueOn();
     }
     if (!room && relayClient()) {                                                  // v209: websites queue on the relay (works on every network); PeerJS only if it can't be reached
-      try { this.q = await relayRooms.join('rut-q1-' + (['duel', 'rivals', 'champs'].includes(this.o.mode) ? this.o.mode : 'club') + (this.o.region ? '-' + this.o.region : '')); this.relay = true; } catch (e) { this.q = null; }
+      try { this.q = await relayRooms.join('rut-q1-' + qRoom(this.o.mode) + (this.o.region ? '-' + this.o.region : '')); this.relay = true; } catch (e) { this.q = null; }
       if (this.q) return this.queueOn();
     }
     if (!room) { if (havePeer()) return this.startPeer(); this.o.onFail('Quick match could not start: the connection library did not load. Reload the page, or use a Direct connection below, which needs no account.'); return false; }
-    try { this.q = await room.join('rut-q1-' + (['duel', 'rivals', 'champs'].includes(this.o.mode) ? this.o.mode : 'club') + (this.o.region ? '-' + this.o.region : '')); } catch (e) { this.o.onFail('Could not join the matchmaking room (' + ((e && e.code) || 'error') + '). Make sure the artifact is shared with you at Contributor level or higher.'); return false; }
+    try { this.q = await room.join('rut-q1-' + qRoom(this.o.mode) + (this.o.region ? '-' + this.o.region : '')); } catch (e) { this.o.onFail('Could not join the matchmaking room (' + ((e && e.code) || 'error') + '). Make sure the artifact is shared with you at Contributor level or higher.'); return false; }
     return this.queueOn();
   };
   Q.queueOn = function () {
