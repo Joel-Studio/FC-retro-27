@@ -132,5 +132,19 @@
 .so-on .ef-long, .so-on .ef-skill, .so-on .ef-dash, .so-on .ef-act[data-mode="def"] { opacity: 0; pointer-events: none; }
 /* v426: penalties on a phone: only SHOOT when you kick, only LEFT / STAY / RIGHT when you are in goal */
 .so-pens .ef-thru, .so-pens .ef-pass { opacity: 0; pointer-events: none; }
-.so-keep .tc { visibility: hidden; } .so-pick { position: absolute; z-index: 8; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(460px, 92vw); font-family: Barlow, system-ui, sans-serif; }
+.so-pick { position: absolute; z-index: 8; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(460px, 92vw); font-family: Barlow, system-ui, sans-serif; }
 .so-pick button { min-height: 64px; font: 800 18px Barlow, system-ui, sans-serif; color: #fff; background: rgba(8,13,38,.78); border: 2px solid rgba(255,255,255,.55); border-radius: 14px; touch-action: manipulation; } .so-pick button.on { color: #05061a; background: #5fe39a; border-color: #fff; }
+
+/* v430: choose first, then shoot (phones) */
+.pt { position: absolute; inset: 0; z-index: 8; pointer-events: none; font-family: Barlow, system-ui, sans-serif; } .pt button { pointer-events: auto; touch-action: none; }
+.pt-goal { position: absolute; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 3px; }
+.pt-goal button { position: relative; padding: 0; background: rgba(77,238,255,.2); border: 2px solid rgba(255,255,255,.75); border-radius: 6px; } .pt-goal button::before { content: ''; position: absolute; inset: -5px; } .pt-goal button[data-r="0"]::before { top: -40px; } .pt-goal button[data-r="1"]::before { bottom: -40px; } .pt-goal button[data-q="0"]::before { left: -40px; } .pt-goal button[data-q="2"]::before { right: -40px; }
+.pt-goal button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff; } .pt-goal button.on { background: rgba(255,228,92,.45); border-color: #ffe45c; } .pt-goal button.on::after { background: #ffe45c; box-shadow: 0 0 0 5px rgba(255,228,92,.4); }
+.pt-ready .pt-goal button:not(.on) { background: none; border-color: rgba(255,255,255,.25); } .pt-ready .pt-goal button:not(.on)::after { opacity: .4; }
+.pt-h { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 18px; white-space: nowrap; font-size: 17px; font-weight: 800; color: #05061a; background: #ffe45c; border-radius: 999px; } .pt-keep .pt .pt-h { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); }
+.pt-on .tc-zone, .pt-on .tc-home, .pt-on .tc-stick, .pt-on .ef-dash, .pt-on .ef-skill, .pt-on .ef-long, .pt-pick .ef-act, .pt-keep .tc { opacity: 0 !important; pointer-events: none !important; } .pt-pick .ef-act *, .pt-keep .tc * { pointer-events: none !important; }
+.pt-on:not(.so-fk) .ef-thru, .pt-on:not(.so-fk) .ef-pass { opacity: 0; pointer-events: none; } .pt-ready .ef-shot { animation: ptGo .7s ease-in-out infinite alternate; } @keyframes ptGo { to { transform: scale(1.1); } }
+.pt.fk.pt-kick .pt-h { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); }
+@media (orientation: portrait) { .so-bar { top: calc(max(6px, env(safe-area-inset-top)) + 42px); } .so-t { padding: 4px 8px; gap: 6px; } .so-t b { font-size: 12px; max-width: 21vw; } .so-t i { width: 8px; height: 8px; } .so-t em { font-size: 17px; } .so-m { font-size: 15px; padding: 3px 12px; }
+  .pt .pt-h, .pt.fk.pt-kick .pt-h, .pt-keep .pt .pt-h { bottom: auto; top: 54%; } }
+.pt-goal[hidden] { display: none; } .so-on .tc-zone, .so-on .tc-home, .so-on .tc-stick, .match-wrap.touch.so-on .tc-rot { opacity: 0 !important; pointer-events: none !important; } .so-on:not(.pt-ready) .ef-act { opacity: 0; pointer-events: none; } .so-on:not(.pt-ready) .ef-act * { pointer-events: none !important; }

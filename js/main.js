@@ -1798,8 +1798,8 @@ bringClub(t); }, true);
     const st = D(), L = LG().cur(), tm = L.teams[i]; if (!tm || L.me[i] || L.done || i !== LG().next()) return;
     const home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = LG().opponent(i), styles = [myTac(), tm.tac];
     const code = D().league.code;
-    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'league', code }, coins: r => LG().payout(r.score[0], r.score[1]), after: r => {
-      const o = LG().record(i, r.score[0], r.score[1]); if (!o || !o.finished) return '';
+    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'league', code }, coins: r => LG().payout(...penScore(r)), after: r => {
+      const o = LG().record(i, ...penScore(r)); if (!o || !o.finished) return '';
       if (o.up) RUT.Quests.event('promo', { code });
       const unlock = code === 'A1' && !D().league.a1note ? (D().league.a1note = 1, '<p class="gold">League A1 finished: the Top 5 Leagues are unlocked! Open League → Top 5 Leagues.</p>') : '';
       return `<p class="${o.up ? 'good' : 'bad'}">Season over: ${o.rank}${o.rank === 1 ? 'st' : o.rank === 2 ? 'nd' : o.rank === 3 ? 'rd' : 'th'} place${o.up ? ' - you go up!' : '.'} Open League to continue.</p>${unlock}`; } });
@@ -1814,16 +1814,16 @@ bringClub(t); }, true);
   /* v201 (JODIO): Top 5 Champions League tab and the Ballon d'Or gallery */
   function uclHTML() {
     const C = T5().ucl, U = C.get(), K = C.UCL, ready = D().squad.slots.every(Boolean), fmtS = st => C.STAGE_NAME[st] || st;
-    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (8 matches against 2 clubs from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final (one match, a draw goes to penalties). ${K.half} s halves on the biggest pitch, at most ${K.perDay} of your matches a day, and the clubs play 50% smarter than in the leagues. Wins pay ${fmt(K.win)}, draws ${fmt(K.draw)}, goals ${fmt(K.goal)}; reaching each round pays more, up to ${fmt(K.stage.win)} for the trophy.</p>`;
+    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (8 matches against 2 clubs from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final (one match, a draw goes to penalties). ${K.half} s halves on the biggest pitch, no daily limit, and the clubs play 50% smarter than in the leagues. Wins pay ${fmt(K.win)}, draws ${fmt(K.draw)}, goals ${fmt(K.goal)}; reaching each round pays more, up to ${fmt(K.stage.win)} for the trophy.</p>`;
     if (!U) return `<div class="px"><h3>Champions League</h3>${head}<p class="gold" style="font-size:8px">Titles: ${T5().root().uclTitles || 0}</p><button class="btn y" data-act="ucl-start">Enter the Champions League</button></div>`;
-    const nx = C.next(), left = U.day.d === new Date().toISOString().slice(0, 10) ? K.perDay - U.day.n : K.perDay, rows = C.table();
+    const nx = C.next(), left = 1, rows = C.table();
     const tbl = `<table class="lg"><tr><th>#</th><th style="text-align:left">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${rows.map(r => `<tr class="${r.me ? 'me' : ''} ${r.rank <= 8 ? 'up' : r.rank > 24 ? 'dn' : ''}"><td>${r.rank}</td><td style="text-align:left">${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`;
     const fx = U.opp.map((ci, k) => `<div class="row between lg-fx"><span>MD ${k + 1} · <b>${esc(U.clubs[ci].name)}</b> <span class="dim" style="font-size:7px">${Math.round(U.clubs[ci].ovr * 10) / 10} OVR</span></span><span>${U.res[k] ? `<span class="${U.res[k][0] > U.res[k][1] ? 'good' : U.res[k][0] < U.res[k][1] ? 'bad' : 'gold'}">${U.res[k][0]}-${U.res[k][1]}</span>` : k === U.md && U.stage === 'lp' ? '<span class="gold">NEXT</span>' : '-'}</span></div>`).join('');
     const ko = U.ko ? ['po', 'r16', 'qf', 'sf', 'f'].filter(r => U.ko.rounds[r]).map(r => `<div class="mt"><b class="gold" style="font-size:8px">${fmtS(r)}</b>${U.ko.rounds[r].map(([a, b], k) => { const nm = id => (id === -1 ? D().clubName : id == null ? '?' : U.clubs[id].name), w = U.ko.win && U.ko.win[r] ? U.ko.win[r][k] : undefined;
         return `<div class="row between" style="font-size:8px;margin:2px 0;${a === -1 || b === -1 ? 'color:var(--gold,#ffd24a)' : ''}"><span class="${w === a ? 'good' : ''}">${esc(nm(a))}</span><span class="dim">v</span><span class="${w === b ? 'good' : ''}" style="text-align:right">${esc(nm(b))}</span></div>`; }).join('')}</div>`).join('') : '';
     const status = U.won ? `<p class="good">Champions of Europe! +${fmt(K.stage.win)} coins.</p>` : U.out ? `<p class="bad">Knocked out${U.ko && U.ko.rank > 24 ? ` (${ord(U.ko.rank)} in the league phase)` : ''}.</p>` : '';
     const play = nx ? `<div class="mt"><p style="font-size:9px"><b>Next: ${fmtS(nx.stage)}${nx.stage === 'lp' ? ' matchday ' + (nx.md + 1) + '/8' : ''}</b> v <b>${esc(nx.club.name)}</b> <span class="dim">${Math.round(nx.club.ovr * 10) / 10} OVR</span></p>
-      <p class="dim" style="font-size:8px">Matches left today: <b class="${left > 0 ? 'good' : 'bad'}">${Math.max(0, left)}/${K.perDay}</b></p>
+      <p class="dim" style="font-size:8px">No daily limit: play as many matches as you like.</p>
       <button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>Play</button> <button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button> <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your XI needs 11 players.</p>'}</div>` : '';
     return `<div class="grid cols-2"><div class="px"><h3>Champions League <span class="dim" style="font-size:8px">season ${U.season} · ${fmtS(U.stage === 'out' ? 'lp' : U.stage)} · earned ${fmt(U.earned)}</span></h3>${status}${play}
         <h3 class="mt">League phase</h3>${fx}${ko}
@@ -1873,11 +1873,11 @@ bringClub(t); }, true);
   }
   function uclMatch(mode) {
     const C = T5().ucl, nx = C.next(); if (!nx) return;
-    if (!C.begin()) { toast('Champions League: ' + C.UCL.perDay + ' matches a day. Come back tomorrow.', 'bad'); return; }
+    if (!C.begin()) return;
     const st = D(), home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = C.opponent(nx.i), styles = [myTac(), withShape(nx.club.tac)];
-    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(r.score[0], r.score[1]), after: r => {
+    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r)), after: r => {
       rivLearn(r);
-      const o = C.record(r.score[0], r.score[1], r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
+      const o = C.record(...(nx.ko ? r.score : penScore(r)), r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
       if (o.champion) return `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>`;
       if (o.out || o.outNow) return `<p class="bad">${o.outNow ? 'League phase over: ' + ord(o.rank) + '. You are out of the Champions League.' : 'Knocked out of the Champions League.'}</p>`;
       if (o.drawn) return `<p class="good">League phase over: ${ord(o.rank)}. ${o.rank <= 8 ? 'Straight into the round of 16' : 'Into the knockout play-off'} (+${fmt(o.bonus)} coins).</p>`;
@@ -1891,9 +1891,9 @@ bringClub(t); }, true);
     const live = T.begin();                                              // the other clubs' matches of this matchday, played out while yours runs
     const home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = T.opponent(i), styles = [myTac(), withShape(tm.tac)], lg = L.lg;
     let goalFees = 0, conceded = 0;
-    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'top5', lg }, coins: r => T.payout(r.score[0], r.score[1]), fees: () => goalFees, after: r => {
+    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'top5', lg }, coins: r => T.payout(...penScore(r)), fees: () => goalFees, after: r => {
       try { T.learnFrom(r.scout); } catch (e) { /* the clubs just do not remember this one */ }
-      const o = T.record(i, leg, r.score[0], r.score[1]); if (!o || !o.finished) return '';
+      const o = T.record(i, leg, ...penScore(r)); if (!o || !o.finished) return '';
       RUT.Quests.event('t5end', { lg, rank: o.rank });
       return `<p class="${o.rank <= 4 ? 'good' : 'gold'}">Season over: ${ord(o.rank)} place. Open Top 5 Leagues to claim your reward.</p>`; } });
     runMatch({ tag: 'Top 5 Leagues', comp: lg, home, away, humans: mode === 'play' ? [0] : [], knockout: false, styles, onEnd: done, pitch: 'colossal', halfSeconds: 150, live,
@@ -2010,6 +2010,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [430, '22 Dec 2026', ['<b>Penalties:</b> choose first, then shoot. On a phone, tap one of six spots in the goal, then hold SHOOT.', '<b>In goal:</b> the taker waits until you have picked LEFT, STAY or RIGHT.', '<b>Shots:</b> slower and more natural. <b>Keepers</b> dive about half a second after the shot and no further than the ball.', '<b>Corners:</b> saved and blocked shots go behind for a corner much more often.', '<b>Net:</b> it catches the ball and moves in shootouts too.', '<b>Tied matches</b> go straight to a penalty shootout. The winner gets the win in the table too.', '<b>Champions League:</b> no daily match limit.', '<b>Phones:</b> Penalty and Free-kick shootout are on the Play page.']],
     [429, '22 Dec 2026', ['<b>PFTY packs:</b> cards now turn one by one, from the lowest to the highest, each with its own animation. Tap for the next card, or SKIP.', '<b>43 special scenes:</b> every Players of the Year player has his own.']],
     [428, '22 Dec 2026', ['<b>Free gift:</b> everybody gets one PFTY Half-Hour Pack with this update. Open it on Home or in the Store.', '<b>Free pack every 30 minutes you play</b> (it was every hour): a PFTY pack with a 15% chance of a Players of the Year card.', '<b>PFTY pack opening:</b> much more animation: neon floor, a wheel of cards, comets, breaking glass, fireworks, footballs and ribbons.']],
     [427, '22 Dec 2026', ['<b>PFTY packs from SBCs:</b> weaker. Players are rated 85 to 88 and a PFTY card is much rarer. Packs bought in the store are unchanged.', '<b>PFTY pack challenges:</b> now need a squad rated 85 (Arcade) or 88 (Crystal).']],
@@ -2064,21 +2065,39 @@ bringClub(t); }, true);
     tp.querySelector('small').textContent = false ? (log ? '· coach: ' + log.label.toLowerCase() : '· auto coach on') : '';
   }
 
+  /* v430 (JODIO): on a phone you choose first, then shoot. A penalty (in a match or a shootout) and a free kick of the shootout show the goal split in six: tap where it should go, tap again to change, then hold SHOOT.
+   * In goal: LEFT, STAY or RIGHT, and the taker waits for your pick. Everything goes through the finger's aim or the stick, so recordings and online matches see ordinary inputs. */
+  function penTouch(m, wrap, hu) {
+    let mode = '', el = null, aimed = null, key = null; const view = wrap.querySelector('canvas');
+    const clear = () => { if (el) el.remove(); el = null; mode = ''; aimed = null; wrap.classList.remove('pt-on', 'pt-pick', 'pt-ready', 'pt-keep'); };
+    const stick = (x, y) => { m.setStick(x, y, false); setTimeout(() => m.setStick(0, 0, false), 130); };
+    const place = () => {      // the six fields lie on the goal, wherever the camera shows it
+      const pr = m.proj, r = view.getBoundingClientRect(), D = RUT.Engine.dims(), G = RUT.Engine.goal(), own = m.ball.owner; if (!pr || !own || !el) return; const gx = m.teams[own.team].dir > 0 ? D[0] : 0, a = pr(gx, D[1] / 2 - G[0], G[1]), b = pr(gx, D[1] / 2 + G[0], 0), VW = view.width / view.height * 360, k = Math.min(r.width / VW, r.height / 360), ox = r.left + (r.width - VW * k) / 2, oy = r.top + (r.height - 360 * k) * (innerWidth < innerHeight ? 0 : 0.5);
+      const w0 = wrap.getBoundingClientRect(), x1 = Math.min(a.x, b.x) * k + ox - w0.left, x2 = Math.max(a.x, b.x) * k + ox - w0.left, y1 = Math.min(a.y, b.y) * k + oy - w0.top, y2 = Math.max(a.y, b.y) * k + oy - w0.top; const Z = el.querySelector('.pt-goal'), ok = x2 - x1 > r.width * 0.2 && y2 - y1 > 14 && x1 > -40 && x2 < r.width + 40; Z.hidden = !ok; if (!ok) return; Z.style.cssText = `left:${x1}px;top:${y1}px;width:${x2 - x1}px;height:${y2 - y1}px`; };
+    const tick = () => {
+      if (!wrap.isConnected || m.stopped) { clear(); return; } requestAnimationFrame(tick); const o = m.ball.owner, S = m._so, fk = !!(S && S.fk), live = o && !o._runUp && (m.penaltyKick || fk && m.sp) && !m.paused && !(S && S.res), c = m.ctls[hu], want = !live ? '' : o.team === hu && c ? 'kick' : o.team !== hu && c ? 'keep' : '';
+      const id = want ? want + (S ? 's' + (S.taker && S.taker.slot) + S.taker.team : 'm') : ''; if (id !== key) { key = id; clear(); if (want) {
+        mode = want; el = document.createElement('div'); el.className = 'pt pt-' + want + (fk ? ' fk' : ''); wrap.classList.add('pt-on', want === 'kick' ? 'pt-pick' : 'pt-keep');
+        el.innerHTML = want === 'kick' ? `<div class="pt-goal">${[0, 1].map(r => [0, 1, 2].map(q => `<button data-q="${q}" data-r="${r}" aria-label="${['Left', 'Middle', 'Right'][q]} ${r ? 'low' : 'high'}"></button>`).join('')).join('')}</div><div class="pt-h">1. TAP WHERE TO SHOOT</div>`
+          : `<div class="pt-h">${fk ? 'MOVE YOUR KEEPER' : 'PICK YOUR DIVE'}</div><div class="so-pick">${[['\u25C0 LEFT', -1], [fk ? 'MIDDLE' : 'STAY', 0], ['RIGHT \u25B6', 1]].map(([l, v]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`; wrap.appendChild(el);
+        el.addEventListener('pointerdown', ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no motor */ }
+          if (mode === 'keep') { const v = +b.dataset.v; if (fk) { if (m._so) m._so.gy = v ? Math.max(-3.6, Math.min(3.6, m._so.gy + v * 1.2)) : 0; } else stick(v, v ? 0 : 1); if (!fk) el.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); return; }
+          aimed = b; el.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); wrap.classList.remove('pt-pick'); wrap.classList.add('pt-ready'); el.querySelector('.pt-h').textContent = '2. HOLD SHOOT, THEN LET GO'; }); } }
+      if (mode === 'kick') { place(); if (aimed && !el.querySelector('.pt-goal').hidden) { const r = aimed.getBoundingClientRect(), q = +aimed.dataset.q; m.mouse('aim', r.left + r.width * (q === 0 ? 0.42 : q === 2 ? 0.58 : 0.5), r.top + r.height * (+aimed.dataset.r ? 0.62 : 0.5), hu); } } };
+    requestAnimationFrame(tick);
+  }
+
   /* v419: the shootout is played on the real pitch, kick by kick: you aim and strike your side's, and pick the dive against theirs. The strip on top keeps the score. */
   function shootout3D(m, wrap, hu, done, fk) {
     const FK = [[20, -5], [22, 7], [24, -10], [19, 9], [26, 0]], fst = p => p.card.sub.fkAccuracy || p.card.sub.freeKickAccuracy || p.card.sub.curve || 60;      // v426: the five spots of the free-kick shootout
     const pstat = p => fk ? fst(p) + (p.tr.has('fk') ? 12 : 0) : (p.card.sub.penalties || 50) + (p.tr.has('pen') ? 25 : 0), takers = [0, 1].map(t => m.players.filter(p => p.team === t && !p.isGK).sort((a, b) => pstat(b) - pstat(a))), gks = [0, 1].map(t => m.players.find(p => p.team === t && p.isGK)), sc = [0, 0], kicks = [[], []], keep = { t: m.t, dir: m.teams.map(t => t.dir), stats: JSON.stringify(m.stats) };
     const box = document.createElement('div'); box.className = 'so-bar'; wrap.appendChild(box); wrap.classList.add('so-on'); wrap.classList.add(fk ? 'so-fk' : 'so-pens'); const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = () => wrap.isConnected && !m.stopped;
     const draw = (now, msg) => { box.innerHTML = `<div class="so-in">${[0, 1].map(t => `<div class="so-t ${t === hu ? 'me' : ''} ${now === t ? 'on' : ''}"><b>${esc(m.teams[t].name)}</b><span>${Array.from({ length: Math.max(5, kicks[t].length + (now === t ? 1 : 0)) }, (_, i) => `<i class="${kicks[t][i] == null ? (now === t && i === kicks[t].length ? 'n' : '') : kicks[t][i] ? 'g' : 'x'}"></i>`).join('')}</span><em>${sc[t]}</em></div>`).join('')}</div>${msg ? `<div class="so-m">${msg}</div>` : ''}`; };
-    // on a phone: three big buttons when you are in goal (penalty: pick the dive, free kick: step along the line)
-    let pick = null; const unpick = () => { if (pick) pick.remove(); pick = null; wrap.classList.remove('so-keep'); };
-    const askPick = gk => { unpick(); if (!wrap.classList.contains('touch')) return; wrap.classList.add('so-keep'); pick = document.createElement('div'); pick.className = 'so-pick'; pick.innerHTML = [['◀ LEFT', -1], [fk ? 'MIDDLE' : 'STAY', 0], ['RIGHT ▶', 1]].map(([l, v]) => `<button data-v="${v}">${l}</button>`).join(''); wrap.appendChild(pick);
-      pick.addEventListener('pointerdown', ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); const v = +b.dataset.v; if (fk) { if (m._so) m._so.gy = v ? Math.max(-3.6, Math.min(3.6, m._so.gy + v * 1.2)) : 0; } else { gk._penPick = v; pick.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); } }); };
     return (async () => {
       m.score = m.score.slice(); draw(-1, fk ? 'FREE-KICK SHOOTOUT' : 'PENALTY SHOOTOUT'); await sleep(1500); let over = false;
       for (let r = 0; r < 30 && alive() && !over; r++) for (const t of [0, 1]) {
-        if (!alive()) return; const k = takers[t][r % takers[t].length]; draw(t, `${esc(k.card.name)} <small>${fk ? 'FREE KICKS ' + Math.round(fst(k)) + ' · ' + Math.round(Math.hypot(...FK[r % 5])) + ' M' + (t !== hu ? ' · MOVE YOUR KEEPER' : '') : 'PENALTIES ' + Math.round(k.card.sub.penalties || 50)}</small>`);
-        const res = await new Promise(ok => { if (t !== hu) setTimeout(() => { if (m._so) askPick(gks[1 - t]); }, 60); m.soKick(k, gks[1 - t], ok, fk ? { d: FK[r % 5][0], y: FK[r % 5][1] } : null); const w = setInterval(() => { if (!alive()) { clearInterval(w); ok(null); } else if (!m._so) clearInterval(w); }, 500); }); unpick(); if (res == null || !alive()) return;
+        if (!alive()) return; const k = takers[t][r % takers[t].length]; draw(t, `${esc(k.card.name)} <small>${fk ? 'FREE KICKS ' + Math.round(fst(k)) + ' · ' + Math.round(Math.hypot(...FK[r % 5])) + ' M' : 'PENALTIES ' + Math.round(k.card.sub.penalties || 50)}</small>`);
+        const res = await new Promise(ok => { m.soKick(k, gks[1 - t], ok, fk ? { d: FK[r % 5][0], y: FK[r % 5][1] } : null); const w = setInterval(() => { if (!alive()) { clearInterval(w); ok(null); } else if (!m._so) clearInterval(w); }, 500); }); if (res == null || !alive()) return;
         const g = res === 'goal'; kicks[t].push(g); if (g) sc[t]++; draw(-1, g ? 'GOAL!' : res === 'saved' ? 'SAVED!' : res === 'blocked' ? 'BLOCKED!' : 'MISSED!'); await sleep(500);
         const left = n => Math.max(0, 5 - n); if (r < 5 && (sc[0] + left(kicks[0].length) < sc[1] || sc[1] + left(kicks[1].length) < sc[0])) { over = true; break; } if (t === 1 && r >= 4 && sc[0] !== sc[1]) over = true;
       }
@@ -2358,12 +2377,13 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 9 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 10 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: (o.halfSeconds || App.halfSeconds) * (humans.length && !o.online && !o.training && !o.duel ? (o.rush ? RUSH_TEMPO / 1.2 : TEMPO / 1.1) : 1),      // v425: the faster pace gives more football, not a shorter match
-      setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout || !!o.shootout, extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
+      setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout || !!o.shootout || (humans.length === 1 && !o.online && !o.training && !o.duel),      // v430 (JODIO): a tied match always goes to a shootout
+      extraTime: !!o.extraTime, camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => (o.shootout ? shootout3D(mm, wrap, humans[0], cb, o.shootout === 'fk') : askPens(mm, wrap, humans[0], cb)) : undefined,
       training: o.training || null, duel: !!o.duel, rush: !!o.rush, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
@@ -2432,7 +2452,7 @@ bringClub(t); }, true);
       window.addEventListener('keydown', kh);
     }
     if (o.training) bindTrainPanel(wrap, m);
-    if (wrap.classList.contains('touch')) bindTouch(wrap, m);
+    if (wrap.classList.contains('touch')) { bindTouch(wrap, m); if (humans.length && !o.training) penTouch(m, wrap, o.online ? o.online.me : humans[0]); }
     if (o.online) { // connection read-out (round trip to the other player)
       const sess = o.online.session, pg = wrap.querySelector('#m-ping');
       const iv = setInterval(() => {
@@ -2529,7 +2549,7 @@ bringClub(t); }, true);
       if (!wrap.isConnected) { m.setStick(0, 0, false); return; }
       requestAnimationFrame(paintUI);
       const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
-      if (md !== last) { last = md; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (wrap.classList.contains('so-fk') && md === 'att' && { thru: 'CURL', pass: 'KNUCKLE' }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
+      const mk = md + (wrap.classList.contains('so-fk') ? 'f' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (wrap.classList.contains('so-fk') && md === 'att' && { thru: 'CURL', pass: 'KNUCKLE' }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
       const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.long ? 'long' : held.thru ? 'thru' : 'pass' }[c.hold] : null;
       ['pass', 'thru', 'shot', 'long'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
     };
@@ -2891,7 +2911,7 @@ bringClub(t); }, true);
     away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
     runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals', home, away, humans: [0], knockout: true, extraTime: true, noSpeed: true, pitch: 'colossal', halfSeconds: 90, styles: [myTac(), RV0[1]],
-      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(x.score[0], x.score[1], true) / EARN,
+      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) / EARN,
         after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1) }),
       onQuit: () => quitMatch(kind === 'champs' ? CH_PAY.quit : null) });
   }
@@ -3025,8 +3045,8 @@ bringClub(t); }, true);
     runMatch({ home, away, humans, knockout: false, styles: C.teams.map(t => t.style || 'balanced'), onEnd: res => casualResult(res, home, away), onQuit: () => render() });
   }
   function casualResult(res, home, away) {
-    const st2 = res.stats, w = res.score[0] > res.score[1] ? home.name : res.score[1] > res.score[0] ? away.name : null;
-    modal(`<h1>${w ? esc(w).toUpperCase() + ' WIN!' : 'DRAW'}</h1>
+    const st2 = res.stats, ps = penScore(res), w = ps[0] > ps[1] ? home.name : ps[1] > ps[0] ? away.name : null;
+    modal(`${res.pens ? `<p class="gold">Penalties: ${res.pens.join(' - ')}</p>` : ''}<h1>${w ? esc(w).toUpperCase() + ' WIN!' : 'DRAW'}</h1>
       <h2>${esc(home.name)} ${res.score[0]} - ${res.score[1]} ${esc(away.name)}</h2>
       ${[['Possession', st2.possession[0] + '%', st2.possession[1] + '%'], ['Shots', st2.shots[0], st2.shots[1]], ['On target', st2.onTarget[0], st2.onTarget[1]], ['Passes', st2.passes[0], st2.passes[1]], ['Tackles', st2.tackles[0], st2.tackles[1]], ['Fouls', st2.fouls[0], st2.fouls[1]]]
         .map(r => `<div class="row between"><span>${r[1]}</span><span class="dim">${r[0]}</span><span>${r[2]}</span></div>`).join('')}
@@ -3042,6 +3062,8 @@ bringClub(t); }, true);
     toast('DNF: match abandoned. No rewards, -' + fmt(t) + ' coins, and -100 coins on future matches.', 'bad');
   }
 
+  /** v430: the score that goes in a table after a shootout: the winner gets one goal more, so a tie on the pitch counts as a win there. */
+  const penScore = r => { const s = r.score.slice(); if (r.pens && s[0] === s[1]) s[r.pens[0] > r.pens[1] ? 0 : 1]++; return s; };
   function finishMatch(res, away, xo) {
     const st = D(), s = st.stats;
     // Coins = Skill Multiplier × (Completion + Goals − Conceded + Clean Sheet + Corner/Possession bonuses) − DNFs
@@ -3988,7 +4010,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'agent-chat': el => { const a = RUT.Agents.find(el.dataset.agent); if (a) agentChat(a); },
     'agent-send': el => { const a = RUT.Agents.find(el.dataset.agent), inp = $('#agent-msg'); if (!a || !inp || !inp.value.trim()) return; const all = D().agentChats || (D().agentChats = {}), log = all[a.id] || (all[a.id] = []), text = inp.value.trim(); log.push({ me: 1, text, at: Date.now() }); if (log.length > 40) all[a.id] = log.slice(-40); State.save(); agentChat(a, true); setTimeout(() => { const cur = (D().agentChats || {})[a.id] || []; cur.push({ me: 0, text: RUT.Agents.reply(a, text), at: Date.now() }); if (cur.length > 40) D().agentChats[a.id] = cur.slice(-40); State.save(); if (document.getElementById('agent-chat-' + a.id)) agentChat(a, false); }, 650 + a.seed % 900); },
     'mom-play': el => { const m = RUT.Moments.get(el.dataset.id); if (!m) return; App.moment = m.id; aiChallenge('Moment: ' + m.name, m, 60, { after: x => { const r = RUT.Moments.finish(m.id, x); return r ? (r.ok ? `<p class="good">Moment complete!${r.first ? ' +' + fmt(r.coins) + ' coins' : ' (already done, no reward)'}</p>` : '<p class="bad">Moment not completed: ' + esc(m.desc) + '</p>') : ''; } }); },
-    'sb-play': el => { const t = RUT.Battles.TIERS.find(x => x.id === el.dataset.t); if (!t) return; aiChallenge('Squad Battles: ' + t.name, t, 90, { after: x => { const r = RUT.Battles.result(t, x); if (r.win) State.addCoins(t.coins, 'Squad Battles win'); return `<p class="gold">Squad Battles: +${r.pts} points${r.win ? ' and +' + fmt(t.coins) + ' coins' : ''} (this week ${RUT.Battles.state().pts})</p>`; } }); },
+    'sb-play': el => { const t = RUT.Battles.TIERS.find(x => x.id === el.dataset.t); if (!t) return; aiChallenge('Squad Battles: ' + t.name, t, 90, { after: x => { const r = RUT.Battles.result(t, Object.assign({}, x, { score: penScore(x) })); if (r.win) State.addCoins(t.coins, 'Squad Battles win'); return `<p class="gold">Squad Battles: +${r.pts} points${r.win ? ' and +' + fmt(t.coins) + ' coins' : ''} (this week ${RUT.Battles.state().pts})</p>`; } }); },
     'sb-claim': el => { const st = RUT.Battles.claim(+el.dataset.i); if (st) { toast('+' + fmt(st.coins) + ' coins' + (st.pack ? ' and a ' + st.pack + ' pack' : ''), 'good'); updateHeader(); render(); } },
     'so-start': el => soStart(el.dataset.fk === '1'),
     'kit-preset': el => { const K = kitsOf(), p = KIT_PRESETS[+el.dataset.i]; K.home = p.slice(); K.custom = true; State.save(); render(); },

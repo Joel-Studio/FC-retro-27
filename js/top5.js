@@ -384,10 +384,10 @@ window.RUT = window.RUT || {};
    * v201 (JODIO): Top 5 Champions League. The 35 strongest clubs of the five leagues plus you, in the new Champions League
    * format: one 36-club league phase (8 matches, 2 opponents from each of 4 pots, 4 home and 4 away), top 8 straight into the
    * round of 16, 9th-24th play a knockout play-off, 25th-36th are out. Then round of 16, quarter-finals, semi-finals, final
-   * (single matches, a draw goes to penalties). 300 s halves on the biggest pitch, at most 4 of your matches a day, and the
+   * (single matches, a draw goes to penalties). 300 s halves on the biggest pitch, as many of your matches a day as you like, and the
    * clubs play with a brain 50% smarter than in the Top 5 leagues.
    * ---------------------------------------------------------------------------------------- */
-  const UCL = { half: 300, perDay: 4, smart: T5.smart, teamIQ: 1.5, win: 76000, draw: 22800, goal: 26600,
+  const UCL = { half: 300, smart: T5.smart, teamIQ: 1.5, win: 76000, draw: 22800, goal: 26600,
     stage: { po: 159600, r16: 319200, qf: 585200, sf: 1010800, f: 1596000, win: 3192000 } };   // v298 (JODIO): 40% more than Top 5: goals 1.4x, stage bonuses +40%
   const STAGES = ['po', 'r16', 'qf', 'sf', 'f'], STAGE_NAME = { lp: 'League phase', po: 'Knockout play-off', r16: 'Round of 16', qf: 'Quarter-final', sf: 'Semi-final', f: 'Final' };
   const today = () => new Date().toISOString().slice(0, 10);
@@ -449,7 +449,7 @@ window.RUT = window.RUT || {};
     const tie = (U.ko.rounds[U.stage] || []).find(p => p[0] === -1 || p[1] === -1); if (!tie) return null;
     const i = tie[0] === -1 ? tie[1] : tie[0]; return { stage: U.stage, club: U.clubs[i], i, home: tie[0] === -1, ko: true };
   }
-  function uclCanPlay() { const U = ucl(); if (!U) return false; if (U.day.d !== today()) U.day = { d: today(), n: 0 }; return U.day.n < UCL.perDay; }
+  function uclCanPlay() { const U = ucl(); if (!U) return false; if (U.day.d !== today()) U.day = { d: today(), n: 0 }; return true; }      // v430 (JODIO): no daily limit
   function uclBegin() { const U = ucl(); if (!uclCanPlay()) return false; U.day.n++; RUT.State.save(); return true; }
   function uclOpponent(i) {
     const U = ucl(), c = U.clubs[i], wc = world().clubs[c.name], cards = wc ? wc.xi.map(ref => refCard(ref, c.name)) : opponentFallback(c);

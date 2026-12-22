@@ -172,7 +172,7 @@
     const S = SECTIONS[sec], d = ctx();
     let i = 0, lo = 0;
     // v425 (JODIO): on a phone each place shows its few main choices as tiles; the rest waits behind one MORE button (css .lo). Anything with something waiting in it always shows.
-    const TOP = { play: ['online', 'rivals', 'top5', 'casual', 'battles'], club: ['squad', 'club', 'tactics', 'evo'], market: ['store', 'market:search', 'market:tl', 'sbc'], goals: ['moments', 'quests', 'scout', 'trophies'] }[sec];
+    const TOP = { play: ['online', 'rivals', 'top5', 'penalties', 'freekicks', 'casual', 'battles'], club: ['squad', 'club', 'tactics', 'evo'], market: ['store', 'market:search', 'market:tl', 'sbc'], goals: ['moments', 'quests', 'scout', 'trophies'] }[sec];
     const low = (it, x, b) => { if (!TOP || b) return ''; const on = !x.train && (TOP.includes(it[0]) || TOP.includes(it[0] + ':' + x.mt)); if (!on) lo++; return on ? '' : ' lo'; };
     const body = S.groups.map(([g, items]) => `<h3 class="ax-grp">${esc(g)}</h3>` + items.map(it => {
       const x = it[3] || {}, b = it[4] ? badgeOf(it[4], d) : 0;
