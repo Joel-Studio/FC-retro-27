@@ -2010,7 +2010,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
-    [426, '22 Dec 2026', ['<b>Free-kick shootout:</b> new. Five free kicks each over a wall, then sudden death.', '<b>Penalty shootout:</b> now real kicks on the pitch with your own squad.', '<b>Curved crosses:</b> LONG BALL from the wing bends the ball into the box. A short press finds the nearest man, a long press the far post.', '<b>Back passes:</b> keepers play them with their feet, not their hands.', '<b>Phone menus:</b> cleaner, upright and sideways.', '<b>Players of the Year SBCs:</b> stricter. Squads rated 89 to 92, two players per nation and club at most, four leagues.', '<b>Update log:</b> this page.']],
+    [426, '22 Dec 2026', ['<b>Free-kick shootout:</b> new. Five free kicks each over a wall, then sudden death.', '<b>Penalty shootout:</b> now real kicks on the pitch with your own squad.', '<b>Curved crosses:</b> LONG BALL from the wing bends the ball into the box. A short press finds the nearest man, a long press the far post.', '<b>Back passes:</b> keepers play them with their feet, not their hands.', '<b>Phone menus:</b> cleaner, upright and sideways.', '<b>Players of the Year SBCs:</b> stricter. Squads rated 89 to 92, two players per nation and club at most, four leagues. PFTY cards won in the old SBCs were removed, pack ones stay.', '<b>Update log:</b> this page.']],
     [425, '22 Dec 2026', ['<b>Faster matches,</b> with the same playing time.', '<b>LONG BALL and DRIBBLE buttons</b> on phones, and a smaller match menu.', '<b>Through balls</b> go behind the defence. <b>Shots</b> dip and can knuckle. <b>Long balls</b> fly slower and higher.', '<b>Keepers</b> are twice as fast and rush out more. <b>Goals</b> have a real size.', '<b>Computer teams</b> pick a new game plan each match and change it during play.', '<b>Players of the Year SBCs:</b> 12 cards rated 90 to 94 and two daily pack challenges.', '<b>Replays</b> use the camera you play with. You can use the same player twice.']],
     [424, '22 Dec 2026', ['<b>No more login:</b> press Play and you are in.', '<b>Club codes on phones:</b> copy on one site, paste on the other.', '<b>Player looks:</b> hair and beards corrected for about 30 players.']],
     [423, '22 Dec 2026', ['<b>New card art and design:</b> pixel-art players with their own build, hair, skin and kit.']],
@@ -4287,6 +4287,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     State.save();
     render();
     if (RUT.Hourly) RUT.Hourly.start({ match: () => App.match, toast, changed: () => { if ((App.view === 'home' || App.view === 'store') && !App.match && !document.querySelector('#modal-root .modal')) render(); } });
+    if (D().pftyTaken) { const n = D().pftyTaken; delete D().pftyTaken; State.save(); setTimeout(() => toast(n + ' Players of the Year card' + (n > 1 ? 's' : '') + ' from the old SBCs removed. The SBCs are open again with stricter rules.', 'bad'), 3500); }
     setInterval(marketTick, Market.TICK_MS);
     if (RUT.Staff) RUT.Staff.onManage = id => RUT.Staff.applyStyle(RUT.Staff.poolOf(id).style);
     sfTick(); setInterval(sfTick, 1000);

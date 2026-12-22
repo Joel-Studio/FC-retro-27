@@ -106,6 +106,10 @@ window.RUT = window.RUT || {};
       // promo cards (TOTW, TOTS, POTM, flashback...) no longer exist: every owned one becomes that player's basic gold card
       { let n = 0; Object.values(d.items).forEach(it => { if (it.promo && (it.promo.type === 'nlpofm' || it.promo.type === 'nlstar' || it.promo.type === 'clpromo' || it.promo.type === 'lpotw' || it.promo.type === 'lpotm' || it.promo.type === 'bdor' || it.promo.type === 'award' || it.promo.type === 'fstar' || it.promo.type === 'toty' || it.promo.type === 'tots' || it.promo.type === 'pfty')) {   /* v361: Future Star (and TOTY/TOTS) were missing here, so every load turned them into plain gold cards */ if (!RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId); } else if (it.promo) { if (RUT.DB.get(it.promo.baseId)) { it.cardId = it.promo.baseId; n++; } delete it.promo; } });
         if (n) this.log('Promo cards removed: ' + n + ' card(s) swapped for their basic gold versions'); }
+      // one-off (v426, JODIO): PFTY cards won in the too easy v425 SBCs are taken back and those SBCs open again with the strict rules. A PFTY card from a pack stays (with two copies only one goes, a copy outside the squad first)
+      if (!d.pftySbc426) { d.pftySbc426 = true; let n = 0; const inXI = id => ((d.squad && d.squad.slots) || []).includes(id);
+        Object.keys(d.sbcDone || {}).filter(k => /^pfty_p\d+$/.test(k) && d.sbcDone[k] > 0).forEach(k => { const base = k.slice(5), L = Object.values(d.items).filter(it => it.promo && it.promo.type === 'pfty' && it.promo.baseId === base).sort((x, y) => inXI(x.id) - inXI(y.id)); L.slice(0, d.sbcDone[k]).forEach(it => { this.destroy(it.id); n++; }); delete d.sbcDone[k]; });
+        if (n) { d.pftyTaken = n; this.log('Players of the Year SBC cards removed: ' + n + ' (the SBCs are stricter now and open again)'); } }
       // (nothing left to re-register)
       Object.values(this.data.items).forEach(it => {
         if (it.promo && !RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId);
