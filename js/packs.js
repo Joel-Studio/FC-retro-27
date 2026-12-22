@@ -77,6 +77,9 @@ window.RUT = window.RUT || {};
                odds: ['PFTY card: 16% (not guaranteed)', '86+ player: 100%', '88+ player: about 15% a slot'] },
     pftyv:  { id: 'pftyv', name: 'PFTY Vortex Pack', price: 2000000, count: 6, tier: 'pfty', anim: 'vortex', guaranteeMin: 86, bands: [[84, 85, 25], [86, 87, 55], [88, 99, 20]], untradeable: true, pfty: { chance: 0.25, pool: 'all' },
                odds: ['PFTY card: 25% (not guaranteed)', '86+ player: 100%', '88+ player: about 20% a slot'] },
+    // v428 (JODIO): the free pack of every 30 minutes played (js/hourly.js). Never sold
+    pftyh:  { id: 'pftyh', name: 'PFTY Half-Hour Pack', price: 0, storeHidden: true, count: 5, tier: 'pfty', anim: 'any', guaranteeMin: 84, bands: [[82, 84, 55], [85, 86, 35], [87, 88, 8], [89, 99, 2]], untradeable: true, pfty: { chance: 0.15, pool: 'all' },
+               odds: ['PFTY card: 15% (not guaranteed)', '84+ player: 100%', '87+ player: about 10% a slot'] },
     pftyn:  { id: 'pftyn', name: 'PFTY Supernova Pack', price: 3500000, count: 6, tier: 'pfty', anim: 'nova', guaranteeMin: 87, bands: [[85, 87, 65], [88, 99, 35]], untradeable: true, pfty: { chance: 0.4, pool: 'all', featuredBoost: 2 },
                odds: ['PFTY card: 40% (not guaranteed)', 'Featured PFTY cards twice as likely', '87+ player: 100%', '88+ player: about 35% a slot'] },
   };
@@ -169,6 +172,7 @@ window.RUT = window.RUT || {};
     if (!st.packDay || st.packDay.d !== dk) st.packDay = { d: dk, n: 0 };
     const pFee = 0;                                                               // v207 (JODIO): the extra-pack fee is gone; packs opened are still counted
     if (pFee && st.coins < pFee + (opts.buy ? def.price : 0)) return { ok: false, isValid: false, msg: 'Pack Failed: ' + PACK_FREE + ' packs opened today, each extra pack costs a ' + PACK_FEE.toLocaleString() + ' coin fee' + (opts.buy ? ' on top of its price' : '') + '.' };
+    if (opts.buy && def.storeHidden) return { ok: false, isValid: false, msg: 'Pack Failed: this pack is not for sale.' };
     if (opts.buy) {
       if (st.coins < def.price) return { ok: false, isValid: false, msg: 'Pack Failed: not enough coins (' + def.price.toLocaleString() + ' needed).' };
       st.coins -= def.price;

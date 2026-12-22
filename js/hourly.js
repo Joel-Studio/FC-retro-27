@@ -1,11 +1,10 @@
-/* v417 (JODIO): HOURLY PACKS. Every hour you play gives a random pack worth 200,000 coins or more.
-   The clock is saved with the club, so 40 minutes today and 20 tomorrow make an hour. Packs you don't open stack up in the Store.
-   It runs while the game is on screen and you are using it (a match always counts); after 5 idle minutes it waits for you.
-   The dearer the pack, the rarer: weight = 1 / price^0.8. */
+/* v417, v428 (JODIO): FREE PACKS FOR PLAYING. Every 30 minutes you play gives a PFTY Half-Hour Pack: a Players of the Year card is a chance, not a promise.
+   The clock is saved with the club, so 20 minutes today and 10 tomorrow count. Packs you don't open stack up in the Store.
+   It runs while the game is on screen and you are using it (a match always counts); after 5 idle minutes it waits for you. */
 (function () {
   'use strict';
   window.RUT = window.RUT || {};
-  const HOUR = 3600000, IDLE = 300000, MIN_PRICE = 200000, TAB = Math.random().toString(36).slice(2), LOCK = 'rut_hourly_tab';
+  const HOUR = 1800000, PACK = 'pftyh', IDLE = 300000, TAB = Math.random().toString(36).slice(2), LOCK = 'rut_hourly_tab';
   let hooks = {}, last = 0, input = Date.now(), queue = [];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => (Number.isFinite(+v) && +v > 0 ? +v : 0);
@@ -15,10 +14,9 @@
     const h = d.hourly && typeof d.hourly === 'object' ? d.hourly : (d.hourly = { ms: 0, hours: 0, wait: [] });
     h.ms = num(h.ms); h.hours = Math.floor(num(h.hours)); if (!Array.isArray(h.wait)) h.wait = []; return h;
   }
-  /** Every pack that can come: in the store now, 200,000 coins or more. The Ballon d'Or event is over, so those can't be opened and are left out. */
-  const pool = () => Object.values(RUT.Packs.PACKS).filter(p => p.price >= MIN_PRICE && !p.storeHidden && p.tier !== 'bdor');
-  const weight = p => Math.pow(MIN_PRICE / p.price, 0.8);
-  function pick(r) { const L = pool(); let x = (r || Math.random)() * L.reduce((a, p) => a + weight(p), 0); for (const p of L) if ((x -= weight(p)) <= 0) return p; return L[L.length - 1]; }
+  const pick = () => RUT.Packs.PACKS[PACK];
+  /** v428: one free pack for everybody with this update. */
+  function gift() { const h = data(), st = RUT.State.data; if (!h || h.gift428) return false; h.gift428 = 1; h.ms = Math.min(h.ms, HOUR - 1000); st.packsOwned = st.packsOwned || {}; st.packsOwned[PACK] = (st.packsOwned[PACK] || 0) + 1; h.wait.unshift(PACK); RUT.State.save(); return true; }
   /** Hourly packs still unopened. A pack opened anywhere (Store, Home) leaves the pile. */
   function waiting() { const h = data(), own = (RUT.State.data && RUT.State.data.packsOwned) || {}, seen = {}; if (!h) return []; h.wait = h.wait.filter(id => { seen[id] = (seen[id] || 0) + 1; return RUT.Packs.PACKS[id] && seen[id] <= (own[id] || 0); }); return h.wait; }
   /** Adds played time and hands out a pack for each full hour. Returns the new packs. */
@@ -34,14 +32,15 @@
   function tick() {
     const now = performance.now(), dt = Math.min(5000, now - (last || now)); last = now;
     if (RUT.State && RUT.State.data && counting() && mine()) queue = queue.concat(add(dt));
-    if (queue.length && !playing() && hooks.toast) { queue.forEach(p => hooks.toast('Hour ' + data().hours + ' played! You got a ' + p.name + '. It waits for you in the Store.', 'good')); queue = []; if (hooks.changed) hooks.changed(); }      // never in the middle of a match
+    if (RUT.State && RUT.State.data && !playing() && !document.getElementById('auth-root') && gift()) { if (hooks.toast) hooks.toast('Update gift: a free PFTY Half-Hour Pack! Open it on Home or in the Store.', 'good'); if (hooks.changed) hooks.changed(); }
+    if (queue.length && !playing() && hooks.toast) { queue.forEach(p => hooks.toast('30 minutes played! You got a ' + p.name + '. It waits for you in the Store.', 'good')); queue = []; if (hooks.changed) hooks.changed(); }      // never in the middle of a match
     paint();
   }
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function html() {
     const h = data(); if (!h) return ''; const w = waiting(), n = w.length, first = n ? RUT.Packs.PACKS[w[0]] : null;
-    return `<section class="hp" aria-label="Hourly pack"><div class="hp-i"><b>HOURLY PACK</b><span>Play an hour, get a random pack worth 200,000+ coins. They stack.</span></div>
-      <div class="hp-m"><div class="hp-bar" role="progressbar" aria-label="Time to the next pack" aria-valuemin="0" aria-valuemax="60" aria-valuenow="${Math.floor(h.ms / 60000)}"><i style="width:${(100 * h.ms / HOUR).toFixed(1)}%"></i></div><span>Next in <b class="hp-t">${clock(HOUR - h.ms)}</b> · Hours played: <b>${h.hours}</b></span></div>
+    return `<section class="hp" aria-label="Half-hour pack"><div class="hp-i"><b>FREE PFTY PACK</b><span>Every 30 minutes you play. 15% chance of a Players of the Year card. They stack.</span></div>
+      <div class="hp-m"><div class="hp-bar" role="progressbar" aria-label="Time to the next pack" aria-valuemin="0" aria-valuemax="30" aria-valuenow="${Math.floor(h.ms / 60000)}"><i style="width:${(100 * h.ms / HOUR).toFixed(1)}%"></i></div><span>Next in <b class="hp-t">${clock(HOUR - h.ms)}</b> · Packs earned: <b>${h.hours}</b></span></div>
       ${n ? `<button class="btn g" data-act="open-pack" data-pack="${w[0]}" title="${esc(first.name)}">Open ${n > 1 ? '(' + n + ' waiting)' : esc(first.name)}</button>` : ''}</section>`;
   }
   /** Keeps the numbers on screen running without drawing the whole page again. */
@@ -54,5 +53,5 @@
     if (tk) tk.insertAdjacentHTML('beforebegin', html()); else if (hd) hd.insertAdjacentHTML('afterend', html()); else if (g) g.insertAdjacentHTML('beforebegin', html()); else root.insertAdjacentHTML('afterbegin', html());
   }
   function start(h) { hooks = h || {}; last = performance.now(); ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(e => addEventListener(e, () => { input = Date.now(); }, { passive: true, capture: true })); setInterval(tick, 1000); }
-  RUT.Hourly = { start, place, add, pick, pool, weight, waiting, data, HOUR };
+  RUT.Hourly = { start, place, add, pick, gift, waiting, data, HOUR };
 })();

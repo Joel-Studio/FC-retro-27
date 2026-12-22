@@ -135,10 +135,32 @@
   }
 
   /** Play the opening scene of a PFTY pack, then done(). */
-  function packFX(def, done, best, html) { const sc = SCENES[def.anim] || SCENES.storm; quick(def, sc, { title: sc.title, sub: sc.sub, face: packFace(def, sc), best, html }, done); }
+  function packFX(def, done, best, html) { if (def.anim === 'any') { const K = Object.keys(SCENES); def = Object.assign({}, def, { anim: K[Math.random() * K.length | 0] }); } const sc = SCENES[def.anim] || SCENES.storm; quick(def, sc, { title: sc.title, sub: sc.sub, face: packFace(def, sc), best, html }, done); }
   /** v425 (JODIO): the PFTY opening, about 3 s with everything in it, whatever is inside: the scene runs fast, P F T Y slams in, the pack charges (sparks, speed lines, orbs, beats, shake),
    *  tears in two over a beam of light, the cards fly out in a fan and the best one flips over. With a PFTY inside the fan turns gold and the walkout follows. */
-  const FB = 1.75, FE = 3.05;
+  const FB = 1.75, FE = 3.5;
+  /** v428 (JODIO: "way more animation"): the extra layers. before(): a neon floor racing at you, a wheel of cards round the pack, comets, camera flashes, hexagons locking in. after(): broken glass, fireworks, light columns, footballs, ribbons. */
+  function extras(W, H, COL, lite, hit) {
+    const M = Math.min(W, H), cx = W / 2, cy = H * 0.46, n = (a, b) => lite ? a : b, mk = (k, f) => Array.from({ length: k }, f), c = () => COL[Math.random() * 4 | 0];
+    const comets = mk(n(5, 12), () => ({ t: rnd(0, 1.5), y: rnd(-0.1, 0.8) * H, d: Math.random() < 0.5 ? 1 : -1, s: rnd(1.6, 2.8), k: rnd(0.1, 0.45), c: c() })), snaps = mk(n(14, 46), () => ({ x: rnd(0, W), y: rnd(0, H * 0.34), t: rnd(0, 3) })), glass = mk(n(16, 44), () => ({ a: rnd(0, 6.283), v: rnd(0.5, 1.9) * M, z: rnd(0.03, 0.11) * M, r: rnd(-8, 8), p: [rnd(0.5, 1), rnd(1.6, 2.6), rnd(3.6, 5)] })),
+      fire = mk(hit ? 8 : 5, (_, i) => ({ t: 0.12 + i * 0.17, x: rnd(0.12, 0.88) * W, y: rnd(0.1, 0.5) * H, c: COL[i % 4], q: mk(n(16, 34), (_, j) => ({ a: j * 6.283 / n(16, 34) + rnd(-0.1, 0.1), v: rnd(0.6, 1) })) })), balls = mk(n(4, 9), (_, i) => ({ a: -1.57 + (i - 4) * 0.27 + rnd(-0.1, 0.1), v: rnd(1.1, 1.8), r: rnd(0.02, 0.042) * M, s: rnd(-9, 9) })), ribs = mk(n(8, 20), () => ({ x: rnd(0, W), y: rnd(-0.5, 0) * H, v: rnd(0.35, 0.7) * H, w: rnd(5, 11), p: rnd(0, 6), c: c() }));
+    const ball = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = hit ? '#ffd84a' : '#fff'; g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.fill(); g.fillStyle = '#12205e'; g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(Math.cos(i * 1.2566) * r * 0.42, Math.sin(i * 1.2566) * r * 0.42); g.fill(); for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(Math.cos(i * 1.2566 + 0.63) * r * 0.9, Math.sin(i * 1.2566 + 0.63) * r * 0.9, r * 0.24, 0, 6.283); g.fill(); } g.restore(); };
+    return {
+      before(g, r, c) { g.save();
+        const hz = H * 0.66; g.globalAlpha = 0.5 * Math.min(1, r * 4); g.strokeStyle = COL[0]; g.lineWidth = 1.5; g.beginPath(); for (let i = -9; i <= 9; i++) { g.moveTo(cx + i * W * 0.018, hz); g.lineTo(cx + i * W * 0.2, H); } for (let i = 0; i < 9; i++) { const w = ((i + r * (3 + c * 9)) % 9) / 9, y = hz + (H - hz) * w * w; g.moveTo(0, y); g.lineTo(W, y); } g.stroke();      // the floor
+        snaps.forEach(q => { const w = 1 - Math.abs(r - q.t) * 14; if (w > 0) glowDot(g, q.x, q.y, 26, '#ffffff', w); });
+        g.globalCompositeOperation = 'lighter'; comets.forEach(q => { const w = (r - q.t) * q.s; if (w <= 0 || w >= 1) return; const x = q.d > 0 ? w * W * 1.3 - W * 0.15 : W * 1.15 - w * W * 1.3, y = q.y + w * H * q.k, L = W * 0.22 * q.d, gr = g.createLinearGradient(x, y, x - L, y - H * q.k * 0.17); gr.addColorStop(0, '#fff'); gr.addColorStop(0.2, q.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.strokeStyle = gr; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - L, y - H * q.k * 0.17); g.stroke(); glowDot(g, x, y, 16, q.c, 1); });
+        for (let i = 0; i < 3; i++) { const w = clamp01((r - 0.25 - i * 0.4) / 0.3); if (w <= 0) continue; const R = M * (0.9 - 0.5 * easeIn(w) + i * 0.06), a = (1 - w) * 2 + r * (i % 2 ? -0.8 : 0.8); g.globalAlpha = 0.75 * w; g.strokeStyle = COL[i + 1]; g.lineWidth = 3; g.setLineDash([R * 0.5, R * 0.18]); g.beginPath(); for (let j = 0; j <= 6; j++) g.lineTo(cx + Math.cos(a + j * 1.0472) * R, cy + Math.sin(a + j * 1.0472) * R); g.stroke(); g.setLineDash([]); }      // hexagons lock round it
+        g.globalCompositeOperation = 'source-over'; const L = []; for (let i = 0; i < 10; i++) { const a = i * 0.6283 + r * (1.5 + c * 7); L.push([Math.sin(a), a, i]); } L.sort((a, b) => a[0] - b[0]).forEach(([z, a, i]) => { const R = M * 0.52 * (1 - 0.75 * Math.pow(c, 4)) * Math.min(1, r * 3), k = 0.7 + 0.3 * z, w = M * 0.085 * k * Math.max(0.12, Math.abs(z)), h = M * 0.125 * k, x = cx + Math.cos(a) * R, y = cy + z * R * 0.28; g.globalAlpha = 0.35 + 0.45 * (z + 1) / 2; g.fillStyle = '#0d1c66'; g.fillRect(x - w / 2, y - h / 2, w, h); g.strokeStyle = COL[i % 4]; g.lineWidth = 2; g.strokeRect(x - w / 2, y - h / 2, w, h); });      // the wheel of cards falls into the pack
+        g.restore(); },
+      after(g, u) { g.save(); const fade = 1 - clamp01((u - 1.25) / 0.45);
+        g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const x = W * (i + 0.5) / 7, w = ease((u - 0.1 - Math.abs(i - 3) * 0.05) / 0.3); if (w <= 0) continue; const gr = g.createLinearGradient(0, H, 0, H - H * w); gr.addColorStop(0, COL[i % 4]); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.28 * fade; g.fillStyle = gr; g.fillRect(x - W * 0.022, H - H * w, W * 0.044, H * w); }
+        fire.forEach(f => { const w = (u - f.t) / 0.85; if (w <= 0 || w >= 1) return; const R = M * 0.3 * (1 - Math.pow(1 - w, 3)); if (w < 0.15) glowDot(g, f.x, f.y, M * 0.16, '#fff', 1 - w * 6); g.fillStyle = f.c; f.q.forEach(q => { for (let j = 0; j < 3; j++) { const d = R * q.v * (1 - j * 0.09); g.globalAlpha = (1 - w) * (1 - j * 0.3); const z = 4 - j; g.fillRect(f.x + Math.cos(q.a) * d - z / 2, f.y + Math.sin(q.a) * d + w * w * M * 0.09 - z / 2, z, z); } }); });
+        g.globalCompositeOperation = 'source-over'; glass.forEach(q => { const w = clamp01(u / 0.9); if (w >= 1) return; const d = q.v * (1 - Math.pow(1 - w, 2)); g.save(); g.translate(cx + Math.cos(q.a) * d, cy + Math.sin(q.a) * d + u * u * H * 0.35); g.rotate(q.r * u); g.scale(Math.cos(q.r * u * 1.3), 1); g.globalAlpha = 0.6 * (1 - w); g.fillStyle = '#bfe6ff'; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); q.p.forEach((a, i) => g.lineTo(Math.cos(a) * q.z * (1 - i * 0.2), Math.sin(a) * q.z)); g.closePath(); g.fill(); g.stroke(); g.restore(); });
+        g.globalAlpha = fade; balls.forEach(q => { const w = u - 0.05; if (w > 0) ball(g, cx + Math.cos(q.a) * q.v * W * 0.62 * w, cy + Math.sin(q.a) * q.v * H * 0.75 * w + w * w * H * 0.75, q.r, q.s * w); });
+        ribs.forEach(q => { const y = q.y + (u - 0.25) * q.v * 1.6; if (u < 0.25 || y > H) return; g.fillStyle = q.c; for (let j = 0; j < 7; j++) g.fillRect(q.x + Math.sin(q.p + u * 6 + j * 0.6) * 9, y + j * 5, q.w * Math.abs(Math.cos(q.p + u * 5 + j * 0.4)) + 1, 5); });
+        g.restore(); } };
+  }
   function quick(def, sc, o, done) {
     const hit = !!(o.best && o.best.promo === 'pfty'), N = Math.max(3, Math.min(7, def.count || 5)), mid = (N - 1) / 2, el = document.createElement('div');
     el.className = 'pfo pff pfo-' + (def.anim || 'storm') + (hit ? ' hit' : '');
@@ -151,6 +173,7 @@
     const pk = el.querySelector('.pfo-pk'), pfp = pk.firstElementChild, [ht, hb] = el.querySelectorAll('.pff-h'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap'), beam = el.querySelector('.pff-beam'), word = el.querySelector('.pff-w'), cards = [...el.querySelectorAll('.pff-c')];
     const s = sc.init(W, H), M = Math.min(W, H), cx = W / 2, cy = H * 0.46, COL = hit ? ['#ffd84a', '#fff6d0', '#ff9a3c', '#4fb4ff'] : [sc.col, '#ffffff', '#4fb4ff', '#ffd84a']; s.BURST = sc.BURST; s.col = sc.col;
     const inn = Array.from({ length: lite ? 60 : 140 }, () => ({ a: rnd(0, 6.283), d: rnd(0.35, 1), o: Math.random(), v: rnd(0.8, 1.8), c: COL[Math.random() * 4 | 0] })), out = Array.from({ length: lite ? 90 : 240 }, () => ({ a: rnd(0, 6.283), v: rnd(0.2, 1.3) * M, z: rnd(3, 9), sp: rnd(-9, 9), c: COL[Math.random() * 4 | 0] }));
+    const X = extras(W, H, COL, lite, hit);
     const BEAT = [0.35, 0.75, 1.1, 1.35, 1.55]; let r = reduce() ? FB : 0, last = performance.now(), raf = 0, ended = false;
     const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
     el.addEventListener('click', () => { if (r < FB) r = FB; else end(); });
@@ -161,7 +184,7 @@
       try { sc.frame(g, t, W, H, s, P, u < 0 ? dt * Math.min(k, 2) : dt); } catch (e) { if (window.console) console.warn('PFTY scene', e); end(); return; }
       const beat = BEAT.reduce((a, b) => (r >= b ? Math.max(a, 1 - (r - b) * 6) : a), 0);
       if (u < 0) {
-        g.save(); g.globalCompositeOperation = 'lighter';
+        X.before(g, r, c); g.save(); g.globalCompositeOperation = 'lighter';
         for (let i = 0; i < (lite ? 24 : 54); i++) { const a = i * 2.399 + Math.floor(r * 18), q = (i * 0.37 + r * 2.4) % 1, r0 = M * (0.35 + q * 0.7); g.strokeStyle = COL[i % 4]; g.globalAlpha = c * c * 0.5 * (1 - q); g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * (r0 + M * 0.3 * c), cy + Math.sin(a) * (r0 + M * 0.3 * c)); g.stroke(); }      // speed lines
         inn.forEach(q => { const w = (r * q.v + q.o) % 1, d = q.d * (1 - w) * (1 - w) * M * 0.8, a = q.a + w * 3.2; g.fillStyle = q.c; g.globalAlpha = Math.min(1, w * 3) * (0.35 + c * 0.65); g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2 + w * 3, 2 + w * 3); });      // sparks pulled in
         for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { const a = r * (5 + c * 9) + i * 1.571 - j * 0.09; glowDot(g, cx + Math.cos(a) * M * 0.27, cy + Math.sin(a) * M * 0.27 * (0.45 + 0.4 * Math.sin(i)), M * 0.045 * (1 - j / 8), COL[i], (1 - j / 7) * c); }      // orbs with tails
@@ -173,7 +196,7 @@
         out.forEach(q => { const d = q.v * (1 - Math.pow(1 - clamp01(u / 1.2), 3)) * 1.3; g.save(); g.translate(cx + Math.cos(q.a) * d, cy + Math.sin(q.a) * d + u * u * H * 0.22); g.rotate(q.sp * u); g.globalAlpha = 1 - clamp01((u - 0.5) / 0.8); g.fillStyle = q.c; g.fillRect(-q.z / 2, -q.z / 2, q.z, q.z * 0.6); g.restore(); }); g.restore();      // confetti
         for (let i = 0; i < 3; i++) { const w2 = (u - i * 0.12) * 1.5; if (w2 > 0 && w2 < 1) ring(g, cx, cy, w2 * M * 1.1, 14 * (1 - w2), COL[i], 1 - w2); }
         if (hit && u < 0.8) lightning(g, cx + rnd(-W, W) * 0.5, -10, cx + rnd(-90, 90), cy, 4, '#fff', '#ffd84a', 2);
-        P.o = 0;
+        X.after(g, u); P.o = 0;
       }
       const T = (x, y, z, rx, ry, rz) => `translate(${x}px, ${y}px) translate(-50%,-50%) scale(${z}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
       pk.style.transform = T(P.x, P.y, P.s, P.rx, P.ry, P.rz || 0); pk.style.opacity = P.o; pfp.style.setProperty('--glow', P.glow);
