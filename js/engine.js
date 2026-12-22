@@ -570,7 +570,7 @@ window.RUT = window.RUT || {};
   P.enforceSet = function (dt) {
     const s = this.sp; if (!s) return;
     const b = this.ball; s.t += dt;
-    if (b.owner !== s.taker || dist(b, { x: s.bx, y: s.by }) > 3 || s.t > (this.hx >= 11 && this.ctls[0] && this.ctls[1] ? 10 : 16)) {
+    if (b.owner !== s.taker || dist(b, { x: s.bx, y: s.by }) > 3 || s.t > (this.hx >= 12 && s.kind === 'FREE KICK' && this.ctlOf(s.taker) ? 26 : this.hx >= 11 && this.ctls[0] && this.ctls[1] ? 10 : 16)) {
       if (s.plan && b.owner !== s.taker && s.t < 16) { this.spAfter = { plan: s.plan, kind: s.kind, team: s.team, taker: s.taker, until: this.t + 3.2, wall: s.wall }; if (s.wall) { this.fkWall = { players: s.wall, until: this.t + 2.2, jump: this.rng() < 0.6, t0: this.t }; } }
       this.sp = null; return;
     }
@@ -1907,9 +1907,14 @@ window.RUT = window.RUT || {};
   /** v184 (JODIO: "a run-up like FC27; I should see the players far from the ball"): at a penalty, direct free kick or corner the taker is drawn
    *  a few steps back and to the side of the ball; his kick waits while he runs in (drawing only, the simulation keeps him on the ball).
    *  v419: he places it, walks backwards to his mark, waits in his own way and comes in on a curve. f = how much of the way is left, w = seconds since the ball was placed. */
+  /** v432 (JODIO): where the taker of a free kick stands follows the kick you chose: his natural side (inside curl), the other side (outside curl) or straight behind the ball (knuckleball). He walks across. Drawing only. */
+  P.runSide = function (p, c) {
+    const k = this.ctlOf(p); if (!k || c.pen || c.corner || c.lng) return 1; const to = k.spKnuckle ? 0.12 : (k.spCurve || 1) < 0 ? -1 : 1, now = performance.now(), q = p._sd && now - p._sd.t < 400 ? p._sd : (p._sd = { v: to, t: now });
+    q.v += clamp(to - q.v, -(now - q.t) / 450, (now - q.t) / 450); q.t = now; return q.v;
+  };
   P.runOff = function (p) {
     const c = this.ball.owner === p && this.spCamera(); if (!c) return null; const R = this.runStyle(p, c.pen), short = c.corner ? 0.86 : 1;
-    const L = Math.hypot(c.gx - c.bx, c.gy - c.by) || 1, dx = (c.gx - c.bx) / L, dy = (c.gy - c.by) / L, lf = this.leftFoot(p) ? 1 : -1, back = R.back * short, side = R.side * lf * short, wt = this._so ? this._so.t : this.penaltyKick ? this._penC || 0 : this.sp ? this.sp.t : 9;
+    const L = Math.hypot(c.gx - c.bx, c.gy - c.by) || 1, dx = (c.gx - c.bx) / L, dy = (c.gy - c.by) / L, lf = this.leftFoot(p) ? 1 : -1, back = R.back * short, side = R.side * lf * short * this.runSide(p, c), wt = this._so ? this._so.t : this.penaltyKick ? this._penC || 0 : this.sp ? this.sp.t : 9;
     let f = 1; if (p._runUp) { const u = 1 - clamp(p._runUp.left / p._runUp.T, 0, 1), A = R.at; let i = 0; while (i < A.length - 2 && u > A[i + 1][0]) i++; const s = (j) => { const a = A[Math.max(0, j - 1)], b = A[Math.min(A.length - 1, j + 1)]; return (b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]); }, h = A[i + 1][0] - A[i][0], t = clamp((u - A[i][0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
       f = 1 - clamp((2 * t3 - 3 * t2 + 1) * A[i][1] + (t3 - 2 * t2 + t) * h * (i ? s(i) : 0) + (3 * t2 - 2 * t3) * A[i + 1][1] + (t3 - t2) * h * (i + 1 === A.length - 1 ? s(i + 1) * 0.55 : s(i + 1)), 0, 1); }
     const q = clamp((wt - 0.15) / clamp(Math.hypot(back, side) * 0.4, 1.3, 2.6), 0, 1), bk = q * q * (3 - 2 * q), F = f * (0.12 + 0.88 * bk), w = Math.pow(F, 0.82);
@@ -4625,7 +4630,7 @@ window.RUT = window.RUT || {};
   P.soStep = function (dt) {
     const S = this._so, b = this.ball; S.t += dt; this.soT = (this.soT || 0) + dt; this.runUpTick(dt); this.effects.forEach(e => { e.t += dt; }); this.effects = this.effects.filter(e => e.t < e.life); if (!this.headless) this.stepNets(dt); if (this.netHit) this.netHit.t += dt;
     const t0 = this.t; this.t += dt; this.players.forEach(p => { for (const k in p.cool) if (p.cool[k] > 0) p.cool[k] -= dt; });
-    const c = this.ctls[S.taker.team]; if (c) { c.controlled = S.taker; if (b.owner === S.taker) { if (S.t > 0.6) this.humanThink(S.taker, dt, c); if (this._sho && S.t > 14 && b.owner === S.taker && !S.taker._runUp) { if (S.fk) this.fkShoot(S.taker, 'curl'); else this.shoot(S.taker, 0, 0.7); } } } else if (b.owner === S.taker && !S.taker._runUp && S.t > (S.fk ? 2.6 : 1.7) && !(!S.fk && this.penWait(S.taker.team, S.t))) { if (S.fk) this.fkShoot(S.taker, this.rng() < 0.8 ? 'curl' : 'low'); else this.shoot(S.taker, 0, 0.7); }
+    const c = this.ctls[S.taker.team]; if (c) { c.controlled = S.taker; if (b.owner === S.taker) { if (S.t > 0.6) this.humanThink(S.taker, dt, c); if (this._sho && S.t > (this.hx >= 12 && S.fk ? 24 : 14) && b.owner === S.taker && !S.taker._runUp) { if (S.fk) this.fkShoot(S.taker, 'curl'); else this.shoot(S.taker, 0, 0.7); } } } else if (b.owner === S.taker && !S.taker._runUp && S.t > (S.fk ? 2.6 : 1.7) && !(!S.fk && this.penWait(S.taker.team, S.t))) { if (S.fk) this.fkShoot(S.taker, this.rng() < 0.8 ? 'curl' : 'low'); else this.shoot(S.taker, 0, 0.7); }
     if (S.fk && this.sp) this.sp.t += dt;
     if (c && S.hit) c.hold = c.queued = null; this.gkThink(S.gk, dt); if (b.owner === S.gk || this.hx >= 10 && S.hit && !S.gk.dive && (S.res || !b.shot || b.shot.beat)) S.gk.tx = S.gk.ty = 0; this.integratePlayers(dt, false);
     if (b.owner !== S.taker && !S.hit) { S.hit = S.t; S.sh = b.shot; if (S.fk) { this.fkWall = { players: S.wall, until: this.t + 2.2, jump: this.rng() < 0.6, t0: this.t }; if (this.fkWall.jump) S.wall.forEach(p => { p.cool.head = 0.5; }); this.sp = null; } }
@@ -6010,7 +6015,7 @@ void main(){
       const q0 = clamp(this.dead(p), 0, 1), T = proj(gx, ty, F.z), r = Math.max(5, T.k * (0.34 + 0.6 * (1 - q0)) / ZOOM * (pw > 0.94 ? 1.5 : 1)), sw = Math.sin(performance.now() / 260) * 0.6;      // the ring is how exact this taker is
       ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(T.x, T.y, r + sw, 0, 7); ctx.stroke(); ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1.3; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(T.x, T.y, 1.3, 0, 7); ctx.fill();
       for (let i = 0; i < 4; i++) { const g = i * Math.PI / 2 + 0.785, a0 = r + sw + 1.5; ctx.beginPath(); ctx.moveTo(T.x + Math.cos(g) * a0, T.y + Math.sin(g) * a0); ctx.lineTo(T.x + Math.cos(g) * (a0 + 3), T.y + Math.sin(g) * (a0 + 3)); ctx.stroke(); } ctx.restore();
-      this.spPanel(ctx, p, c, kn ? 'KNUCKLEBALL' : out ? 'OUTSIDE CURL' : 'INSIDE CURL', 'FREE KICK', Math.round(D) + ' M', S.fkAccuracy || S.freeKickAccuracy || S.curve || 70);
+      this.spPanel(ctx, p, c, kn ? 'KNUCKLEBALL' : out ? 'OUTSIDE CURL' : 'INSIDE CURL', 'FREE KICK', Math.round(D) + ' M', S.fkAccuracy || S.freeKickAccuracy || S.curve || 70, this.touchUI ? 'AIM  5 SECONDS      CHOOSE YOUR POSITION      HOLD SHOOT' : null);
     }
     // v186 (JODIO: "for penalties choose a side, accuracy from the stat"): your aim point on the goal with a spread circle sized by his Penalties stat
     if (this.penaltyKick && b.owner && this.ctlOf(b.owner) && !b.owner._runUp && this.phase === 'play') {      // v419: the target sits anywhere in the goal; the outer ring is his composure, the coloured disc is how exact he is right now
