@@ -129,6 +129,7 @@ window.RUT = window.RUT || {};
     if (def.guaranteeMin) o.guaranteeMin = Math.max(75, def.guaranteeMin - 3);
     if (def.topChance) o.topChance = def.topChance * 0.2;
     ['nlpofmChance', 'nlstarChance', 'clChance', 'bdorChance'].forEach(k => { if (Array.isArray(def[k])) o[k] = def[k].map(v => v * 0.15); else if (def[k] && def[k] < 1) o[k] = def[k] * 0.15; });
+    if (def.pfty) { o.bands = [[85, 86, 80], [87, 88, 20]]; o.guaranteeMin = 85; o.pfty = Object.assign({}, def.pfty, { chance: def.pfty.chance * 0.15 }); }      // v427 (JODIO): a PFTY pack won in an SBC holds players rated 85 to 88, and a PFTY card is far rarer (it kept its full chance before)
     o.nerfTop = true;
     return o;
   }
