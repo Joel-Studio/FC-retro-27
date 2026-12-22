@@ -348,7 +348,7 @@ window.RUT = window.RUT || {};
     const L = cur(), t = L.teams[i], def = LGS[L.lg];
     if (L.rounds) {
       const c = world().clubs[t.name], cards = c.xi.map(ref => refCard(ref, t.name));
-      return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, hot: T5.hot, gb: T5.gb };
+      return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, sharp: 1.5, hot: T5.hot, gb: T5.gb };
     }
     const r = RUT.DB.rng(t.seed);
     const stars = RUT.DB.players.filter(c => c.club === t.name && c.rating >= 80 && c.rating <= 90).sort((a, b) => b.rating - a.rating);
@@ -359,7 +359,7 @@ window.RUT = window.RUT || {};
       const ovr = Math.round(clamp(t.ovr + (r() - 0.5) * 4, 80, 90));
       return RUT.DB.synthCard('t5' + L.lg + k + '_' + i, t.name, def.nat[Math.floor(r() * def.nat.length)], pos, ovr, r);
     });
-    return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, hot: T5.hot, gb: T5.gb };
+    return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, sharp: 1.5, hot: T5.hot, gb: T5.gb };
   }
   /** A club's squad for the squad viewer: XI first, then the rest. */
   function squad(name) {
@@ -453,7 +453,7 @@ window.RUT = window.RUT || {};
   function uclBegin() { const U = ucl(); if (!uclCanPlay()) return false; U.day.n++; RUT.State.save(); return true; }
   function uclOpponent(i) {
     const U = ucl(), c = U.clubs[i], wc = world().clubs[c.name], cards = wc ? wc.xi.map(ref => refCard(ref, c.name)) : opponentFallback(c);
-    return { name: c.name, short: c.name, cards: uclElite(cards, c.name), kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, switchTac: true, smart: UCL.smart, teamIQ: UCL.teamIQ, hot: T5.hot, gb: T5.gb };
+    return { name: c.name, short: c.name, cards: uclElite(cards, c.name), kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, switchTac: true, smart: UCL.smart, sharp: 1.5, teamIQ: UCL.teamIQ, hot: T5.hot, gb: T5.gb };
   }
   /* v226 (JODIO): Champions League opponents field 88-96 players and can use special cards. Each player takes his best version rated 88-96
      (a promo card when he has one); a player with none is replaced by an 88-96 card for that position, from his own club first. */

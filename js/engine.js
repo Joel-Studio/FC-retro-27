@@ -453,6 +453,7 @@ window.RUT = window.RUT || {};
         if (tr && tr[ar]) (TRAIN_KEYS[ar]).forEach(k => { if (sub[k] != null) sub[k] = Math.round(sub[k] + Math.min(0.9, 2 * tr[ar]) * (99 - sub[k])); }); }
       return Object.assign({}, c, { sub }); }) : t.cards);
     [cfg.home, cfg.away].forEach((t, ti) => smartCards(t, ti).forEach((c, i) => this.players.push(makePlayer(c || fallbackCard(i), ti, i, this.rng, this.tac[ti].roles, this.tac[ti].formKey && RUT.State.FORMS[this.tac[ti].formKey] ? RUT.State.FORMS[this.tac[ti].formKey].pos : null))));
+    this.sharp = [cfg.home, cfg.away].map(t => (cfg.hx | 0) >= 6 && t && t.sharp > 1 ? t.sharp : 1);      // v420: Top 5, Champions League and Champions sides: 1.5 = decides in two thirds of the time and is that much surer of the best option
     [cfg.home, cfg.away].forEach((t, ti) => { if (t && t.smart > 1.5) this.players.forEach(p => { if (p.team === ti) p.iq = Math.min(1.2, p.iq + 0.3 * (t.smart - 1.5)); }); });   // v94: past 1.5 the football brain itself sharpens (2.0 = +0.15)
     if (this.brain) this.players.forEach(p => { p.iq = Math.min(1.15, p.iq + 0.1); });
     // v120: past smart 2 the side also thinks faster (smart 4 = decisions twice as quick) and its passes find their man more truly
@@ -1205,7 +1206,9 @@ window.RUT = window.RUT || {};
       const side = gk && Math.abs(gk.y - PH2) > 0.8 ? (gk.y > PH2 ? -1 : 1) : (this.rng() < 0.5 ? -1 : 1);
       ty = PH2 + side * (GOAL_HALF - 0.55) * clamp(0.35 + 0.55 * nrm(d > 20 ? s.longShots : s.finishing) + this.gauss() * 0.1, 0.2, 0.95);
     }
+    if (this.hx >= 6 && opt.ty != null && bar != null) ty = PH2 + clamp((ty - PH2) * 1.17, -(GOAL_HALF - 0.55), GOAL_HALF - 0.55);      // v420: he has run closer by the time he strikes, so the same body angle would end nearer the keeper
     let speed = (11 + 22 * nrm(s.shotPower)) * (0.5 + 0.5 * power);                 // power stat scales how hard it is hit
+    if (this.hx >= 6 && bar != null && !this.penaltyKick && len(p.vx, p.vy) > 2.5) speed *= 1.03;      // v420: the run goes into the ball
     if (powerPS) speed *= (p.pf['Power Shot'] || 0) ? 1 + 0.15 * p.pf['Power Shot'] : 1.12;
     if (low) speed *= 1.3;                                                          // v208 (JODIO): low driven shots fly 30% faster
     // the stat that decides the accuracy of this kind of strike
@@ -1362,15 +1365,19 @@ window.RUT = window.RUT || {};
     if (opt.onFrame && !head) { const T = Math.abs(gx - p.x) / Math.max(1, Math.abs(Math.cos(ang)) * speed), zT = vz * T - 4.905 * T * T; if (zT > GOAL_H - 0.45) vz = (GOAL_H * 0.55 + 4.905 * T * T) / T; }   // v342 (JODIO): a Range Finder strike never flies over the bar
     if (fkC && this.hx >= 5 && !chip && !isPen && !head) { const f = this.fkSolve(p, power, fkC.spH, knuck), q0 = clamp(this.dead(p), 0, 1); speed = f.speed; vz = f.vz + this.gauss() * (0.16 + 0.5 * (1 - q0)) * (knuck ? 1.7 : 1) + (power > 0.94 ? 0.9 * (1 - 0.6 * q0) : 0); fkC.spH = null; }      // v419: a full bar is hard to keep down
     if (isPen && this.hx >= 5) { const k = this.penStrike(p, power); ang = k.ang; speed = k.speed; vz = k.vz; spin = 0; tspin = 0; curlComp = 0; }
-    if (bar != null) { p.cool.plant = 0.12; p.vx *= 0.8; p.vy *= 0.8; }                               // v327 (JODIO): shots can be hit on the run: he barely breaks stride
+    if (bar != null && this.hx >= 6) { if (!isPen && !fkDirect) p.cool.follow = 0.5; } else if (bar != null) { p.cool.plant = 0.12; p.vx *= 0.8; p.vy *= 0.8; }                               // v327 (JODIO): shots can be hit on the run: he barely breaks stride
     if (curlComp && !chip && Math.abs(gx - p.x) > 4) {   // v223 (JODIO): the launch angle is solved on the real flight (spin fading, drag, bounces), so a curler aimed at the far post bends in and finishes at the far post instead of drifting back to the middle
       const dx = gx - p.x, tgt = p.y + Math.tan(ang + curlComp) * dx;
       for (let it = 0; it < 3; it++) { const yc = this.curlCross(p.x, p.y, Math.cos(ang) * speed, Math.sin(ang) * speed, vz, spin, tspin, gx); if (yc == null || Math.abs(tgt - yc) < 0.05) break; ang += dir * Math.atan2(tgt - yc, Math.abs(dx)); }
     }
+    let tight = 0; if (this.hx >= 6 && !isPen && !fkDirect) {      // v420: from the byline there is hardly any goal to see. tight = 0 (open) .. 1 (almost none); most of those go across the face or into the side netting, for everybody and every kind of shot
+      const ax = Math.max(0.3, Math.abs(gx - b.x)), ay = Math.abs(b.y - PH2), see = Math.atan2(ay + GOAL_HALF, ax) - Math.atan2(ay - GOAL_HALF, ax); tight = clamp((0.68 - see / (2 * Math.atan2(GOAL_HALF, Math.sqrt(ax * ax + ay * ay)))) / 0.24, 0, 1);      /* against the same distance straight in front, so a long shot from the middle is not a tight one */
+      if (tight > 0 && this.rng() < 0.97 * tight) { const sd = b.y > PH2 ? 1 : -1, y = this.rng() < 0.45 ? PH2 + sd * (GOAL_HALF + 0.5 + 0.9 * this.rng() + Math.min(5, Math.max(0, ay - GOAL_HALF) / ax * 0.7)) : PH2 - sd * (GOAL_HALF + 5 + 9 * this.rng() + 6 * tight); ang = Math.atan2(y - b.y, gx - b.x); spin = 0; }
+    }
     this.kick(p, Math.cos(ang) * speed, Math.sin(ang) * speed, vz, spin, powerPS ? 'power' : (finesse ? 'finesse' : 'shot'), tspin);
     p.kickType = 'shot';
     const q = clamp(1 - err / 0.32, 0, 1);
-    this.ball.shot = { team: p.team, by: p, saveChecked: false, pen: isPen, fk: fkDirect && !isPen, bk, fe, type, q, scuff, green: !!(tm && tm.kind === 'green'), curl: curlAimY != null ? Math.abs(curlComp) : 0, aimY: curlAimY, pw: power, fx: p.x };
+    this.ball.shot = { team: p.team, by: p, saveChecked: false, pen: isPen, fk: fkDirect && !isPen, bk, fe, type, q, tight, scuff, green: !!(tm && tm.kind === 'green'), curl: curlAimY != null ? Math.abs(curlComp) : 0, aimY: curlAimY, pw: power, fx: p.x };
     this.stats.shots[p.team]++;
     if (!isPen) this.ev('shot', p, { head: !!head, volley: !!volley, chip: !!chip });
     if (this.learn && !isPen) { const sc = this.scout[p.team]; sc.shots++; if (Math.abs(p.x - (this.teams[p.team].dir > 0 ? PITCH_W : 0)) > 0.19 * PITCH_W) sc.longS++; }
@@ -2033,6 +2040,11 @@ window.RUT = window.RUT || {};
     return clamp((best - c.aim) * dir * (gain || 1.6) * 2, -1, 1) * dir * dir;
   };
   /** Holding SHOOT: the player stops, walks slowly toward the aim point and A / D (or the mouse) swings the arrow; the bar sets the power. */
+  /** v420: he shoots on the run. While SHOOT is held he keeps going at the pace he had (or gets going, if he stood still) instead of stopping to walk. */
+  P.shotRun = function (p, c, dt) {
+    if (c.hsp == null) c.hsp = clamp(len(p.vx, p.vy) * 0.95, 4, 6.6); const gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, v = Math.abs(gx - p.x) < 5 ? 2 : c.wd > 9 ? 3.4 : c.hsp;
+    p.sprinting = false; p.tx = p.fx * v; p.ty = p.fy * v; c.wd += v * dt;
+  };
   P.aimStep = function (p, c, dt, dx) {
     const dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0;
     let ax = dx;
@@ -2042,7 +2054,7 @@ window.RUT = window.RUT || {};
     p.sprinting = false;
     const ty = PH2 + c.aim * (GOAL_HALF - 0.55), fx = gx - p.x, fy = ty - p.y, L = len(fx, fy) || 1;
     p.fx = fx / L; p.fy = fy / L;
-    if (c.wd < 2.4) { p.tx = p.fx * 1.2; p.ty = p.fy * 1.2; c.wd += 1.2 * dt; } else { p.tx = 0; p.ty = 0; }
+    if (this.hx >= 6) this.shotRun(p, c, dt); else if (c.wd < 2.4) { p.tx = p.fx * 1.2; p.ty = p.fy * 1.2; c.wd += 1.2 * dt; } else { p.tx = 0; p.ty = 0; }
   };
   /** Semi / full assist, holding SHOOT: no arrow. The body is locked to the way he faced at the press, and A / D only pick front-left / front-right of that. */
   P.faceStep = function (p, c, dt, dx) {
@@ -2051,8 +2063,8 @@ window.RUT = window.RUT || {};
     p.fx = c.hfx; p.fy = c.hfy;
     if (this.assist !== 'full') {
       p.sprinting = false;
-      if (c.wd < 2.4) { p.tx = p.fx * 1.2; p.ty = p.fy * 1.2; c.wd += 1.2 * dt; } else { p.tx = 0; p.ty = 0; }
-    }
+      if (this.hx >= 6) this.shotRun(p, c, dt); else if (c.wd < 2.4) { p.tx = p.fx * 1.2; p.ty = p.fy * 1.2; c.wd += 1.2 * dt; } else { p.tx = 0; p.ty = 0; }
+    } else if (this.hx >= 6 && !p.tx && !p.ty) this.shotRun(p, c, dt);
   };
   /** Where a facing-based shot lands on the goal line (y): straight along (hfx, hfy), turned 24 degrees to his left (A) or right (D). */
   P.faceTarget = function (p, c, side) {
@@ -2133,7 +2145,7 @@ window.RUT = window.RUT || {};
     const max = p.sprinting ? p.sprintMax : p.jogMax;
     if (p.cool.plant > 0) { p.sprinting = false; p.tx = 0; p.ty = 0; }
     else if (L > 0 && p.cool.rush > 0) { p.sprinting = true; p.tx = dx / Math.max(1, L) * p.sprintMax; p.ty = dy / Math.max(1, L) * p.sprintMax; }
-    else if (L > 0) { p.tx = dx / Math.max(1, L) * max; p.ty = dy / Math.max(1, L) * max; } else { p.tx = 0; p.ty = 0; }
+    else if (L > 0) { p.tx = dx / Math.max(1, L) * max; p.ty = dy / Math.max(1, L) * max; } else if (p.cool.follow > 0) { p.tx = p.fx * 3.4; p.ty = p.fy * 3.4; } else { p.tx = 0; p.ty = 0; }      // v420: he runs out of the shot
     if (b.owner === p && (this.penaltyKick || (this.sp && this.sp.taker === p) || p._runUp)) { p.tx = 0; p.ty = 0; p.sprinting = false; p.vx = 0; p.vy = 0; }   // v188: the taker of a penalty, free kick or corner stays put (A / D only aim)
 
     // power bars fill while the button is held on the ball (shots fill a little slower than passes)
@@ -2153,7 +2165,7 @@ window.RUT = window.RUT || {};
       const k = c.strike; k.t += dt;
       if (b.owner !== p || p.cool.stun > 0) c.strike = null;
       else {
-        p.sprinting = false; p.tx *= 0.6; p.ty *= 0.6;   // v327: the wind-up happens on the move
+        p.sprinting = false; if (this.hx >= 6) { const v = this.penaltyKick || this.sp && this.sp.taker === p ? 0 : Math.max(3.2, (c.hsp || 4) * 0.85); p.tx = p.fx * v; p.ty = p.fy * v; } else { p.tx *= 0.6; p.ty *= 0.6; }   // v327: the wind-up happens on the move
         if (k.t >= k.T) {
           c.strike = null; c.grace = 0.18;
           const AS = ASSIST[this.assist], dd = k.press == null ? null : k.T - k.press;
@@ -2186,7 +2198,7 @@ window.RUT = window.RUT || {};
         else {
           const tt = type === 'power' ? 0.3 : type === 'chip' || type === 'finesse' ? 0.24 : type === 'low' ? 0.18 : 0.2;
           c.strike = { aim, pw, bar: power, type, ty: fty, t: 0, T: b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0.04 : this.t - (b.gotT == null ? -9 : b.gotT) < 0.35 ? tt * 0.6 : tt, press: null };   // v337 (JODIO): a ball headed out of the air goes at once, no wind-up   // a first-time strike has no wind-up
-          p.cool.plant = 0.08; p.vx *= 0.8; p.vy *= 0.8;
+          if (this.hx >= 6) { c.strike.T = Math.max(c.strike.T, b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0 : 0.2); } else { p.cool.plant = 0.08; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
     } else {
@@ -2283,7 +2295,7 @@ window.RUT = window.RUT || {};
     const TC = this.tac[p.team], F = FORMATIONS[TC.formation], own = dir > 0 ? 0 : PITCH_W;
     // pressing: after a turnover the whole team presses everywhere (counter-press); otherwise only in the styles' own press zone, below it they drop and contain
     const cpress = this.t - this.lostAt[p.team] < TC.counterPress + 2.5 * this.eliteT[p.team];   // v219: elite sides counter-press longer
-    const zoneOK = cpress || Math.abs(b.x - own) / PITCH_W <= TC.pressZone;
+    const zoneOK = cpress || Math.abs(b.x - own) / PITCH_W <= TC.pressZone + (this.hx >= 6 ? 0.22 : 0);
     if (cpress && chaser === p && theyHave && this.t - this.lostAt[p.team] < 0.6) this.shout(p, 'PRESS!', '#ffb070');
     const kclaim = this.t - this.gkClaim[p.team] < 0.7;                                            // the keeper shouted: leave it to him
 
@@ -2299,19 +2311,19 @@ window.RUT = window.RUT || {};
     }
     if (!weHave && chaser === p && theyHave && !zoneOK) {
       const car = b.owner, ux = own - car.x, uy = PH2 - car.y, ul = len(ux, uy) || 1;
-      this.seek(p, car.x + ux / ul * 6.5, car.y + uy / ul * 6.5, dist(p, car) > 12);               // contain: stay goal-side, never lunge
+      const gap = this.hx >= 6 ? 3.4 : 6.5; this.seek(p, car.x + ux / ul * gap, car.y + uy / ul * gap, dist(p, car) > (this.hx >= 6 ? 6 : 12));               // contain: stay goal-side, never lunge
       return;
     }
     if (theyHave && p !== chaser && zoneOK && !p.isGK) {
       const nP = Math.min(5, TC.press + (cpress ? 1 : 0));
       const rank = nP >= 2 ? this.pressRank(p.team, chaser).indexOf(p) : -1;
-      if (rank >= 0 && rank < (cpress ? nP - 1 : Math.min(nP - 1, 1)) && !p.tr.has('lzy')) {   // one helper at most outside the counter-press: the rest stay on their men (no bunching round the ball)                                                              // swarm: cut the carrier's angles at about 4.5 m
+      if (rank >= 0 && rank < (cpress ? nP - 1 : Math.min(nP - 1, this.hx >= 6 && dist(p, b) < 13 ? 2 : 1)) && !p.tr.has('lzy')) {   // one helper at most outside the counter-press: the rest stay on their men (no bunching round the ball)                                                              // swarm: cut the carrier's angles at about 4.5 m
         const car = b.owner, ux = own - car.x, uy = PH2 - car.y, ul = len(ux, uy) || 1, ang = [0.9, -0.9, 1.9, -1.9][rank] || 0;
         const cx = ux / ul, cy = uy / ul, rx = cx * Math.cos(ang) - cy * Math.sin(ang), ry = cx * Math.sin(ang) + cy * Math.cos(ang);
-        this.seek(p, car.x + rx * 4.5, car.y + ry * 4.5, true);
+        const gp = this.hx >= 6 ? (rank === 0 ? 1.7 : 3.4) : 4.5; this.seek(p, car.x + rx * gp, car.y + ry * gp, true);      // v420: the second man goes right up to him
         if (p.cool.tackle <= 0 && p.cool.decide <= 0) {
           p.cool.decide = 0.2 + this.rng() * 0.1;
-          if (dist(p, car) < 1.4 + 0.8 * nrm(p.card.sub.standingTackle) && this.rng() < 0.45 * TC.aggro * (0.35 + 0.9 * this.defQ(p)) * (p.tr.has('stp') ? 1.25 : 1)) this.tackle(p, false);
+          if (dist(p, car) < 1.4 + 0.8 * nrm(p.card.sub.standingTackle) && this.rng() < (this.hx >= 6 ? 0.8 : 0.45) * TC.aggro * (0.35 + 0.9 * this.defQ(p)) * (p.tr.has('stp') ? 1.25 : 1)) this.tackle(p, false);
         }
         return;
       }
@@ -2336,24 +2348,24 @@ window.RUT = window.RUT || {};
           tx = car.x + car.vx * 0.25 + nx * sg * 0.85; ty = car.y + car.vy * 0.25 + ny * sg * 0.85;
         } }
       // jockey: a defender (not a pressing side) backs off goal-side of the carrier at his pace and waits for a heavy touch instead of diving in
-      let jock = TC.defSmart && p.slot >= 1 && p.slot <= F.nDef && !cpress && dC < 5.5 && dC > 1.7 && !this.ctlOf(p) && Math.abs(car.x - own) > 14;
-      if (jock && (p.fpos || RUT.State.BASE_FORMATION[p.slot]) === 'CB') {                                 // centre-backs jockey for 2 seconds at most, then go for the tackle
+      let jock = TC.defSmart && p.slot >= 1 && p.slot <= F.nDef && !cpress && dC < (this.hx >= 6 ? 3.6 : 5.5) && dC > 1.7 && !this.ctlOf(p) && Math.abs(car.x - own) > 14;
+      if (jock && (this.hx >= 6 || (p.fpos || RUT.State.BASE_FORMATION[p.slot]) === 'CB')) {                                 // centre-backs jockey for 2 seconds at most, then go for the tackle
         if (p.jockCar !== car || this.t - (p.jockLast || -9) > 0.6) { p.jockCar = car; p.jockT0 = this.t; }
         p.jockLast = this.t;
-        if (this.t - p.jockT0 > 0.8) jock = false;
+        if (this.t - p.jockT0 > (this.hx >= 6 ? 0.35 : 0.8)) jock = false;
       }
       if (jock) {
         const ux = own - car.x, uy = PH2 - car.y, ul = len(ux, uy) || 1;
         this.seek(p, car.x + car.vx * 0.2 + ux / ul * 1.8, car.y + car.vy * 0.2 + uy / ul * 1.8, dC > 4);
       } else this.seek(p, tx, ty, true);
       if (p.cool.tackle <= 0 && p.cool.decide <= 0) {
-        p.cool.decide = 0.13 - 0.06 * dq + this.rng() * 0.06;
+        p.cool.decide = (0.13 - 0.06 * dq + this.rng() * 0.06) / this.sharp[p.team];
         const reach = 1.05 + 0.6 * nrm(p.card.sub.standingTackle), dB = dist(p, b), loose = dist(b, car) > 1.25;
-        if (dB < reach && this.rng() < (0.5 + 0.45 * dq + (dB < reach * 0.7 ? 0.15 : 0)) * (p.tr.has('stp') ? 1.2 : 1) * (jock && !loose ? 0.8 : 1)) this.tackle(p, false);
+        if (dB < reach && this.rng() < ((this.hx >= 6 ? 0.7 : 0.5) + 0.45 * dq + (dB < reach * 0.7 ? 0.15 : 0)) * (p.tr.has('stp') ? 1.2 : 1) * (jock && !loose ? 0.8 : 1)) this.tackle(p, false);
         else if (dC > 1.2 && dC < 3.2 && !(jock && !loose)) {
           // slide: smart players only from the front or side with the ball exposed; weak players dive in from anywhere
           const behind = (p.fx * car.fx + p.fy * car.fy) > 0.5 && ((car.x - p.x) * car.fx + (car.y - p.y) * car.fy) > 0;
-          const want = dq > 0.5 ? !behind && this.rng() < 0.09 * dq : this.rng() < 0.05 * (1.2 - dq);
+          const want = dq > 0.5 ? !behind && this.rng() < (this.hx >= 6 ? 0.2 : 0.09) * dq : this.rng() < 0.05 * (1.2 - dq);
           if (want) { this.face(p, b.x - p.x, b.y - p.y); this.tackle(p, true); }
         }
       }
@@ -3015,7 +3027,7 @@ window.RUT = window.RUT || {};
     }
     // v413: first a touch, then a look up. With time on the ball he takes a beat before he plays it; pressed, or in the box, it goes first time
     const hum = this.hx && !this.ctlOf(p) && !p.isGK;
-    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : 1) * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
+    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
     if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(hum && this.t < p._beat && nearOpp > 2.2)) {
       p.cool.decide = ((0.24 - 0.15 * iq) + this.rng() * (0.15 - 0.07 * iq)) * (this.t - p.warnT < 0.7 ? 0.65 : 1) * (p.isoT > 5 ? 1.5 : 1) * this.brainR * this.thinkK[p.team] * (LA ? 0.75 : 1);   // League A moves it quicker   // smart players make decisions faster; a warning speeds him up
       // wing-play: a wide carrier in the final third whips it into the box for the target man and the poacher
@@ -3169,7 +3181,7 @@ window.RUT = window.RUT || {};
   P.neuralThink = function (p, dt) {
     const B = RUT.Brain, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dG = len(gx - p.x, PH2 - p.y), iq = clamp(p.iq, 0, 1); let nearOpp = 1e9, opp = null;
     for (const o of this.players) if (o.team !== p.team) { const d = dist(o, p); if (d < nearOpp) { nearOpp = d; opp = o; } }
-    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : 1) * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
+    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
     if (p._pl && p._pl.got !== this.ball.gotT) p._pl = null;
     if (p._pl) {
       if (this.t < p._pl.at) { p.tx *= 0.985; p.ty *= 0.985; return true; }
@@ -3186,15 +3198,15 @@ window.RUT = window.RUT || {};
       const wait = this.t < p._beat && nearOpp > 2.2; if (!opts.length) return false;
       if (L && L.explore[p.team]) { const T = L.noise; for (const o of opts) { if (wait && o.type > 1) continue; const v = this.brainGuess(o, dG) + T * (this.gauss() + (this.rng() < 0.06 ? 3 * this.rng() : 0)); if (v > bv) { bv = v; best = o; } } }
       else {
-        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) * (L && L.eps ? L.eps : 1);
+        const V = B.values(S, opts), w = mind.w, nw = w.length, ad = mind.adapt, zone = dG < 26 ? 2 : dG < PITCH_W * 0.55 ? 1 : 0, tau = (0.012 + 0.05 * (1 - iq)) / this.sharp[p.team] * (L && L.eps ? L.eps : 1);
         for (let i = 0; i < opts.length; i++) { const o = opts[i]; if (wait && o.type > 1) continue; let v = ad[zone * 6 + o.type]; for (let k = 0; k < nw; k++) v += w[k] * V[i * nw + k]; if (q && o.type < 2 && q.a != null) v += 0.006 * Math.cos(o.a - q.a); o.v = v; v += tau * (this.rng() + this.rng() + this.rng() - 1.5); if (v > bv) { bv = v; best = o; } }
         mind.trace.push({ t: this.t, i: zone * 6 + best.type, x: p.x, v: best.v }); if (mind.trace.length > 40) mind.trace.shift();
       }
       if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
       if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });
       p._nd = q = best; q.tight = nearOpp < 2.1;
-      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
-      q.until = this.t + (this.hx >= 4 && this.cfg.rush ? 0.65 : 1) * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
+      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) / (0.5 + 0.5 * this.sharp[p.team]) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? 0.17 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
+      q.until = this.t + (this.hx >= 4 && this.cfg.rush ? 0.65 : this.hx >= 6 ? 0.84 : 1) / this.sharp[p.team] * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
       // a man in front of him and the feet for it: beat him with a move instead of running at him
       const sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
       if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < 5.5 && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair) {
@@ -3424,7 +3436,7 @@ window.RUT = window.RUT || {};
     // v309 (JODIO): an AI keeper whose shot was deflected or re-aimed after he committed turns the dive to where the ball is now going
     if (!b.owner && b.shot && b.shot.team !== p.team && !b.shot.fool && !this.ctls[p.team] && p.dive && p.dvT != null && p.dive.t < (p.dive.react || 0) + 0.12 && b.vx * dir < -2.5) {
       const tl2 = (gx + dir * 0.4 - b.x) / b.vx;
-      if (tl2 > 0 && tl2 < 3.4) { const sh2 = b.shot, ey = sh2.curl > 0.12 && sh2.aimY != null ? sh2.aimY : b.y + b.vy * tl2;
+      if (tl2 > 0 && tl2 < 3.4) { const sh2 = b.shot, rl = this.hx >= 6 ? this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx) : null, ey = rl != null ? rl : sh2.curl > 0.12 && sh2.aimY != null ? sh2.aimY : b.y + b.vy * tl2;
         if (Math.abs(ey - PH2) < GOAL_HALF + 0.15 && Math.abs(ey - p.dive.y) > 1.6) { p.dive.y = clamp(ey, PH2 - GOAL_HALF - 0.5, PH2 + GOAL_HALF + 0.5); p.dvSide = ey >= p.y ? 1 : -1; } }
     }
     if (this.hx >= 5 && !b.owner && b.shot && b.shot.pen && b.shot.team !== p.team && p._guess != null && b.vx * dir < -2.5) {      // v419: a penalty. He commits as it is struck: to the side he picked, or to the right one when he reads the taker's hips
@@ -3439,15 +3451,21 @@ window.RUT = window.RUT || {};
         const sh = b.shot, curly = sh.curl > 0.12 && sh.aimY != null;
         if (curly && sh.fool == null) sh.fool = (sh.fk || b.trailType === 'finesse') && this.rng() < (0.95 - 0.4 * nrm(((s.gkReflexes || 60) + (s.gkPositioning || 60)) / 2) - 0.1 * (p.pf['Far Reach'] || 0) - (sh.fk ? 0.35 : 0)) * (this.ctls[p.team] ? 1 : 0.35);   // v309: AI keepers are wrong-footed far less often   // v207: from his line at a free kick he reads the bend better   // v149: a finesse shot starts wide; the keeper goes with where it looks headed and is sometimes wrong-footed when it bends
         const tk2 = Math.max(tk, Math.min(0.12, tl)), cy = b.y + b.vy * tk2, zt = Math.max(0, b.z + b.vz * tk2 - 4.9 * tk2 * tk2), zl = b.z + b.vz * tl - 4.9 * tl * tl;
-        const endY = curly ? sh.aimY : b.y + b.vy * tl, onTarget = Math.abs(endY - PH2) < GOAL_HALF + 0.15 && zl < GOAL_H + 0.1 && zl > -0.5;        // inside the posts and under the bar, or he stays on his feet
+        const real = this.hx >= 6 && !sh.pen ? this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx) : null;      // v420: he sees the whole flight, bend included, and always goes the way the ball is really going. A curler can only make him start a touch late
+        const late = real != null && sh.fool; if (late) sh.fool = false;
+        const endY = real != null ? real : curly ? sh.aimY : b.y + b.vy * tl, onTarget = Math.abs(endY - PH2) < GOAL_HALF + 0.15 && zl < GOAL_H + 0.1 && zl > -0.5;        // inside the posts and under the bar, or he stays on his feet
+        if (onTarget && this.hx >= 6 && !sh.pen) {      // v420: he does not throw himself down while the ball is still on its way. He gets his feet across to where it is going and goes only when he has to
+          const gap = Math.abs(endY - p.y), need = 0.16 + Math.max(0, gap - 0.9) / (7.5 + 5 * nrm(s.gkDiving)), wait = clamp(need + 0.07, 0.24, 0.6);
+          if (tl > wait) { this.face(p, b.x - p.x, b.y - p.y); p.tx = clamp((gx + dir * 0.7 - p.x) * 4, -3, 3); const v = 3.1 + 1.5 * nrm(s.gkPositioning || 60); p.ty = clamp((endY - p.y) * 4, -v, v); return; }
+        }
         if (onTarget) {
           // anticipation: the sharper the reflexes and positioning, the sooner he moves; a keeper who guesses the corner early gets there
           let react = Math.max(0.02, (0.08 * this.gkWeak(p) - (p.tr.has('stk') ? 0.03 : 0) + 0.3 - 0.24 * nrm(s.gkReflexes) - 0.06 * nrm(s.gkPositioning) - 0.05 * clamp(p.iq, 0, 1) - 0.04 * (p.pf['Footwork'] || 0)) * 0.5 * (1 - 0.4 * clamp(((s.gkReflexes || 0) + (s.gkDiving || 0)) / 2 - 89, 0, 10) / 10));   // v251: a 90+ keeper starts his dive up to 40% sooner   // dives go early: half the old reaction time
-          if (sh.fk) react *= 0.4;                                                       // v207: set on his line for a free kick, he is ready for it
+          if (sh.fk) react *= 0.4; if (late) react += 0.09;                                                       // v207: set on his line for a free kick, he is ready for it
           const hard = (sh.pw || 0) >= 0.92;   // v188 (JODIO): a 92%+ power strike is read, not guessed: no dive, he steps straight into its path
           const gs = (sh.pen || sh.fk) && p._guess != null && (!hard || (sh.pen && this.ctls[p.team])) ? p._guess : null; p._guess = null;   // v207: your own keeper's penalty pick holds even against a power strike
-          if (hard && gs == null) { const ty = clamp(cy, PH2 - GOAL_HALF - 0.5, PH2 + GOAL_HALF + 0.5); p.dive = { y: ty, t: 0, react: react * 0.5, hi: zt > 1.1, far: false }; if (zt > 1.1 || Math.abs(ty - p.y) > 0.3) { p.dvT = 0; p.dvHi = zt > 1.1; p.dvZ = zt; p.dvSide = ty >= p.y ? 1 : -1; } return; }   // v221 (JODIO): he still reads it, but throws himself at it instead of stepping across
-          const hi = zt > 1.1, dy0 = gs != null ? PH2 + gs * (GOAL_HALF - 0.9) : curly && !sh.fool ? endY : cy, far = gs != null ? gs !== 0 : Math.abs(dy0 - p.y) > 0.3;   // v221 (JODIO): dives for anything not straight at him (was 0.8 m)   // v187: a guessed side
+          if (hard && gs == null) { const ty = clamp(real != null ? endY : cy, PH2 - GOAL_HALF - 0.5, PH2 + GOAL_HALF + 0.5); p.dive = { y: ty, t: 0, react: react * 0.5, hi: zt > 1.1, far: false }; if (zt > 1.1 || Math.abs(ty - p.y) > 0.3) { p.dvT = 0; p.dvHi = zt > 1.1; p.dvZ = zt; p.dvSide = ty >= p.y ? 1 : -1; } return; }   // v221 (JODIO): he still reads it, but throws himself at it instead of stepping across
+          const hi = zt > 1.1, dy0 = gs != null ? PH2 + gs * (GOAL_HALF - 0.9) : real != null ? endY : curly && !sh.fool ? endY : cy, far = gs != null ? gs !== 0 : Math.abs(dy0 - p.y) > 0.3;   // v221 (JODIO): dives for anything not straight at him (was 0.8 m)   // v187: a guessed side
           p.dive = { y: clamp(dy0, PH2 - GOAL_HALF - 0.5, PH2 + GOAL_HALF + 0.5), t: 0, react, hi, far };
           if (far || hi) { p.dvT = 0; p.dvHi = hi; p.dvZ = zt; p.dvSide = dy0 >= p.y ? 1 : -1; }   // v220: dvZ = how high the ball crosses him, the 3D dive rises to meet it          // the visible dive (a shuffle for shots at the body)
           return;
@@ -4058,6 +4076,8 @@ window.RUT = window.RUT || {};
     p -= 0.12 * ((sh.q == null ? 0.5 : sh.q) - 0.5);                                         // a cleanly struck ball is harder to stop
     if (sh.green) p -= 0.05;
     p += 0.05;
+    if (sh.tight) p += 0.7 * sh.tight;      // the near post is his
+    if (this.hx >= 6 && !sh.fk) p += clamp((Math.abs((this.teams[gk.team].dir > 0 ? 0 : PITCH_W) - (sh.fx != null ? sh.fx : b.x)) - 19) * 0.03, 0, 0.45);      // v420: from far out he has all the time in the world to get there
     if (sh.fk) p += 0.3;                                                                     // a free kick is seen coming: the keeper sets himself behind the wall
     if (sh.scuff) p += 0.1;                                                                  // a scuffed effort is slow and easy
     if (rr < 0.25 && sp < 16 && b.z < 1.6) p += 0.16 * (0.5 + nrm(s.gkHandling));            // a lazy central shot is swallowed
@@ -4624,6 +4644,12 @@ window.RUT = window.RUT || {};
     if (this.camMode !== 'end' || !c || !this._u3 || this._u3Fail || this.gfx !== '3d') return 0; const p = c.controlled, b = this.ball;
     if (p && b.owner === p && (c.hold === 'shoot' || this.penaltyKick || this.spMode(p, c))) return 0; return this.endDir();
   };
+  /** v420: 0..1, how far the camera has moved in on the ball: quickly in when a shot is struck, gently out again when it is over. Drawing only. */
+  P.shotZoom = function (dt) {
+    const b = this.ball, Z = this._zm || (this._zm = { k: 0, t: 0, x: b.x, y: b.y }), on = !!(b.shot && !b.owner && this.phase === 'play' && !this._so && !this.spCamera() && !this._spK) || this.phase === 'goal' && this._gT != null && this._gT - this.phaseT < 0.5 && Z.k > 0.05;
+    if (!this.paused) { Z.k += ((on ? 1 : 0) - Z.k) * (1 - Math.exp(-dt / (on ? 0.16 : 0.42))); if (Z.k < 0.004) Z.k = 0; const e = 1 - Math.exp(-dt / 0.09); Z.x += (b.x - Z.x) * (Z.k > 0.02 ? e : 1); Z.y += (b.y - Z.y) * (Z.k > 0.02 ? e : 1); }
+    return Z.k ? { k: Z.k * Z.k * (3 - 2 * Z.k), x: Z.x, y: Z.y, z: b.z } : null;
+  };
   P.ultraDraw = function (ctx, camX, shake, crowdFrame, CW, CH) {
     const R3 = RUT.Render3D;
     if (!R3 || this._u3Fail || !R3.supported()) return false;
@@ -4643,14 +4669,14 @@ window.RUT = window.RUT || {};
         this._u3n = this._u3sum = 0; }
       const lowGPU = !!window.RUT_LOW_GPU, frame3D = this._u3frame = (this._u3frame || 0) + 1;
       const prior = this._stadiumCamera;
-      const cameraMoved = !prior || Math.abs(prior.x - camX) > 0.08 || Math.abs(prior.y - this.cam.y) > 0.08 || prior.mode !== this.camMode;
+      const cameraMoved = !prior || this._zm && this._zm.k > 0 || Math.abs(prior.x - camX) > 0.08 || Math.abs(prior.y - this.cam.y) > 0.08 || prior.mode !== this.camMode;
       const draw3D = !lowGPU || cameraMoved || this.phase === 'replay' || this.spCamera() || this._spK || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
       const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine ? null : this.spCamera();      // v419: the set-piece camera stays with the strike for a moment before it lets go
       if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
       else if (this._spK && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
-      U.frame(this, { w: GW, h: GH, mode: this.camMode, endDir: this.endDir(), cine, camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: spc });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
+      U.frame(this, { w: GW, h: GH, mode: this.camMode, endDir: this.endDir(), cine, zoom: this.shotZoom(dt), camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: spc });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
       const proj = (x, y, z) => { const q = U.proj(x, y, z, VIEW_W, VIEW_H); if (q.d < 0.6) { q.x = q.y = -9999; q.k = 0.01; } return q; };      // what is behind the lens is not drawn
       this._cam3 = U.look.k ? U : null; this.proj = proj; this._cv = ctx.canvas;
@@ -5049,8 +5075,8 @@ void main(){
     else if (p.cool.volley > 0) { anim = this.leftFoot(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
     else if (p.cool.kick > 0) { { const kt = p.kickType; anim = kt === 'fk' ? 'fk' : kt === 'heel' ? 'heel' : kt === 'clear' ? 'clear' : kt === 'outside' ? 'outside' : kt === 'shot' || kt === 'drive' ? 'shot' : kt === 'chip' ? 'chip' : 'pass'; if ((anim === 'clear' || anim === 'outside') && this.leftFoot(p)) anim += '_m'; } t = 0.42 + 0.58 * (1 - p.cool.kick / 0.35); }   // the ball leaves at contact, then the follow-through
     else if (cc && cc.strike && this.ball.owner === p) { anim = 'shot'; t = 0.05 + 0.3 * clamp(cc.strike.t / cc.strike.T, 0, 1); }
-    else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
-    else if (cc && cc.hold && this.ball.owner === p) { anim = cc.hold === 'shoot' ? 'shot' : 'pass'; t = 0.05 + 0.3 * cc.charge; }  // wind-up while charging
+    else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3 && sp < 1.8) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
+    else if (cc && cc.hold && this.ball.owner === p && sp < 1.8) { anim = cc.hold === 'shoot' ? 'shot' : 'pass'; t = 0.05 + 0.3 * cc.charge; }  // wind-up while charging
     else if (p.cool.trap > 0 && (p.trapZ || 0) > 0.85) { anim = 'chest'; t = 1 - p.cool.trap / 0.4; }
     else if (p.cool.trap > 0 && (p.trapZ || 0) > 0.35) { anim = 'thigh'; t = 1 - p.cool.trap / 0.4; }
     else if (p.cool.trap > 0 && sp < 5) { anim = 'trap'; t = 1 - p.cool.trap / 0.4; }
@@ -5122,8 +5148,8 @@ void main(){
     else if (p.cool.volley > 0) { anim = this.leftFoot(p) ? 'volley_m' : 'volley'; t = 1 - p.cool.volley / 0.45; }
     else if (p.cool.kick > 0) { { const kt = p.kickType; anim = kt === 'fk' ? 'fk' : kt === 'heel' ? 'heel' : kt === 'clear' ? 'clear' : kt === 'outside' ? 'outside' : kt === 'shot' || kt === 'drive' ? 'shot' : kt === 'chip' ? 'chip' : 'pass'; if ((anim === 'clear' || anim === 'outside') && this.leftFoot(p)) anim += '_m'; } t = 0.42 + 0.58 * (1 - p.cool.kick / 0.35); }   // the ball leaves at contact, then the follow-through
     else if (cc && cc.strike && this.ball.owner === p) { anim = 'shot'; t = 0.05 + 0.3 * clamp(cc.strike.t / cc.strike.T, 0, 1); }
-    else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
-    else if (cc && cc.hold && this.ball.owner === p) { anim = cc.hold === 'shoot' ? 'shot' : 'pass'; t = 0.05 + 0.3 * cc.charge; }  // wind-up while charging
+    else if (cc && cc.hold === 'shoot' && this.ball.owner === p && cc.wd < 2.3 && sp < 1.8) { anim = 'walk'; t = p.gait || 0; }   // walking up to the shot while aiming
+    else if (cc && cc.hold && this.ball.owner === p && sp < 1.8) { anim = cc.hold === 'shoot' ? 'shot' : 'pass'; t = 0.05 + 0.3 * cc.charge; }  // wind-up while charging
     else if (p.cool.trap > 0 && (p.trapZ || 0) > 0.85) { anim = 'chest'; t = 1 - p.cool.trap / 0.4; }
     else if (p.cool.trap > 0 && (p.trapZ || 0) > 0.35) { anim = 'thigh'; t = 1 - p.cool.trap / 0.4; }
     else if (p.cool.trap > 0 && sp < 5) { anim = 'trap'; t = 1 - p.cool.trap / 0.4; }
@@ -5224,7 +5250,7 @@ void main(){
         if (b0.last === p && m.hv === 'headlose') m.hv = 'headwin'; const ci = PA.clipInfo(m.hv); clip = m.hv; cu = t0 < 0.55 ? t0 / 0.55 * ci.c : ci.c + (t0 - 0.55) / 0.45 * (1 - ci.c); mir = p.slot % 2 === 0; yaw = V < 3 ? Math.atan2(b0.x - p.x, b0.y - p.y) : yaw; }
       else if (m.one) { clip = m.one.n; cu = m.one.u; mir = m.one.mir; }
       else if (b0.owner === p && p._pl && p._pl.got === b0.gotT) { const q = p._pl; clip = q.q.type === 5 ? (st.shot === 'pass' ? 'shot' : st.shot) : q.q.type === 4 ? 'long' : 'pass'; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.05 / ci.d) * w * (0.55 + 0.45 * w); sty = q.q.type === 5 ? st.sty : null; }
-      else if (cc && b0.owner === p && (cc.strike || cc.hold) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; cu = cc.strike ? Math.max(m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0, top) + (ci.c - 0.05 / ci.d - top) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? st.sty : null; }
+      else if (cc && b0.owner === p && (cc.strike || cc.hold && V < 1.8) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : st.shot === 'pass' ? 'shot' : st.shot) : cc.hold === 'lob' ? 'long' : 'pass'; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; const s0 = m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0; if (cc.strike && cc.strike._s == null) cc.strike._s = m.lcl === clip ? s0 : 0.04; cu = cc.strike ? cc.strike._s + (ci.c - 0.05 / ci.d - cc.strike._s) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? st.sty : null; }
       else if (ce && PA.clipInfo(ce)) { clip = ce; cu = t; mir = false; if (!PA.clipInfo(ce).loop && t >= 1) { clip = 'heart'; cu = (this.t / 2) % 1; } }
       else if (anim === 'up' && p.slot % 3) { clip = p.slot % 3 === 1 ? 'fistpump' : 'heart'; cu = (this.t * (clip === 'heart' ? 0.5 : 1.1) + p.slot * 0.23) % 1; mir = false; }
       else if (p.isGK && b0.owner === p && len(p.vx || 0, p.vy || 0) < 3) { clip = 'hold'; cu = (this.t / 1.4) % 1; mir = false; }
@@ -5353,7 +5379,7 @@ void main(){
       void rr; void pulse;   // v167 (JODIO): no yellow ring round the ball any more
     }
     const n = Math.max(Math.round(11 * SC / 3), Math.round(1.05 * Math.min(s.k, 3 * 12.5 * ZOOM / (PLAYER_BIG * SC)) / ZOOM * ACTOR_BIG * BALL_BIG * 0.36 * SC)   /* v183: capped like the player sprites (close set-piece camera) */);      // about 14% of a player's height: never above the knee    // device pixels: the ball is rendered at true 720p size
-    const near3 = G3 && this._cam3 && this.camMode !== 'end' ? Math.round(s.k / ZOOM / 12.5 * PLAYER_BIG * 0.82 * SC * (this._so || this.penaltyKick || b.shot && b.shot.pen || this._spK && this._spK.c.pen ? 5.0 : 4.1) / 0.4725) : 0;      // v419: at free kicks, corners, penalties and in replays the ball is big enough to follow
+    const near3 = G3 && this._cam3 && (this._cine || this.camMode !== 'end') ? Math.max(Math.round((this._cine ? 15 : 11) * SC / 3), Math.round(s.k / ZOOM / 12.5 * PLAYER_BIG * 0.82 * SC * (this._cine ? 6.8 : this._so || this.penaltyKick || b.shot && b.shot.pen || this._spK && this._spK.c.pen ? 5.8 : 5.0) / 0.4725)) : 0;      // v419: at free kicks, corners, penalties and in replays the ball is big enough to follow
     // roll: rotate about the horizontal axis perpendicular to the velocity (screen: x right, y down = toward camera, z up)
     let M = this._ballM || [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const sp = len(b.vx, b.vy);
@@ -6040,7 +6066,7 @@ void main(){
     }
     if (down && onBall && c.hold === 'shoot' && (a === 'lob' || a === 'through')) { c.mod = c.mod || {}; c.mod[a] = true; return; }
     if (!down && (a === 'lob' || a === 'through') && c.hold === 'shoot') return;
-    if (down && onBall) { c.hold = a; c.charge = 0; if (a === 'shoot' && !spm) { c.aim = 0; c.wd = 0; c.aimSet = null; c.hfx = null; c.hfy = null; c.side = 0; c.sideT = 0; } return; }
+    if (down && onBall) { c.hold = a; c.charge = 0; if (a === 'shoot' && !spm) { c.aim = 0; c.wd = 0; c.aimSet = null; c.hfx = null; c.hfy = null; c.hsp = null; c.side = 0; c.sideT = 0; } return; }
     if (!down) { if (c.hold === a) { if (a === 'shoot') c.aimSet = c.aim; c.hold = null; c.power = c.charge; c.queued = a; } return; }
     if (a !== 'lob') c.queued = a;
   };

@@ -49,7 +49,7 @@ vec3 skull(vec3 l){ float jaw = 1. - smoothstep(-.95, .05, l.y), f = smoothstep(
 vec3 back(vec3 l, float ch, float sh, float cp, float sp){ float y = l.y * cp - l.z * sp, z = l.y * sp + l.z * cp; return vec3(l.x * ch + z * sh, y, -l.x * sh + z * ch); }
 void main(){
   int pi = int(i1.w + .5); vec4 p = uP[pi], q = uQ[pi];
-  vec3 a = i0.xyz, b = i1.xyz, P, N; float grow = uMode == 1. ? (uLine + q.w * 1.6) / p.z : 0.;
+  vec3 a = i0.xyz, b = i1.xyz, P, N; float grow = uMode == 1. ? uLine / p.z : uMode == 3. ? (uLine + q.w * 1.7) / p.z : 0.;
   vL = vec3(0.); vBox = vec2(1.); vT = 0.;
   if (i0.w < .5) {
     vec3 r = vec3(i2.x, i2.y, i2.x); P = a + aP.xyz * (r + grow); N = normalize(aP.xyz / r);
@@ -82,6 +82,7 @@ void main(){
   float cr = cos(q.x), sr = sin(q.x); P.xy = vec2(P.x * cr - P.y * sr, P.x * sr + P.y * cr) + q.yz; N.xy = vec2(N.x * cr - N.y * sr, N.x * sr + N.y * cr);
   float ct = cos(uTilt), st = sin(uTilt); if (uMode != 2. && i3.w < 8.5) { P.yz = vec2(P.y * ct - P.z * st, P.z * ct + P.y * st); N.yz = vec2(N.y * ct - N.z * st, N.z * ct + N.y * st); }   // looked down on from the match camera: shoulders, chest and head tops show as he turns
   if (uMode == 1.) P.z -= i3.w > 8.5 ? 1.2 : 3.4;
+  if (uMode == 3.) { P.z = -43.; if (q.w < .02) P.xy = vec2(1e5); }      // v420: the man a pass is going to: a white line behind his whole body, so only its rim shows
   float z = (p.w + .5 - clamp(P.z, -44., 44.) / 90.) / uN;
   if (uMode == 2.) { float h = max(P.y, 0.); P.xy = vec2(P.x + h * .34 + .8, -P.z * .34 + h * .13); z = .9999; }   // flattened on the turf, falling away from the floodlights
   if (uMode == 2. && i3.w > 8.5) P.xy = vec2(1e5);      // the ball's shadow is drawn by engine.js
@@ -118,7 +119,8 @@ void main(){
   if (vM.z < -.5) {                                                            // the hair cap: open below the hairline
     if (vN.z < 0.) discard; vec3 k = normalize(vL); vec2 u = clamp(vec2((k.x * .485 + .5) * .5 + (k.z >= 0. ? 0. : .5), .5 - k.y * .485), .004, .996);
     if (textureLod(uTex, vec3(vTile.xy + u * vTile.zw, vM.y), 0.).a > .5) discard; }
-  if (uMode == 1.) { vec3 c = vCol * .16 + vec3(.03, .025, .06); o = vec4(mix(c, vec3(1.), min(vD.z, 1.)), 1.); return; }
+  if (uMode == 1.) { vec3 c = vCol * .16 + vec3(.03, .025, .06); o = vec4(c, 1.); return; }
+  if (uMode == 3.) { o = vec4(1.); return; }
   vec3 n = normalize(vN), c = vCol; float mat = floor(vM.x + .5), skin = vM.z, px = vD.x;
   if (mat == 9.) { o = vec4(clamp(ball(n), 0., 1.), 1.); return; }
   vec2 uv = vec2(0.); vec3 L = vL;
@@ -259,7 +261,7 @@ void main(){
     d[o++] = a.x; d[o++] = a.y; d[o++] = a.z; d[o++] = kind; d[o++] = b.x; d[o++] = b.y; d[o++] = b.z; d[o++] = pi; d[o++] = r1; d[o++] = r2; d[o++] = r3; d[o++] = yaw;
     d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = mat; d[o++] = t[0]; d[o++] = t[1]; d[o++] = t[2]; d[o++] = t[3]; d[o++] = layer; d[o++] = pitch; d[o++] = skin; d[o++] = sq || 0;
   };
-  const slot = (x, y, s, slab, roll, ox, oy, hl) => { const i = S.np++, P = S.P, Q = S.Q; P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = s; P[i * 4 + 3] = slab; Q[i * 4] = roll; Q[i * 4 + 1] = ox; Q[i * 4 + 2] = oy; Q[i * 4 + 3] = hl; S.W[i * 4 + 1] = 0; return i; };
+  const slot = (x, y, s, slab, roll, ox, oy, hl) => { const i = S.np++, P = S.P, Q = S.Q; P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = s; P[i * 4 + 3] = slab; Q[i * 4] = roll; Q[i * 4 + 1] = ox; Q[i * 4 + 2] = oy; Q[i * 4 + 3] = hl; S.W[i * 4 + 1] = 0; if (hl > 0.02) S.hl = 1; return i; };
 
   RUT.FigGL = {
     /** Start a frame of w x h device pixels. False when the GPU path is not available. */
@@ -267,7 +269,7 @@ void main(){
       if (dead) return false;
       if (!S) { try { S = init(); } catch (e) { if (window.console) console.warn('GPU players unavailable, using sprites', e); S = null; } if (!S) { dead = true; return false; } }
       if (S.cv.width !== w || S.cv.height !== h) { S.cv.width = w; S.cv.height = h; }
-      S.np = 0; S.tick++; S.baked = 0; S.B.forEach(b => { b.c = 0; }); return true;
+      S.np = 0; S.hl = 0; S.tick++; S.baked = 0; S.B.forEach(b => { b.c = 0; }); return true;
     },
     /** One footballer at feet (x, y) in device pixels, s = pixels per body unit, depth = 0 for the nearest. False: not ready yet, draw the sprite. */
     figure(L, pose, yaw, x, y, s, depth, o) {
@@ -289,7 +291,7 @@ void main(){
       gl.useProgram(S.pr); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.tex); gl.uniform1i(U.uTex, 0);
       gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform4fv(U.uW, S.W); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uTilt, tilt || 0); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
       B.forEach(b => { if (!b.c) return; gl.bindBuffer(gl.ARRAY_BUFFER, b.ib); gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.c * F), gl.DYNAMIC_DRAW); });
-      [2, 0, 1].forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i >= 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
+      (S.hl ? [2, 0, 1, 3] : [2, 0, 1]).forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i >= 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
       gl.bindVertexArray(null); return cv;
     },
     ready: () => !dead, software, off: () => { dead = true; }, on: () => { dead = false; }, stats: () => S && { figures: S.np, solids: S.B.map(b => b.c), pages: S.looks.size },

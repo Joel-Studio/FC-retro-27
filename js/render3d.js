@@ -357,7 +357,6 @@
       if (view.draw === false) return;
       if (view.w !== curW || view.h !== curH) { curW = view.w; curH = view.h; renderer.setSize(curW, curH, false); camera.aspect = curW / curH; camera.updateProjectionMatrix(); }
       const c = CAM[view.mode] || CAM.tv;
-      if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
       const tx = view.camX - PW2, tz = (view.camY - PH2) * view.fy, dt = view.dt || 0.016; let turn = 0;
       camTarget.set(tx, 0, tz); camPos.set(tx, c.h, tz + c.back + (c.curve ? c.curve * Math.pow(Math.min(1, Math.abs(tx) / PW2), 2) : 0));   // v323: the FC27 camera tilts from steep over midfield to about 45 degrees toward the goals
       if (c.dyn) {      // v419 dynamic: wide and high while the ball is in midfield, then it drops and moves in as the play gets near a goal
@@ -366,6 +365,8 @@
       } else if (c.end) {      // v419 end to end: behind the play, looking up the pitch the way your team attacks
         const d = view.endDir || 1, z = (view.camY - PH2) * 0.72; turn = 1; camPos.set(tx - d * c.back, c.h, z); camTarget.set(tx + d * 9, 0, z * 0.94);
       }
+      let zfov = c.fov; if (view.zoom) { const q = view.zoom, k = q.k, bx = q.x - PW2, bz = q.y - PH2; camTarget.lerp(tmpV.set(bx, Math.min(2.5, q.z * 0.5), bz), 0.72 * k); camPos.lerp(tmpV.set(bx, 6, bz + 14), 0.24 * k); zfov = c.fov * (1 - 0.24 * k); }      // v420: in on the ball when a shot is struck
+      if (Math.abs(camera.fov - zfov) > 0.02) { camera.fov = zfov; camera.updateProjectionMatrix(); }
       // v183 (JODIO's FC27 pictures): direct free kicks and penalties use a low camera behind the ball looking at the goal; it glides in and out
       // v419: a longer glide with a slow start and stop; it pans with the aim, creeps in during the run-up and turns after the ball once it is struck
       spBlend = Math.max(0, Math.min(1, spBlend + (view.spCam ? dt / 1.15 : -dt / 0.75)));
