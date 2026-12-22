@@ -1814,7 +1814,7 @@ bringClub(t); }, true);
   /* v201 (JODIO): Top 5 Champions League tab and the Ballon d'Or gallery */
   function uclHTML() {
     const C = T5().ucl, U = C.get(), K = C.UCL, ready = D().squad.slots.every(Boolean), fmtS = st => C.STAGE_NAME[st] || st;
-    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (8 matches against 2 clubs from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final (one match, a draw goes to penalties). ${K.half} s halves on the biggest pitch, no daily limit, and the clubs play 50% smarter than in the leagues. Wins pay ${fmt(K.win)}, draws ${fmt(K.draw)}, goals ${fmt(K.goal)}; reaching each round pays more, up to ${fmt(K.stage.win)} for the trophy.</p>`;
+    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (8 matches against 2 clubs from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final (one match, a draw goes to penalties). No daily limit. Every round is longer, pays more and has a stronger and smarter opponent. <b class="gold">Win the trophy: ${fmt(K.stage.win)} coins.</b></p><table class="lg"><tr><th style="text-align:left">Round</th><th>AI level</th><th>Half</th><th>Win</th><th>Goal</th><th>Reach it</th></tr>${Object.keys(K.rd).map(r => `<tr class="${U && !U.out && !U.won && U.stage === r ? 'me' : ''}"><td style="text-align:left">${fmtS(r)}</td><td>${K.rd[r].lvl}/8</td><td>${K.rd[r].half} s</td><td>${K.rd[r].win / 1e6}M</td><td>${K.rd[r].goal / 1e3}K</td><td>${K.stage[r] ? K.stage[r] / 1e6 + 'M' : '-'}</td></tr>`).join('')}</table>`;
     if (!U) return `<div class="px"><h3>Champions League</h3>${head}<p class="gold" style="font-size:8px">Titles: ${T5().root().uclTitles || 0}</p><button class="btn y" data-act="ucl-start">Enter the Champions League</button></div>`;
     const nx = C.next(), left = 1, rows = C.table();
     const tbl = `<table class="lg"><tr><th>#</th><th style="text-align:left">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${rows.map(r => `<tr class="${r.me ? 'me' : ''} ${r.rank <= 8 ? 'up' : r.rank > 24 ? 'dn' : ''}"><td>${r.rank}</td><td style="text-align:left">${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`;
@@ -1826,7 +1826,7 @@ bringClub(t); }, true);
       <p class="dim" style="font-size:8px">No daily limit: play as many matches as you like.</p>
       <button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>Play</button> <button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button> <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your XI needs 11 players.</p>'}</div>` : '';
     return `<div class="grid cols-2"><div class="px"><h3>Champions League <span class="dim" style="font-size:8px">season ${U.season} · ${fmtS(U.stage === 'out' ? 'lp' : U.stage)} · earned ${fmt(U.earned)}</span></h3>${status}${play}
-        <h3 class="mt">League phase</h3>${fx}${ko}
+        <div class="mt">${head.slice(head.indexOf('<table'))}</div><h3 class="mt">League phase</h3>${fx}${ko}
         ${U.won || U.out ? '<button class="btn y mt" data-act="ucl-start">New Champions League season</button>' : '<button class="btn sm mt" data-act="ucl-quit">Leave this season</button>'}</div>
       <div class="px"><h3>League phase table</h3>${tbl}<p class="dim" style="font-size:7px">1-8 (green) round of 16 · 9-24 play-off · 25-36 (red) out</p></div></div>`;
   }
@@ -1875,14 +1875,14 @@ bringClub(t); }, true);
     const C = T5().ucl, nx = C.next(); if (!nx) return;
     if (!C.begin()) return;
     const st = D(), home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = C.opponent(nx.i), styles = [myTac(), withShape(nx.club.tac)];
-    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r)), after: r => {
+    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r), nx.stage) / EARN, after: r => {
       rivLearn(r);
       const o = C.record(...(nx.ko ? r.score : penScore(r)), r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
       if (o.champion) return `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>`;
       if (o.out || o.outNow) return `<p class="bad">${o.outNow ? 'League phase over: ' + ord(o.rank) + '. You are out of the Champions League.' : 'Knocked out of the Champions League.'}</p>`;
       if (o.drawn) return `<p class="good">League phase over: ${ord(o.rank)}. ${o.rank <= 8 ? 'Straight into the round of 16' : 'Into the knockout play-off'} (+${fmt(o.bonus)} coins).</p>`;
       return o.bonus ? `<p class="good">Through to the ${C.STAGE_NAME[C.get().stage]} (+${fmt(o.bonus)} coins).</p>` : ''; } });
-    runMatch({ tag: 'Champions League · ' + C.STAGE_NAME[nx.stage], home, away, humans: mode === 'play' ? [0] : [], knockout: !!nx.ko, styles, onEnd: done, pitch: 'colossal', halfSeconds: C.UCL.half,
+    runMatch({ tag: 'Champions League · ' + C.STAGE_NAME[nx.stage], home, away, humans: mode === 'play' ? [0] : [], knockout: !!nx.ko, styles, onEnd: done, pitch: 'colossal', halfSeconds: C.UCL.rd[nx.stage].half, long: C.UCL.rd[nx.stage].half,
       onQuit: () => { C.record(0, 3, 1); quitMatch(); toast('You quit: recorded as a 3-0 defeat.', 'bad'); } });
   }
   const T5_GOAL_FEE = 15000;
@@ -2010,6 +2010,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [434, '22 Dec 2026', ['<b>Champions League:</b> win the trophy for 20,000,000 coins. Every round is longer, pays more (1M to 3M a win) and has a stronger, smarter opponent.', '<b>Champions finals:</b> longer matches, 1,000,000 coins a win and up to 8,000,000 at the end.', '<b>Passes:</b> the player your pass will go to is always marked, and the ball goes to him. Fewer passes are cut out.', '<b>Twice the luck in every pack.</b> The new odds are on the packs.', '<b>Penalties:</b> your keeper now dives to the side you pick.']],
     [433, '22 Dec 2026', ['<b>Free PFTY pack every 30 minutes, even when you are not playing.</b> The clock keeps running with the game closed. Come back within a day and every pack is waiting (up to 48 at a time).']],
     [432, '22 Dec 2026', ['<b>Free kicks on phones, step by step:</b> you have 5 seconds to aim, then you choose where your player stands, then you hold SHOOT.', '<b>Position matters:</b> one side bends the ball in, the other side bends it out, and straight behind the ball is a knuckleball.']],
     [431, '22 Dec 2026', ['<b>Online:</b> matches run 32% faster, on a smaller pitch, with sharper team-mates. Both players need this version.', '<b>Online on phones:</b> the player who joins now gets the right buttons: PASS and SHOOT when he has the ball.', '<b>Fouls:</b> every foul stops play for a free kick or a penalty, with its own camera, aim and power bar, from anywhere on the pitch.', '<b>Free kicks on phones:</b> tap a spot in the goal or drag a finger to aim, then hold SHOOT. CURL and KNUCKLE have their own buttons.', '<b>Rivals:</b> pick 11v11, Rush 5v5, Penalties or Free kicks. Everyone in a mode waits in one queue, so Rivals players find each other.', '<b>Online shootouts:</b> both players take their own kicks and guard their own goal.', '<b>Extra time:</b> a match that is level after 90 minutes now goes to extra time, then to penalties.', '<b>100,000 coins at least for every win</b> once the Top 5 Leagues are open (not in Leagues C, B and A).']],
@@ -2085,6 +2086,7 @@ bringClub(t); }, true);
     const tick = () => {
       if (!wrap.isConnected || m.stopped) { clear(); return; } requestAnimationFrame(tick); const o = m.ball.owner, S = m._so, mfk = !S && !m.penaltyKick && m.sp && m.sp.kind === 'FREE KICK' && m.sp.taker === o, fk = !!(S && S.fk || mfk), lng = mfk && m.ctls[hu] && o.team === hu && (q => q && q.lng)(m.spMode(o, m.ctls[hu])), live = o && !o._runUp && (m.penaltyKick || fk && m.sp) && (m.phase === 'play' || !mfk) && !m.paused && !(S && S.res), c = m.ctls[hu], want = !live ? '' : o.team === hu && c ? (lng ? 'far' : 'kick') : o.team !== hu && c && !mfk ? 'keep' : '';
       const id = want ? want + (S ? 's' + (S.taker && S.taker.slot) + S.taker.team : 'm') : ''; if (id !== key) { key = id; clear(); if (want) {
+        if (want === 'keep' && c) { c.mouseP = null; c.mouseK = false; c.touch = null; if (m.net) m.net.touch = null; }      // v434: the spot of your last kick must not steer your keeper
         mode = want; el = document.createElement('div'); el.className = 'pt pt-' + want + (fk ? ' fk' : ''); since = performance.now(); if (want === 'far') wrap.classList.add('pt-far'); else wrap.classList.add('pt-on', want === 'kick' ? 'pt-pick' : 'pt-keep'); if (fk && want === 'kick') wrap.classList.add('fk-on');
         if (fk && want !== 'keep') {      // v431 (JODIO): put a finger anywhere on the picture and drag: the target follows it
           drag = document.createElement('div'); drag.className = 'pt-drag'; wrap.appendChild(drag); const mv = ev => { ev.preventDefault(); const M = m.screenToPitch(ev.clientX, ev.clientY), o = m.ball.owner, S = o && m.spMode(o, m.ctls[hu]), pr = m.proj; if (!M || !S || !pr) return; const D = RUT.Engine.dims(); m.ctls[hu].lngW = S.lng ? m.lngAt(M, S) : null; pt = S.lng ? () => M : (q => () => m.proj(S.gx, q[0], q[1]))(m.underCursor(M, (y, z) => pr(S.gx, y, z), D[1] / 2, 1.2)); aimed = null;      // the point on the goal or the grass, so it stays put while the camera turns
@@ -2410,7 +2412,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 12 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 13 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2418,6 +2420,7 @@ bringClub(t); }, true);
       setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout || !!o.shootout || (humans.length === 1 && !o.online && !o.training && !o.duel),      // v430 (JODIO): a tied match always goes to a shootout
       extraTime: !!o.extraTime || (humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush && !o.shootout), camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => (o.shootout ? shootout3D(mm, wrap, humans[0], cb, o.shootout === 'fk') : askPens(mm, wrap, humans[0], cb)) : undefined,
+      long: o.long || undefined,      // v434: seconds a half, for the long matches
       training: o.training || null, duel: !!o.duel, rush: !!o.rush, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
@@ -2770,7 +2773,7 @@ bringClub(t); }, true);
     else if (ev.type === 'bye') { if (App.match && O.abort) O.abort('The other player left the match.'); else if (!quickRetry(O, 'Your opponent left. Searching again...')) { toast('The other player left.', 'bad'); App.online = null; if (App.view === 'online') render(); } }
     else if (ev.type === 'start') {
       const cfg = ev.cfg; if (O.quick) { O.quick.played = true; clearTimeout(O.quick.timer); } O.me = cfg.me; O.delay = cfg.delay; closeModal(); O.rematchAsked = false;
-      runMatch({ tag: 'Online · vs ' + (cfg.me === 0 ? cfg.away.name : cfg.home.name), home: cfg.home, away: cfg.away, humans: [0, 1], knockout: true, extraTime: cfg.gm === '11' || !cfg.gm, noSpeed: true, styles: cfg.styles, seed: cfg.seed, halfSeconds: cfg.half, pitch: cfg.duel ? DUEL_PITCH : cfg.gm === 'rush' ? RUSH_PITCH : (cfg.pitch || 'huge'), rush: cfg.gm === 'rush', shootout: cfg.gm === 'pens' || cfg.gm === 'fk' ? cfg.gm : undefined, duel: !!cfg.duel, brain: cfg.brain, phys: cfg.phys,
+      runMatch({ tag: 'Online · vs ' + (cfg.me === 0 ? cfg.away.name : cfg.home.name), home: cfg.home, away: cfg.away, humans: [0, 1], knockout: true, extraTime: cfg.gm === '11' || !cfg.gm, noSpeed: true, styles: cfg.styles, seed: cfg.seed, halfSeconds: cfg.half, pitch: cfg.duel ? DUEL_PITCH : cfg.gm === 'rush' ? RUSH_PITCH : (cfg.pitch || 'huge'), long: O.quick && O.quick.kind === 'champs' ? CH_HALF : undefined, rush: cfg.gm === 'rush', shootout: cfg.gm === 'pens' || cfg.gm === 'fk' ? cfg.gm : undefined, duel: !!cfg.duel, brain: cfg.brain, phys: cfg.phys,
         online: O, onEnd: res => onlineResult(res, cfg.home, cfg.away, cfg.me), onQuit: () => { App.online = null; render(); } });
     }
   }
@@ -2894,7 +2897,7 @@ bringClub(t); }, true);
   const RIV_WAIT = 60, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
   const rivDivName = i => (i >= 10 ? 'Elite' : 'Division ' + (10 - i));
   const rivWeekCoins = (div, w) => (w < 3 ? 0 : Math.round(INCOME * (10000 + div * 6000 + Math.min(w, 20) * 1500)));
-  const champCoins = w => Math.round(INCOME * (w * 8000 + (w >= 13 ? 100000 : w >= 11 ? 60000 : w >= 7 ? 25000 : 0)));
+  const CH_HALF = 150, champCoins = w => w * 200000 + (w >= 13 ? 5000000 : w >= 11 ? 3000000 : w >= 7 ? 1000000 : 0);      // v434 (JODIO): longer Champions matches, rewards in millions
   // v262 (JODIO): a Rivals win pays 120K in Division 10 up to 230K in Division 5, then 240K in Division 4 up to 310K in Division 1 (Elite 310K); 45% less against an AI rival. Draws and defeats pay as before.
   const rivWin = div => INCOME * (div >= 10 ? 310000 : div <= 5 ? 120000 + div * 22000 : 240000 + (div - 6) * 70000 / 3);
   const rivCoins = (gf, ga, ai) => (gf > ga ? Math.round(rivWin(RV().div) * (ai ? 0.55 : 1)) : Math.round((gf === ga ? 600 : 300) * EARN * INCOME));
@@ -2902,7 +2905,7 @@ bringClub(t); }, true);
   const withShape = st => { st = String(st || ''); if (st.indexOf('@') >= 0) return st; const k = (st.split('|')[1] || ''), f = Engine.SYS_FORM[k]; return f == null ? st : st + '@' + f; };
   const rivLearn = r => { try { T5().learnFrom(r.scout); } catch (e) { /* the rivals just do not remember this one */ } };   // v262: Rivals / Champions / Champions League sides remember how you play
   // v207 (JODIO): each Champions match pays and costs 40% more than any other mode: win 56K and goal 14K (Champions League 40K / 10K, both before the +30%), goal conceded 21K (Top 5 15K), defeat 14K (10K), quitting 28K (20K). A draw counts as a defeat.
-  const CH_PAY = { win: 106400, goal: 26600, conceded: 21000, loss: 14000, quit: 28000 };
+  const CH_PAY = { win: 1000000 / EARN, goal: 100000 / EARN, conceded: 21000, loss: 14000, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
     const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(CH_PAY.loss, 'Champions: defeat'));
@@ -2948,9 +2951,9 @@ bringClub(t); }, true);
     const RV0 = RIVALS[seed % RIVALS.length];
     const away = Engine.buildOpponent({ name: RV0[0], lo, hi: 96, pool: 'all', specials: kind === 'champs', floor: lo - 4 }, seed); away.name = RV0[0];
     let prior = null; try { prior = T5().root().scout || null; } catch (e) { /* no memory yet */ }
-    away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }
+    away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }      // v434 (JODIO): the round-by-round strength is for the Champions League only
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
-    runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals' + (gm === '11' ? '' : ' · ' + RIV_GM[gm][0]), home, away, humans: [0], knockout: true, extraTime: gm === '11', noSpeed: true, pitch: gm === 'rush' ? RUSH_PITCH : 'huge', rush: gm === 'rush', shootout: gm === 'pens' || gm === 'fk' ? gm : undefined, noIntro: gm !== '11', halfSeconds: 90, styles: [myTac(), RV0[1]],
+    runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals' + (gm === '11' ? '' : ' · ' + RIV_GM[gm][0]), home, away, humans: [0], knockout: true, extraTime: gm === '11', noSpeed: true, pitch: gm === 'rush' ? RUSH_PITCH : 'huge', rush: gm === 'rush', shootout: gm === 'pens' || gm === 'fk' ? gm : undefined, noIntro: gm !== '11', long: kind === 'champs' ? CH_HALF : undefined, halfSeconds: 90, styles: [myTac(), RV0[1]],
       onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) * rivK(gm) / EARN,
         after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1) }),
       onQuit: () => quitMatch(kind === 'champs' ? CH_PAY.quit : null) });
@@ -2971,7 +2974,7 @@ bringClub(t); }, true);
         <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS · ${RIV_GM[rivGm()][0].toUpperCase()}</button>
         <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode; Rush pays 80% and shootouts 60% of the coins. If nobody is free after ${RIV_WAIT} s, an AI rival of your division's level plays you.</p></div>
       <div class="px"><h2>Champions</h2>${ch}
-        <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +47.5K bonus, 11+ = +114K, 13+ = +190K, plus 15.2K per win.</p></div></div>`;
+        <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +1M bonus, 11+ = +3M, 13+ = +5M, plus 200K per win. Matches are longer (150 s a half).</p></div></div>`;
   };
 
   /* ------------------------------ CASUAL -------------------------------- */

@@ -43,7 +43,7 @@
   const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function html() {
     const h = data(); if (!h) return ''; const w = waiting(), n = w.length, first = n ? RUT.Packs.PACKS[w[0]] : null;
-    return `<section class="hp" aria-label="Half-hour pack"><div class="hp-i"><b>FREE PFTY PACK</b><span>Every 30 minutes, even when you are not playing. 15% chance of a Players of the Year card. They stack.</span></div>
+    return `<section class="hp" aria-label="Half-hour pack"><div class="hp-i"><b>FREE PFTY PACK</b><span>Every 30 minutes, even when you are not playing. ${Math.round((pick().pfty || {}).chance * 100)}% chance of a Players of the Year card. They stack.</span></div>
       <div class="hp-m"><div class="hp-bar" role="progressbar" aria-label="Time to the next pack" aria-valuemin="0" aria-valuemax="30" aria-valuenow="${Math.floor(h.ms / 60000)}"><i style="width:${(100 * h.ms / HOUR).toFixed(1)}%"></i></div><span>Next in <b class="hp-t">${clock(HOUR - h.ms)}</b> · Packs earned: <b>${h.hours}</b></span></div>
       ${n ? `<button class="btn g" data-act="open-pack" data-pack="${w[0]}" title="${esc(first.name)}">Open ${n > 1 ? '(' + n + ' waiting)' : esc(first.name)}</button>` : ''}</section>`;
   }

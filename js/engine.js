@@ -382,7 +382,8 @@ window.RUT = window.RUT || {};
     this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
     this.rng = RUT.DB.rng(seed);
     this.seed0 = seed; this.tk = 0; this.rs = [mkRS(), mkRS()]; this._po = -1; this._ls = [null, null]; this.rec = null; this.reel = null;     // v108: recorder / reel state
-    this.halfSeconds = cfg.rush ? 60 : ((cfg.humans && cfg.humans.length) || cfg.humanTeam === 0 || cfg.humanTeam === 1) && !cfg.train ? 90 : (cfg.halfSeconds || 90);   // v302 (JODIO): every match a person plays is 90 seconds a half (Testing Ground keeps its own clock)
+    this.halfSeconds = cfg.rush ? 60 : cfg.long ? clamp(cfg.long, 60, 400) :      // v434 (JODIO): Champions League and Champions matches are longer
+      ((cfg.humans && cfg.humans.length) || cfg.humanTeam === 0 || cfg.humanTeam === 1) && !cfg.train ? 90 : (cfg.halfSeconds || 90);   // v302 (JODIO): every match a person plays is 90 seconds a half (Testing Ground keeps its own clock)
     this.brain = cfg.brain === 'ultra' ? 1 : 0;                           // Ultra mode: the computer players read the game faster and better (same on both sides, so it is part of the match setup)
     this.brainR = this.brain ? 0.6 : 1;
     this.surf = SURF[cfg.surface] || SURF.dry;                            // pitch condition and match ball: part of the match setup (same on both sides online)
@@ -458,6 +459,9 @@ window.RUT = window.RUT || {};
     this.sharp = [cfg.home, cfg.away].map(t => (cfg.hx | 0) >= 6 && t && t.sharp > 1 ? t.sharp : 1);      // v420: Top 5, Champions League and Champions sides: 1.5 = decides in two thirds of the time and is that much surer of the best option
     [cfg.home, cfg.away].forEach((t, ti) => { if (t && t.smart > 1.5) this.players.forEach(p => { if (p.team === ti) p.iq = Math.min(1.2, p.iq + 0.3 * (t.smart - 1.5)); }); });   // v94: past 1.5 the football brain itself sharpens (2.0 = +0.15)
     if (this.brain) this.players.forEach(p => { p.iq = Math.min(1.15, p.iq + 0.1); });
+    this.lvl = [cfg.home, cfg.away].map(t => clamp((t && t.lvl) || 0, 0, 8));      // v434 (JODIO): how strong a Champions side is, one step more every round: quicker feet and heads, cleaner tackles and passes, better finishing and keeping
+    this.players.forEach(p => { const k = this.lvl[p.team]; if (k) { p.sprintMax *= 1 + 0.022 * k; p.jogMax *= 1 + 0.035 * k; p.accel *= 1 + 0.08 * k; p.turnAcc *= 1 + 0.08 * k; } });
+    this.sharp = this.sharp.map((v, i) => v * (1 + 0.12 * this.lvl[i]));
     // v120: past smart 2 the side also thinks faster (smart 4 = decisions twice as quick) and its passes find their man more truly
     this.pressMask = cfg.pressMask == null ? 7 : cfg.pressMask;
     this.pressT = Array.isArray(cfg.press) ? [cfg.press[0] || 0, cfg.press[1] || 0] : [0, 0];   // v309 balancer pressure per side
@@ -1009,7 +1013,8 @@ window.RUT = window.RUT || {};
     if (through && !fixed) speed *= 0.8;                                            // through balls are weighted, not driven: slower and shorter
     // aim at where he will be: solve the interception point (ball speed vs his run) instead of a single linear lead
     let tx = target.x, ty = target.y;
-    for (let it = 0; it < 4; it++) { const tr = len(tx - p.x, ty - p.y) / speed; tx = target.x + target.vx * tr * 0.95; ty = target.y + target.vy * tr * 0.95; }
+    const roll13 = this.hx >= 13 && !o.lob && !through;      // v434 (JODIO): the lead is worked out with the ball's real roll, so it meets the runner instead of arriving behind him
+    for (let it = 0; it < 4; it++) { const D9 = len(tx - p.x, ty - p.y), R9 = roll13 && D9 < 28 ? rollSim(speed, this.surf.roll, D9) : null; if (R9 && R9.ok) { tx = target.x + target.vx * R9.t; ty = target.y + target.vy * R9.t; continue; } const tr = D9 / speed; tx = target.x + target.vx * tr * 0.95; ty = target.y + target.vy * tr * 0.95; }
     // v205 (JODIO): a long ball to a team-mate who is making a run is played into his path, like a lofted through ball
     if ((o.lob || (o.power == null && d > 28)) && !through && !p.isGK && len(tx - p.x, ty - p.y) >= 25) {
       const hv = len(target.vx, target.vy), runs = hv > 2.5 && ((target.vx * dir) > 2.5 || (target.run && target.run.until > this.t));
@@ -1045,7 +1050,7 @@ window.RUT = window.RUT || {};
     if (p.isGK && p.tr.has('shk')) err *= 1.7;                                  // shaky with his feet
     if (this.bigMoment(p)) err *= 0.85;
     err /= p.mood;
-    err *= this.ctlOf(p) ? 0 : this.smartT[p.team] > 1 ? 0.35 / this.teamIQ[p.team] : 1;   // v201: Champions League sides pass even truer                  // v120: a human's pass goes exactly where it was aimed; smart sides' passes find their man far more truly
+    err *= this.ctlOf(p) ? 0 : this.smartT[p.team] > 1 ? 0.35 / this.teamIQ[p.team] / (1 + 0.4 * this.lvl[p.team]) : 1;   // v201: Champions League sides pass even truer                  // v120: a human's pass goes exactly where it was aimed; smart sides' passes find their man far more truly
     err *= 1 - flow * 0.015;   // v394: Flow rewards clean build-up without making passes automatic
     if (d < 20) err *= 1 - 0.6 * (p.pf['Tiki Taka'] || 0);
     if (through) err *= 1 - 0.6 * (p.pf['Incisive Pass'] || 0);
@@ -1605,7 +1610,7 @@ window.RUT = window.RUT || {};
     // from behind: a tackle coming up the carrier's back can never win the ball (a slide from behind can still be a foul)
     const behindCar = (def.fx * car.fx + def.fy * car.fy) > 0.35 && ((car.x - def.x) * car.fx + (car.y - def.y) * car.fy) > 0;
     if (behindCar && !slide) { def.cool.stun = Math.max(def.cool.stun, 0.35); if (this.rng() < 0.3) this.say(def.name + ' CANNOT GET IN FROM BEHIND'); return; }
-    if (this.rng() > 0.56 + 0.44 * acc - (this.aiEdge(car, def) ? 0.1 : 0)) { def.cool.stun = slide ? 0.55 : 0.35; if (this.rng() < 0.3) this.say(def.name + ' MISTIMES IT'); return; }   // mistimed: the better the defender, the rarer
+    if (this.rng() > 0.56 + 0.44 * acc + 0.05 * this.lvl[def.team] - (this.aiEdge(car, def) ? 0.1 : 0)) { def.cool.stun = slide ? 0.55 : 0.35; if (this.rng() < 0.3) this.say(def.name + ' MISTIMES IT'); return; }   // mistimed: the better the defender, the rarer
     const ds = def.card.sub, cs = car.card.sub;
     let p = 0.55 + (nrm(slide ? ds.slidingTackle : ds.standingTackle) - nrm(((cs.dribbling || 60) + (cs.ballControl || 60)) / 2)) * 0.95 + (nrm(ds.strength) - nrm(cs.strength)) * 0.25 + (nrm(ds.defAwareness) - 0.5) * 0.12;
     
@@ -1620,6 +1625,7 @@ window.RUT = window.RUT || {};
     p -= 0.07 * (car.pf['Enforcer'] || 0); p += 0.03 * (def.pf['Enforcer'] || 0);                // v148 Enforcer: a carrier shields the ball better, a defender wins the shoulder challenge more
     p *= 1 + 0.35 * (def.pf['Anticipate'] || 0); // Anticipate+: +35% tackle success
     p += (this.defQ(def) - 0.5) * 0.3;                                   // all-round defending: the better the defender, the more often he wins the ball
+    p += 0.05 * (this.lvl[def.team] - this.lvl[car.team]);
     p = clamp(p, 0.1, this.tac[def.team].hot > 1 ? 0.95 : 0.86);
     const fromBehind = slide && (def.fx * car.fx + def.fy * car.fy) > 0.5;
     let foulP = slide ? (fromBehind ? 0.8 : 0.3) : 0.2;
@@ -2253,15 +2259,19 @@ window.RUT = window.RUT || {};
     if (p._sw) { const w = p._sw; if (b.owner !== p || w.got !== b.gotT || p.cool.stun > 0 || p.cool.slide > 0) p._sw = null; else { p.tx *= 0.9; p.ty *= 0.9; if (this.t >= w.at - 1e-6) { this.pass(p, w.o, w.act === 'through', { power: w.power, lob: w.act === 'lob' }); p._sw = null; } c.queued = null; return; } }
     // one-shot actions are queued by the keyboard / pad handlers
     const act = c.queued; c.queued = null;
+    // v434 (JODIO): the man the pass will go to is marked all the time, and the ball goes to the man who is marked
+    if (this.hx >= 13) { if (b.owner !== p || spm || this.penaltyKick || c.hold === 'shoot') { if (!act) c.tgt = null; }
+      else if (!act) { const k = c.hold && c.hold !== 'shoot' ? c.hold : 'pass'; c.tgt = { k, o: this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, k === 'through', c.hold ? c.charge : 0.12, k === 'lob') }; } }
+    const marked = a => this.hx >= 13 && c.tgt && c.tgt.k === a && c.tgt.o ? c.tgt.o : null;
     if (!act || p.cool.slide > 0) return;
     const hasBall = b.owner === p, power = c.power;
     if (SKILL_KEYS[act]) { if (hasBall) this.skill(p, act, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy); return; }
     if (hasBall) {
       if (this.hx >= 7 && !spm && !this.sp && !this.penaltyKick && this.phase === 'play' && !p._runUp && (act === 'pass' || act === 'through' || act === 'lob')) {      // v421: the leg swings first (about an eighth of a second), so the ball leaves when the boot meets it and he has turned to his man
-        const t = this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
+        const t = marked(act) || this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
         if (t) p._sw = { o: t, act, power, t0: this.t, at: this.t + (b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0 : this.t - (b.gotT == null ? -9 : b.gotT) < 0.3 ? 0.07 : act === 'lob' ? 0.15 : 0.13), got: b.gotT, foot: this.strikeFoot(p, t.x - p.x, t.y - p.y) };
       } else if (act === 'pass' || act === 'through' || act === 'lob') {
-        const t = this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
+        const t = marked(act) || this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
         if (t) this.pass(p, t, act === 'through', { power, lob: act === 'lob' });
       } else if (act === 'shoot') {
         const fb = this.assist !== 'manual';
@@ -3756,7 +3766,7 @@ window.RUT = window.RUT || {};
       // stamina
       this.moodTick(p, dt);
       const st = p.card.sub.stamina || 70;
-      if (p.sprinting && sp2 > p.jogMax * 0.9) p.stamina -= dt * (1.75 - 1.2 * nrm(st)) * (1 - 0.6 * (p.pf['Relentless'] || 0)) * (p.tr.has('dur') ? 0.8 : p.tr.has('frg') ? 1.25 : 1) * (p.tr.has('sub') && (parseInt(this.minute(), 10) < 70) ? 0.6 : 1) * 3.6 * (b.owner === p ? 1.4 : 1);   // sprinting (and sprinting with the ball) is expensive
+      if (p.sprinting && sp2 > p.jogMax * 0.9) p.stamina -= dt * (this.cfg.long ? 90 / this.halfSeconds : 1) * (1.75 - 1.2 * nrm(st)) * (1 - 0.6 * (p.pf['Relentless'] || 0)) * (p.tr.has('dur') ? 0.8 : p.tr.has('frg') ? 1.25 : 1) * (p.tr.has('sub') && (parseInt(this.minute(), 10) < 70) ? 0.6 : 1) * 3.6 * (b.owner === p ? 1.4 : 1);   // sprinting (and sprinting with the ball) is expensive
       else if (b.owner === p && sp2 > 2) p.stamina -= dt * (1.0 - 0.55 * nrm(st)) * (1 - 0.5 * (p.pf['Relentless'] || 0));   // dribbling at a jog still wears him down
       else p.stamina += dt * (sp2 > 3 ? 0.7 : 1.2);
       if (!this.ctlOf(p)) p.stamina = 100;                                                           // the AI never tires
@@ -4232,7 +4242,8 @@ window.RUT = window.RUT || {};
     if (eg > 0) p += eg * (0.12 + 0.28 * clamp((84 - shoS) / 30, 0, 1));
     { const fx = b.shot.fx != null ? b.shot.fx : b.shot.by.x, gxl = this.teams[b.shot.team].dir > 0 ? PITCH_W : 0;      // v188 (JODIO): a low drive from far outside the box is saved
       if (lowBall && Math.abs(fx - gxl) > 22 && shoS < 90) p = Math.max(p, 0.97); }
-    p = clamp(p, this.tac[b.shot.team].gb > 1 && !this.ctlOf(b.shot.by) ? 0.55 : 0.1, eg > 0 && shoS < 80 ? 0.995 : 0.98);   // v301 (JODIO): even the top AI's best chances are saved about half the time: they score through the number of chances
+    p += 0.045 * (this.lvl[gk.team] - this.lvl[b.shot.team]);
+    p = clamp(p, this.tac[b.shot.team].gb > 1 && !this.ctlOf(b.shot.by) ? 0.55 - 0.07 * this.lvl[b.shot.team] : 0.1, eg > 0 && shoS < 80 ? 0.995 : 0.98);   // v301 (JODIO): even the top AI's best chances are saved about half the time: they score through the number of chances
     if (k70) p = 0.7;
     this.stats.onTarget[b.shot.team]++;
     this.ev('sot', b.shot.by, { team: b.shot.team });
@@ -4349,6 +4360,7 @@ window.RUT = window.RUT || {};
         return;
       }
       const s = p.card.sub;
+      if (this.hx >= 13 && b.passTo && p.team !== b.passTo.p.team && !p.isGK && this.ctls[b.passTo.p.team] && dist(p, b) < 1.8) { const q = b.passTo.sl || (b.passTo.sl = new Map()); if (!q.has(p)) q.set(p, this.rng() < 0.6 - 0.04 * this.lvl[p.team]); if (q.get(p)) return; }      // v434 (JODIO): a player's pass to the marked man slips past more than half of the legs in its way
       let maxZ = p.isGK ? 2.7 : 1.5 + 0.6 * nrm(s.jumping) + 0.3 * (p.pf['Aerial Fortress'] || 0);
       const jumper = !p.isGK && (air ? air.sel.has(p) || (b.cross && dist(p, b) < 1.4) : !!b.cross);     // v105: the closest man of each side goes up for a high ball, the taller and stronger jump higher
       if (jumper && dist(p, b) < 4) {
@@ -4392,7 +4404,7 @@ window.RUT = window.RUT || {};
     // fast balls may squirm loose depending on control
     if (sp > fastAt2(this.ball, p) && !p.isGK) {      // a fast ball: control it, or it bounces off the body
       const ctrl = nrm(((p.card.sub.ballControl || 60) + (p.card.sub.reactions || 60)) / 2);
-      if (this.rng() > clamp(0.2 + 0.78 * ctrl + 0.12 * (p.pf['First Touch'] || 0) - (sp - fastAt2(this.ball, p)) / 45, 0.12, 0.96)) { this.deflect(p, 0.35); return; }
+      if (this.rng() > clamp(0.2 + (this.hx >= 13 && b.passTo && b.passTo.p === p && this.ctlOf(p) ? 0.18 : 0) + 0.78 * ctrl + 0.12 * (p.pf['First Touch'] || 0) - (sp - fastAt2(this.ball, p)) / 45, 0.12, 0.96)) { this.deflect(p, 0.35); return; }
     }
     if (p.cool.slide > 0 && opp) { // a slide that meets a loose ball pokes it on
       this.kick(p, p.fx * 8, p.fy * 8, 0, 0, null); return;
@@ -6004,6 +6016,12 @@ void main(){
       }
     });
     const sp = this.sp;
+    { const c = this.net ? this.ctls[this.net.me] : this.ctls[this.human], q = c && c.tgt && c.tgt.o; if (q && this.phase === 'play' && b.owner && b.owner === c.controlled) {      // v434: the marked man
+        const R = 1.15 + 0.12 * Math.sin(this.t * 7), col = c.tgt.k === 'through' ? '185,139,255' : c.tgt.k === 'lob' ? '255,157,60' : '95,227,154'; ring(q.x, q.y, R, `rgba(${col},.95)`, 1.6); ring(q.x, q.y, R * 0.55, `rgba(${col},.45)`, 0.8);
+        const s = proj(q.x, q.y, 2.75), off = s.x < 8 || s.x > VIEW_W - 8 || s.y < 14 || s.y > VIEW_H - 6;
+        if (off && s.x > -900) {      // off the picture: an arrow at the edge points at him
+          const X = clamp(s.x, 16, VIEW_W - 16), Y = clamp(s.y, 34, VIEW_H - 40), a = Math.atan2(s.y - Y, s.x - X); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-3, -5.5); ctx.lineTo(-3, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); this.fcText(ctx, q.card.name.split(' ').pop().toUpperCase().slice(0, 10), clamp(X, 34, VIEW_W - 34), Y - 9, `rgb(${col})`, 'center', 7, 800);
+        } else if (s.x > -900) { ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(s.x - 4, s.y - 5); ctx.lineTo(s.x + 4, s.y - 5); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill(); ctx.stroke(); } } }
     // v419: a direct free kick. The target sits in the goal and moves in all directions; the line is the ball's real flight with the power you hold, and it turns red where the wall would get it
     if (!this.penaltyKick && sp && sp.kind === 'FREE KICK' && sp.taker && this.ctlOf(sp.taker) && b.owner === sp.taker && !sp.taker._runUp && this.phase === 'play' && Math.abs((this.teams[sp.taker.team].dir > 0 ? PITCH_W : 0) - b.x) < 40) {
       const p = sp.taker, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, c = this.ctlOf(p) || {}, aim = c.spAim || 0, kn = !!c.spKnuckle, out = (c.spCurve || 1) < 0, S = p.card.sub, pw = c.hold === 'shoot' ? c.charge || 0 : 0.62;

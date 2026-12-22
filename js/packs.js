@@ -107,6 +107,22 @@ window.RUT = window.RUT || {};
     p.nerfed155 = true;
   });
 
+  // v434 (JODIO): twice the luck in every pack. The best band (and 86-87 in the ordinary gold packs) and every promo chance count double, up to 100%; the odds on the pack are worked out again.
+  const LUCK = 2;
+  Object.values(PACKS).forEach(p => {
+    if (p.tier === 'bdor' || p.lucky434) return; p.lucky434 = true;
+    if (p.bands.length === 1) { const [a, b, w] = p.bands[0]; p.bands = [[a, b, w], [Math.ceil((a + b) / 2), b, w]]; }      // one band only: its better half is twice as likely
+    else {
+      const tot = p.bands.reduce((a, b) => a + b[2], 0), low = p.bands[0][0], best = p.bands[p.bands.length - 1][0], good = b => b[0] === best || low < 83 && b[0] >= 86, g = p.bands.filter(good).reduce((a, b) => a + b[2], 0) / tot, to = Math.min(0.9, g * LUCK);
+      p.bands = p.bands.map(b => [b[0], b[1], b[2] / tot * 100 * (good(b) ? to / g : (1 - to) / (1 - g))]);
+    }
+    ['topChance', 'nlpofmChance', 'clChance', 'nlstarChance', 'fstarChance', 'promoChance'].forEach(k => { if (p[k]) p[k] = Math.min(1, p[k] * LUCK); });
+    if (p.pfty) p.pfty.chance = Math.min(1, p.pfty.chance * LUCK);
+    const T = p.bands.reduce((a, b) => a + b[2], 0), from = n => Math.round(p.bands.filter(b => b[0] >= n).reduce((a, b) => a + b[2], 0) / T * 1000) / 10, pc = v => Math.round(v * 1000) / 10 + '%';
+    if (p.odds) p.odds = p.odds.map(t => t.replace(/^(8[78])\+ player: (?:about )?(?!100)[\d.]+%( a slot)?$/, (m, n) => `${n}+ player: about ${from(+n)}% a slot`)
+      .replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card|PFTY card): [\d.]+%/, (m, n) => { const v = /^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : /^Fut/.test(n) ? p.fstarChance : p.pfty.chance; return n + ': ' + pc(v); }));
+  });
+
   function pickBand(bands, r) {
     const total = bands.reduce((a, b) => a + b[2], 0);
     let x = r() * total;
@@ -132,7 +148,7 @@ window.RUT = window.RUT || {};
     if (def.guaranteeMin) o.guaranteeMin = Math.max(75, def.guaranteeMin - 3);
     if (def.topChance) o.topChance = def.topChance * 0.2;
     ['nlpofmChance', 'nlstarChance', 'clChance', 'bdorChance'].forEach(k => { if (Array.isArray(def[k])) o[k] = def[k].map(v => v * 0.15); else if (def[k] && def[k] < 1) o[k] = def[k] * 0.15; });
-    if (def.pfty) { o.bands = [[85, 86, 80], [87, 88, 20]]; o.guaranteeMin = 85; o.pfty = Object.assign({}, def.pfty, { chance: def.pfty.chance * 0.15 }); }      // v427 (JODIO): a PFTY pack won in an SBC holds players rated 85 to 88, and a PFTY card is far rarer (it kept its full chance before)
+    if (def.pfty) { o.bands = [[85, 86, 60], [87, 88, 40]]; o.guaranteeMin = 85; o.pfty = Object.assign({}, def.pfty, { chance: def.pfty.chance * 0.15 }); }      // v427 (JODIO): a PFTY pack won in an SBC holds players rated 85 to 88, and a PFTY card is far rarer (it kept its full chance before)
     o.nerfTop = true;
     return o;
   }

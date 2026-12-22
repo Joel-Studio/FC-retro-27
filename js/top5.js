@@ -384,11 +384,14 @@ window.RUT = window.RUT || {};
    * v201 (JODIO): Top 5 Champions League. The 35 strongest clubs of the five leagues plus you, in the new Champions League
    * format: one 36-club league phase (8 matches, 2 opponents from each of 4 pots, 4 home and 4 away), top 8 straight into the
    * round of 16, 9th-24th play a knockout play-off, 25th-36th are out. Then round of 16, quarter-finals, semi-finals, final
-   * (single matches, a draw goes to penalties). 300 s halves on the biggest pitch, as many of your matches a day as you like, and the
+   * (single matches, a draw goes to penalties). Longer halves every round (UCL.rd) on the biggest pitch, as many of your matches a day as you like, and the
    * clubs play with a brain 50% smarter than in the Top 5 leagues.
    * ---------------------------------------------------------------------------------------- */
-  const UCL = { half: 300, smart: T5.smart, teamIQ: 1.5, win: 76000, draw: 22800, goal: 26600,
-    stage: { po: 159600, r16: 319200, qf: 585200, sf: 1010800, f: 1596000, win: 3192000 } };   // v298 (JODIO): 40% more than Top 5: goals 1.4x, stage bonuses +40%
+  // v434 (JODIO): longer matches, prizes in millions and a stronger side every round. half = seconds a half, lvl = strength level (engine.js), win / goal = pay for the match
+  const UCL = { smart: T5.smart, teamIQ: 1.5, draw: 300000,
+    rd: { lp: { half: 120, lvl: 1, win: 1000000, goal: 100000 }, po: { half: 150, lvl: 2, win: 1250000, goal: 125000 }, r16: { half: 165, lvl: 4, win: 1500000, goal: 150000 },
+      qf: { half: 180, lvl: 5, win: 2000000, goal: 200000 }, sf: { half: 210, lvl: 7, win: 2500000, goal: 250000 }, f: { half: 240, lvl: 8, win: 3000000, goal: 300000 } },
+    stage: { po: 500000, r16: 1000000, qf: 2000000, sf: 3000000, f: 5000000, win: 20000000 } };
   const STAGES = ['po', 'r16', 'qf', 'sf', 'f'], STAGE_NAME = { lp: 'League phase', po: 'Knockout play-off', r16: 'Round of 16', qf: 'Quarter-final', sf: 'Semi-final', f: 'Final' };
   const today = () => new Date().toISOString().slice(0, 10);
   function uclClubs() {
@@ -453,7 +456,7 @@ window.RUT = window.RUT || {};
   function uclBegin() { const U = ucl(); if (!uclCanPlay()) return false; U.day.n++; RUT.State.save(); return true; }
   function uclOpponent(i) {
     const U = ucl(), c = U.clubs[i], wc = world().clubs[c.name], cards = wc ? wc.xi.map(ref => refCard(ref, c.name)) : opponentFallback(c);
-    return { name: c.name, short: c.name, cards: uclElite(cards, c.name), kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, switchTac: true, smart: UCL.smart, sharp: 1.5, teamIQ: UCL.teamIQ, hot: T5.hot, gb: T5.gb };
+    return { name: c.name, short: c.name, cards: uclElite(cards, c.name), kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, switchTac: true, smart: UCL.smart, sharp: 1.5, teamIQ: UCL.teamIQ, lvl: (UCL.rd[U.stage] || UCL.rd.lp).lvl, hot: T5.hot, gb: T5.gb };
   }
   /* v226 (JODIO): Champions League opponents field 88-96 players and can use special cards. Each player takes his best version rated 88-96
      (a promo card when he has one); a player with none is replaced by an 88-96 card for that position, from his own club first. */
@@ -486,10 +489,10 @@ window.RUT = window.RUT || {};
       else if (nx.stage === 'f') { U.won = true; out.champion = true; out.bonus = UCL.stage.win; const R = root(); R.uclTitles = (R.uclTitles || 0) + 1; }
       else { U.stage = STAGES[STAGES.indexOf(nx.stage) + 1]; out.bonus = UCL.stage[U.stage]; }
     }
-    if (out.bonus) { out.bonus = Math.round(out.bonus * RUT.State.weekendK()); RUT.State.data.coins += out.bonus; U.earned += out.bonus; }
+    if (out.bonus) { out.bonus = out.champion ? out.bonus : Math.round(out.bonus * RUT.State.weekendK()); RUT.State.data.coins += out.bonus; U.earned += out.bonus; }
     RUT.State.save(); return out;
   }
-  const uclPayout = (gf, ga) => (gf > ga ? UCL.win : gf === ga ? UCL.draw : 0) + gf * UCL.goal;
+  const uclPayout = (gf, ga, st) => { const r = UCL.rd[st] || UCL.rd.lp; return (gf > ga ? r.win : gf === ga ? UCL.draw : 0) + gf * r.goal; };
   const uclApi = { UCL, STAGE_NAME, get: ucl, start: uclStart, table: uclTable, next: uclNext, canPlay: uclCanPlay, begin: uclBegin, opponent: uclOpponent, record: uclRecord, payout: uclPayout, quit: () => { const r = root(); r.ucl = null; RUT.State.save(); } };
 
   RUT.Top5 = { ucl: uclApi, begin, forfeit, lastRound, news, squad, strength, learnFrom, LGS, ORDER, T5, unlocked, root, cur, pick, next, table, record, advance, opponent, payout, seasonReward, played, total };
