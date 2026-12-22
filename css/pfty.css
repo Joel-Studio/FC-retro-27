@@ -88,3 +88,12 @@
 .pfw-name.on { opacity: 1; }
 @media (max-width: 640px) { .pfw-stage { transform: translate(-50%, -50%) scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .c3d.r-pfty:not(.mini), .c3d > .pfv, .pf-d .pf-a, .pack.pfty, .pfp-foil { animation: none !important; } }
+
+/* v417: the hourly pack bar (js/hourly.js) */
+.hp { position: relative; z-index: 3; display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; margin: 10px 0; padding: 10px 16px; background: #0b0f2c; border: 2px solid #ffe45c; color: #fff; font: 500 14px/1.4 'Barlow', system-ui, sans-serif; }
+.hp-i { flex: 1 1 260px; } .hp-i b { display: block; color: #ffe45c; font: 400 11px/1.6 'Press Start 2P', ui-monospace, monospace; }
+.hp-m { flex: 1 1 240px; } .hp-m b { color: #4df3ff; font-variant-numeric: tabular-nums; }
+.hp-bar { height: 10px; margin-bottom: 6px; background: #26306b; } .hp-bar i { display: block; height: 100%; background: #ffe45c; }
+.ax-crt .hp { margin: 0 24px 6px; padding: 5px 14px; flex-wrap: nowrap; } .ax-crt .hp-i { flex: 0 0 auto; } .ax-crt .hp-i span { display: none; }
+.ax-crt .hp-m { display: flex; align-items: center; gap: 16px; flex: 1 1 auto; } .ax-crt .hp-m span { white-space: nowrap; } .ax-crt .hp-bar { flex: 1; margin: 0; } .ax-crt .hp .btn { min-height: 0; padding: 6px 14px; }
+@media (max-width: 800px) { .hp { padding: 10px 12px; } .hp .btn { width: 100%; } .ax-crt .hp { margin: 10px 0; padding: 10px 12px; flex-wrap: wrap; } .ax-crt .hp-i, .ax-crt .hp-m { flex: 1 1 100%; } .ax-crt .hp-m { display: block; } .ax-crt .hp-bar { margin-bottom: 6px; } .ax-crt .hp .btn { min-height: 44px; } }

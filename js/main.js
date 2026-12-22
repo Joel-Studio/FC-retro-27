@@ -245,6 +245,7 @@
     State.save();
     siteLinks(true);
     RUT.Arcade.after();   // v400: autoplay and highlights of the Arcade menu
+    if (RUT.Hourly) RUT.Hourly.place(App.view);   // v417: the hourly pack bar on Home and in the Store (js/hourly.js)
     if (RUT.ArcadeScreens) RUT.ArcadeScreens.dress(App.view);   // v401: the Arcade banner and skin on every screen that opens from a menu button (js/arcade-screens.js)
   }
 
@@ -4223,13 +4224,14 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li>Every screen you open from a menu button, such as the Store, Market, Squad, Moments, Quests, SBCs, Evolutions and Settings, now has its own Arcade cabinet: a colour, a pixel icon, a live status line and an animated scene.</li><li>A BACK button on each screen takes you straight to its place.</li><li>Pack tiles, quest cards, tables and buttons share the same Arcade look.</li><li>Home and the four places are unchanged.</li></ul>
+          <ul style="line-height:1.7"><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }
 
     State.save();
     render();
+    if (RUT.Hourly) RUT.Hourly.start({ match: () => App.match, toast, changed: () => { if ((App.view === 'home' || App.view === 'store') && !App.match && !document.querySelector('#modal-root .modal')) render(); } });
     setInterval(marketTick, Market.TICK_MS);
     if (RUT.Staff) RUT.Staff.onManage = id => RUT.Staff.applyStyle(RUT.Staff.poolOf(id).style);
     sfTick(); setInterval(sfTick, 1000);
