@@ -1835,4 +1835,4 @@ html, body, button, input, select, textarea { font-size-adjust: none; }   /* v21
 .card.pxc .c-fig.art { width: auto; height: 62%; aspect-ratio: 1; top: 1.5%; bottom: auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
 .card.pxc.mini .c-fig.art { width: auto; height: 60%; top: 1%; bottom: auto; }
 .card.pxc .c-fig.art::after { display: none; }
-.pf-art { height: 100%; aspect-ratio: 1; transform: scale(1.24); transform-origin: 50% 96%; filter: drop-shadow(0 0 calc(2 * var(--u)) #d6f0ff) drop-shadow(0 0 calc(10 * var(--u)) rgba(79,180,255,.6)); }
+.pf-art { height: 100%; aspect-ratio: 1; transform: scale(1.12); transform-origin: 50% 96%; filter: drop-shadow(0 0 calc(2 * var(--u)) #d6f0ff) drop-shadow(0 0 calc(10 * var(--u)) rgba(79,180,255,.6)); }
