@@ -215,11 +215,13 @@
         mB.setColorAt(i, col.set(SHIRTS[(Math.random() * SHIRTS.length) | 0])); mH.setColorAt(i, col.set(SKINS[(Math.random() * SKINS.length) | 0])); });
       [mB, mH].forEach(mm => { mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; mm.frustumCulled = false; g.add(mm); });
       g.position.set(cx, 0, cz); g.rotation.y = rotY; scene.add(g);
-      return { depth: -up.zE, height: topY + 2 };
+      return { depth: -up.zE, height: topY + 2, g };
     }
     const S1 = stand(pitchW, 0, -(PH2 + env.GMY_FAR), 0);
     stand(pitchH, -(PW2 + env.GMX), (env.GMY_NEAR - env.GMY_FAR) / 2, Math.PI / 2);
     stand(pitchH, PW2 + env.GMX, (env.GMY_NEAR - env.GMY_FAR) / 2, -Math.PI / 2);
+    // v419: the stand behind the match camera. Only the replay, set-piece and end-to-end cameras ever look that way, so it is hidden the rest of the time
+    let nearStand = null; if (!lowGPU) { nearStand = stand(pitchW, 0, PH2 + env.GMY_NEAR, Math.PI).g; nearStand.visible = false; }
     // corner blocks between the stands, each with a floodlight mast
     [-1, 1].forEach(sx => {
       const cxk = sx * (PW2 + env.GMX + S1.depth / 2), czk = -(PH2 + env.GMY_FAR + S1.depth / 2);
@@ -341,12 +343,13 @@
     const ballQ = new T.Quaternion(), tmpV = new T.Vector3(), tmpQ = new T.Quaternion(), tmpAxis = new T.Vector3();
 
     /* ---- camera ---- */
-    const CAM = { fc: { fov: 42, h: 70, back: 34, curve: 40 }, tv: { fov: 40, h: 31, back: 54 }, wide: { fov: 41, h: 24, back: 36 }, close: { fov: 46, h: 13, back: 22 } };   // v309 (JODIO): zoomed out more (wider field of view)   // v172: about 40% higher (JODIO: "make the view higher")
+    const CAM = { fc: { fov: 42, h: 70, back: 34, curve: 40 }, tv: { fov: 40, h: 31, back: 54 }, wide: { fov: 41, h: 24, back: 36 }, close: { fov: 46, h: 13, back: 22 },
+      dyn: { fov: 38, h: 29, back: 50, dyn: 1 }, stadium: { fov: 36, h: 52, back: 74 }, low: { fov: 34, h: 13, back: 47 }, end: { fov: 46, h: 17, back: 25, end: 1 } };   // v419: four more match cameras   // v309 (JODIO): zoomed out more (wider field of view)   // v172: about 40% higher (JODIO: "make the view higher")
     const camTarget = new T.Vector3(), camPos = new T.Vector3();
     let curW = 0, curH = 0;
     const mProj = new T.Vector3();
 
-    let spBlend = 0, spLast = null;
+    let spBlend = 0, spLast = null, dynK = 0; const spP = new T.Vector3(), spT = new T.Vector3(), look = { x: 0, y: 0, h: 0, k: 0, el: 0.52 };
     function frame(m, view) {
       // v394: the cached WebGL canvas is reused between stadium frames on weak
       // GPUs. The engine still draws moving players, ball, effects and HUD on
@@ -355,20 +358,33 @@
       if (view.w !== curW || view.h !== curH) { curW = view.w; curH = view.h; renderer.setSize(curW, curH, false); camera.aspect = curW / curH; camera.updateProjectionMatrix(); }
       const c = CAM[view.mode] || CAM.tv;
       if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
-      const tx = view.camX - PW2, tz = (view.camY - PH2) * view.fy;
+      const tx = view.camX - PW2, tz = (view.camY - PH2) * view.fy, dt = view.dt || 0.016; let turn = 0;
       camTarget.set(tx, 0, tz); camPos.set(tx, c.h, tz + c.back + (c.curve ? c.curve * Math.pow(Math.min(1, Math.abs(tx) / PW2), 2) : 0));   // v323: the FC27 camera tilts from steep over midfield to about 45 degrees toward the goals
+      if (c.dyn) {      // v419 dynamic: wide and high while the ball is in midfield, then it drops and moves in as the play gets near a goal
+        const near = Math.min(1, Math.max(0, (Math.abs(tx) - PW2 * 0.42) / (PW2 * 0.42))); dynK += (near - dynK) * Math.min(1, dt * 1.5); const k = dynK * dynK * (3 - 2 * dynK);
+        camPos.set(tx * (1 - 0.06 * k), c.h - 11 * k, tz + c.back - 13 * k); camTarget.x += Math.sign(tx) * 3 * k;
+      } else if (c.end) {      // v419 end to end: behind the play, looking up the pitch the way your team attacks
+        const d = view.endDir || 1, z = (view.camY - PH2) * 0.72; turn = 1; camPos.set(tx - d * c.back, c.h, z); camTarget.set(tx + d * 9, 0, z * 0.94);
+      }
       // v183 (JODIO's FC27 pictures): direct free kicks and penalties use a low camera behind the ball looking at the goal; it glides in and out
-      spBlend += ((view.spCam ? 1 : 0) - spBlend) * Math.min(1, (view.dt || 0.016) * 4);
+      // v419: a longer glide with a slow start and stop; it pans with the aim, creeps in during the run-up and turns after the ball once it is struck
+      spBlend = Math.max(0, Math.min(1, spBlend + (view.spCam ? dt / 1.15 : -dt / 0.75)));
       if (view.spCam) spLast = view.spCam;
-      if (spBlend > 0.01 && spLast) {
+      if (spBlend > 0 && spLast) {
         const s = spLast, bx = s.bx - PW2, bz = s.by - PH2, gx = s.gx - PW2, gz = s.gy - PH2, L = Math.hypot(gx - bx, gz - bz) || 1, dx = (gx - bx) / L, dz = (gz - bz) / L;
-        let back = s.pen ? 11 : s.corner ? 12 : 13, side = s.pen ? 3.2 : s.corner ? 2.5 : 1.6, hgt = s.pen ? 3.6 : s.corner ? 5.5 : 4.6; const ahead = Math.min(L, 16);
+        let back = s.pen ? 11 : s.corner ? 15 : 13, side = (s.pen ? 2.6 : s.corner ? 3.2 : 2.4) * (s.lf || 1), hgt = s.pen ? 3.8 : s.corner ? 8.2 : 5.3; const ahead = Math.min(L, 16), run = s.run || 0;
         // v231 (JODIO): set-piece camera choice. behind (FC style, default), high (raised behind), side (from the side of the ball's path)
         if (s.view === 'high') { back *= 1.5; hgt *= 2.8; } else if (s.view === 'side') { back = 3; side = 18; hgt = 6; }
-        const px = bx - dx * back - dz * side, pz = bz - dz * back + dx * side, k = spBlend * spBlend * (3 - 2 * spBlend);
-        camPos.lerp(new T.Vector3(px, hgt, pz), k); camTarget.lerp(new T.Vector3(bx + dx * ahead, s.pen ? 1.0 : 1.4, bz + dz * ahead), k);
-        const fv = c.fov + (48 - c.fov) * k; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.updateProjectionMatrix(); }
+        const far = (s.far || 0) * (1 - run); back += far * 1.7; hgt += far * 0.35; back -= run * 1.8; hgt -= run * 0.4;
+        const px = bx - dx * back - dz * side, pz = bz - dz * back + dx * side, k = spBlend * spBlend * spBlend * (spBlend * (spBlend * 6 - 15) + 10), pan = (s.aim || 0) * (s.corner ? 5 : 2.4);
+        spP.set(px, hgt, pz); spT.set(bx + dx * ahead - (s.corner ? 0 : dz * pan), s.pen ? 1.0 : s.corner ? 0.6 : 1.7, bz + dz * ahead + (s.corner ? pan * Math.sign(dz || 1) * 0 : dx * pan));
+        if (s.follow) { const q = s.follow, m = Math.min(0.62, q.t * 1.6); spT.lerp(tmpV.set(q.x - PW2, Math.max(0.6, q.z * 0.7), q.y - PH2), m); spP.lerp(tmpV.set(q.x - PW2, hgt, q.y - PH2), Math.min(0.2, q.t * 0.3)); }
+        camPos.lerp(spP, k); camTarget.lerp(spT, k); turn = turn + (1 - turn) * k;
+        const fv = c.fov + ((s.corner ? 37 : 42) - run * 2 - c.fov) * k; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.updateProjectionMatrix(); }
       }
+      if (view.cine) { const q = view.cine; camPos.set(q.p[0] - PW2, q.p[2], q.p[1] - PH2); camTarget.set(q.t[0] - PW2, q.t[2], q.t[1] - PH2); turn = 1; spBlend = 0; if (Math.abs(camera.fov - q.f) > 0.02) { camera.fov = q.f; camera.updateProjectionMatrix(); } }   // v419: the replay director places the camera himself
+      if (nearStand) nearStand.visible = turn > 0.02 && camPos.z < PH2 + env.GMY_NEAR - 2;
+      look.x = camPos.x + PW2; look.y = camPos.z + PH2; look.k = turn; look.el = Math.atan2(camPos.y - camTarget.y, Math.hypot(camPos.x - camTarget.x, camPos.z - camTarget.z));
       if (view.shake) camPos.add(new T.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6));
       camera.position.copy(camPos); camera.lookAt(camTarget); camera.updateMatrixWorld(true);
       { const sx = Math.round(tx / 8) * 8, sz = Math.round(tz / 8) * 8;   // v219: the sun (and its shadow box) moves in 8 m steps, and the static shadow map is redrawn only when it steps
@@ -394,13 +410,17 @@
       // metres to pixels at this depth: project a point one metre to the side of it
       const e = mProj.set(wx - PW2, wz || 0, wy - PH2); const d = e.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const k = (vh / (2 * Math.tan(camera.fov * Math.PI / 360))) / Math.max(1, -d);
-      return { x, y, k: k * 1.5 };
+      return { x, y, k: k * 1.5, d: -d };
     }
+
+    /** v419: how far a figure at (wx, wy) has to be turned so that it is seen from this camera (0 for the match cameras), and how much from above. */
+    function turnAt(wx, wy) { if (!look.k) return 0; const a = Math.atan2(look.x - wx, look.y - wy); return a * look.k; }
+    function tilt() { const e = Math.min(1.1, Math.max(0.02, look.el * 0.8)); return 0.4 + (e - 0.4) * look.k; }
 
     function dispose() {
       try { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (mt.map) mt.map.dispose(); mt.dispose(); }); } }); renderer.dispose(); const x = renderer.getContext().getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* already gone */ }
     }
-    return { canvas, frame, proj, dispose, renderer, scene, camera, ground: env.ground };
+    return { canvas, frame, proj, turnAt, tilt, look, dispose, renderer, scene, camera, ground: env.ground };
   }
 
   RUT.Render3D = { supported, create };

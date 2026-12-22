@@ -81,3 +81,32 @@
 .kb-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; } .kb-r { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 6px 8px 6px 14px; font: 600 15px Barlow, system-ui, sans-serif; color: #fff; background: #18215e; border: 0; border-radius: 6px; cursor: pointer; } .kb-r:hover, .kb-r:focus-visible { background: #243090; outline: 0; }
 .kb-r kbd { min-width: 44px; padding: 6px 10px; text-align: center; font: 800 14px Barlow, system-ui, sans-serif; color: #05061a; background: #fff; border-radius: 5px; box-shadow: 0 3px 0 #9aa6d8; } .kb-r.on { box-shadow: 0 0 0 2px #ffe45c; } .kb-r.on kbd { background: #ffe45c; box-shadow: 0 3px 0 #b89400; }
 .kb-f { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; } .kb-f button { min-height: 42px; padding: 0 18px; font: 800 15px Barlow, system-ui, sans-serif; border: 0; border-radius: 6px; cursor: pointer; } .kb-d { color: #fff; background: #2a3580; } .kb-x { color: #05061a; background: #ffe45c; }
+
+/* ---- v419: the match on a phone: round buttons on an arc under the thumb, each with its picture, a real stick, and the shootout strip ---- */
+.ef-act { --e: clamp(56px, 19.5vmin, 88px); --x: max(14px, env(safe-area-inset-right)); --y: max(14px, env(safe-area-inset-bottom)); }
+.ef-b { border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.2), rgba(255,255,255,.03) 62%), rgba(8,13,38,.5); box-shadow: inset 0 0 0 2px rgba(255,255,255,.5), inset 0 0 14px color-mix(in srgb, var(--c) 60%, transparent), 0 3px 10px rgba(0,0,0,.35); }
+.ef-b::after { border-radius: 50%; } .ef-ring { border-radius: 50%; inset: -6px; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 0); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 0); }
+.ef-i { width: 46%; height: 46%; margin-top: -4%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ef-i .f { fill: #fff; stroke: none; }
+.ef-act[data-mode="att"] .id, .ef-act[data-mode="def"] .ia { display: none; }
+.ef-b b { font-size: clamp(9px, 2.6vmin, 12px); letter-spacing: .04em; text-shadow: 0 1px 2px #000; } .ef-b small { display: none; }
+.ef-b.down { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.55), rgba(255,255,255,.1) 72%), var(--c); box-shadow: inset 0 0 0 2px #fff, 0 0 20px var(--c); }
+.ef-dash { right: var(--x); bottom: var(--y); }
+.ef-pass { width: calc(var(--e) * 1.16); height: calc(var(--e) * 1.16); right: calc(var(--x) + var(--e) * 1.16); bottom: calc(var(--y) + var(--e) * .1); }
+.ef-thru { right: calc(var(--x) + var(--e) * 1.62); bottom: calc(var(--y) + var(--e) * 1.36); }
+.ef-shot { width: calc(var(--e) * 1.24); height: calc(var(--e) * 1.24); right: calc(var(--x) + var(--e) * .1); bottom: calc(var(--y) + var(--e) * 1.16); }
+.ef-tip { bottom: calc(var(--y) + var(--e) * 2.6); }
+.tc-zone::after { display: none; }
+.tc-home { position: absolute; left: max(26px, calc(env(safe-area-inset-left) + 14px)); bottom: max(22px, calc(env(safe-area-inset-bottom) + 10px)); width: clamp(96px, 32vmin, 142px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.1), rgba(255,255,255,.02) 68%), rgba(8,13,38,.28); box-shadow: inset 0 0 0 2px rgba(255,255,255,.34); transition: opacity .15s; }
+.tc-home::before { content: ''; position: absolute; inset: 7%; background: conic-gradient(from 45deg, transparent 0); --t: rgba(255,255,255,.75); background-image: linear-gradient(var(--t), var(--t)), linear-gradient(var(--t), var(--t)), linear-gradient(var(--t), var(--t)), linear-gradient(var(--t), var(--t)); background-size: 14px 3px, 14px 3px, 3px 14px, 3px 14px; background-position: 50% 0, 50% 100%, 0 50%, 100% 50%; background-repeat: no-repeat; }
+.tc-home i { position: absolute; inset: 29%; border-radius: 50%; background: radial-gradient(circle at 38% 30%, rgba(255,255,255,.75), rgba(255,255,255,.22)); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.tc:has(.tc-stick.on) .tc-home { opacity: 0; }
+.tc-stick { border: 0; box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); background: radial-gradient(circle, rgba(255,255,255,.14), rgba(255,255,255,.03) 70%), rgba(8,13,38,.3); } .tc-stick.rim { box-shadow: inset 0 0 0 3px #5fe39a, 0 0 18px rgba(95,227,154,.45); background: rgba(95,227,154,.12); }
+.match-wrap.touch .mb-top { background: none !important; } .match-wrap.touch .mb-top .ic { width: 40px; min-width: 40px !important; height: 40px; min-height: 40px !important; padding: 0; border-radius: 50%; border: 0; background: rgba(8,13,38,.5); box-shadow: inset 0 0 0 1.500px rgba(255,255,255,.4); font-size: 14px; }
+@media (orientation: portrait) { .ef-act { --e: clamp(56px, 17vw, 84px); } }
+/* shootout strip */
+.so-bar { position: absolute; z-index: 6; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; font-family: "Barlow Condensed", Barlow, system-ui, sans-serif; color: #fff; }
+.so-in { display: flex; gap: 4px; } .so-t { display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(7,11,34,.86); border-bottom: 3px solid rgba(255,255,255,.2); } .so-t:last-child { flex-direction: row-reverse; } .so-t.on { border-color: #5fe39a; } .so-t b { max-width: 24vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 800; text-transform: uppercase; } .so-t.me b { color: #ffe15a; } .so-t em { font-style: normal; font-weight: 800; font-size: 22px; }
+.so-t span { display: flex; gap: 5px; } .so-t i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.2); } .so-t i.g { background: #5fe39a; } .so-t i.x { background: #ff4d5e; } .so-t i.n { box-shadow: 0 0 0 2px #fff; }
+.so-m { padding: 3px 16px; background: rgba(7,11,34,.8); font-size: 20px; font-weight: 800; } .so-m small { color: #9fe9c2; font-size: 14px; margin-left: 6px; }
+@media (max-height: 460px) { .so-t { padding: 3px 9px; gap: 7px; } .so-t b { font-size: 13px; max-width: 18vw; } .so-t em { font-size: 17px; } .so-t i { width: 8px; height: 8px; } .so-m { font-size: 15px; } }
+.match-wrap.so-on:not(.touch) .mb-top { opacity: 0; pointer-events: none; } .match-wrap.so-on.touch .mb-top { z-index: 7; }

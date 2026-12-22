@@ -427,7 +427,7 @@
         <label>Graphics</label>
         ${opt('gfx', '3d', [['3d', 'Full 3D (WebGL)'], ['ultra', 'Ultra 1440p'], ['high', 'High'], ['med', 'Medium'], ['low', 'Low'], ['potato', 'Potato'], ['auto', 'Auto']])}
         <label>Camera</label>
-        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['fc', 'FC27'], ['wide', 'Wide'], ['close', 'Close']])}
+        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['dyn', 'Dynamic', 'moves in near goal'], ['fc', 'FC27'], ['stadium', 'Stadium', 'high, sees most of the pitch'], ['wide', 'Wide'], ['low', 'Touchline', 'low, close to the grass'], ['close', 'Close'], ['end', 'End to end', 'behind your team']])}
         <label>Mobile mode (touch controls)</label>
         ${opt('touch', SET.touch || 'auto', [['auto', 'Auto', 'phones and tablets'], ['on', 'Mobile mode ON', 'stick + buttons, any device'], ['off', 'Off', 'keyboard or gamepad']])}</div>
       <div class="px"><h3>Save</h3>
@@ -1515,7 +1515,7 @@
 
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
-  const camLabel = mode => ({ fc: 'FC27', tv: 'TV', wide: 'Wide', close: 'Close' }[mode] || 'TV');
+  const camLabel = mode => ({ fc: 'FC27', tv: 'TV', dyn: 'Dynamic', stadium: 'Stadium', wide: 'Wide', low: 'Touchline', close: 'Close', end: 'End to end' }[mode] || 'TV');
   const TEMPO = 1.0, RUSH_TEMPO = 1.2, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
@@ -2045,8 +2045,27 @@
     tp.querySelector('small').textContent = false ? (log ? '· coach: ' + log.label.toLowerCase() : '· auto coach on') : '';
   }
 
+  /* v419: the shootout is played on the real pitch, kick by kick: you aim and strike your side's, and pick the dive against theirs. The strip on top keeps the score. */
+  function shootout3D(m, wrap, hu, done) {
+    const pstat = p => (p.card.sub.penalties || 50) + (p.tr.has('pen') ? 25 : 0), takers = [0, 1].map(t => m.players.filter(p => p.team === t && !p.isGK).sort((a, b) => pstat(b) - pstat(a))), gks = [0, 1].map(t => m.players.find(p => p.team === t && p.isGK)), sc = [0, 0], kicks = [[], []], keep = { t: m.t, dir: m.teams.map(t => t.dir), stats: JSON.stringify(m.stats) };
+    const box = document.createElement('div'); box.className = 'so-bar'; wrap.appendChild(box); wrap.classList.add('so-on'); const sleep = ms => new Promise(r => setTimeout(r, ms)), alive = () => wrap.isConnected && !m.stopped;
+    const draw = (now, msg) => { box.innerHTML = `<div class="so-in">${[0, 1].map(t => `<div class="so-t ${t === hu ? 'me' : ''} ${now === t ? 'on' : ''}"><b>${esc(m.teams[t].name)}</b><span>${Array.from({ length: Math.max(5, kicks[t].length + (now === t ? 1 : 0)) }, (_, i) => `<i class="${kicks[t][i] == null ? (now === t && i === kicks[t].length ? 'n' : '') : kicks[t][i] ? 'g' : 'x'}"></i>`).join('')}</span><em>${sc[t]}</em></div>`).join('')}</div>${msg ? `<div class="so-m">${msg}</div>` : ''}`; };
+    return (async () => {
+      m.score = m.score.slice(); draw(-1, 'PENALTY SHOOTOUT'); await sleep(1500); let over = false;
+      for (let r = 0; r < 30 && alive() && !over; r++) for (const t of [0, 1]) {
+        if (!alive()) return; const k = takers[t][r % takers[t].length]; draw(t, `${esc(k.card.name)} <small>PENALTIES ${Math.round(k.card.sub.penalties || 50)}</small>`);
+        const res = await new Promise(ok => { m.soKick(k, gks[1 - t], ok); const w = setInterval(() => { if (!alive()) { clearInterval(w); ok(null); } else if (!m._so) clearInterval(w); }, 500); }); if (res == null || !alive()) return;
+        const g = res === 'goal'; kicks[t].push(g); if (g) sc[t]++; draw(-1, g ? 'GOAL!' : res === 'saved' ? 'SAVED!' : 'MISSED!'); await sleep(500);
+        const left = n => Math.max(0, 5 - n); if (r < 5 && (sc[0] + left(kicks[0].length) < sc[1] || sc[1] + left(kicks[1].length) < sc[0])) { over = true; break; } if (t === 1 && r >= 4 && sc[0] !== sc[1]) over = true;
+      }
+      if (!alive()) return; draw(-1, `${esc(m.teams[sc[0] > sc[1] ? 0 : 1].name)} WIN ${Math.max(...sc)} - ${Math.min(...sc)}`); await sleep(2000);
+      m.t = keep.t; m.teams.forEach((t, i) => { t.dir = keep.dir[i]; }); m.stats = JSON.parse(keep.stats); box.remove(); wrap.classList.remove('so-on'); done({ sc, kicks });
+    })();
+  }
+
   /* v136 (JODIO): in a knockout match the human takes the penalty shootout kicks: pick a corner, stop the timing bar; as the keeper pick the dive. The AI side's kicks use the old odds. */
   function askPens(m, wrap, hu, done) {
+    if (m.hx >= 5 && m.soKick && m.gfx === '3d' && !m._u3Fail) return shootout3D(m, wrap, hu, done);
     const pstat = p => Math.min(99, p.card.sub.penalties + (p.tr.has('pen') ? 25 : 0));
     const sorted = t => m.players.filter(p => p.team === t && !p.isGK).sort((a, b) => pstat(b) - pstat(a));
     const takers = [sorted(0), sorted(1)], gks = [0, 1].map(t => m.players.find(p => p.team === t && p.isGK));
@@ -2300,8 +2319,8 @@
       : `<div class="match-bar mb-top"><span>${esc(o.home.name)} vs ${esc(o.away.name)}</span>
         <span>${o.live ? "" : hint}</span>
         <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${humans.length ? btnKeys : ''}${btnSnd}${btnFull}${btnQuit}</span></div>`;
-    const tcHTML = `<div class="tc"><div class="tc-zone"></div><div class="tc-stick"><i></i></div>
-        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
+    const tcHTML = `<div class="tc"><div class="tc-zone"><span class="tc-home"><i></i></span></div><div class="tc-stick"><i></i></div>
+        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k]}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k]}</svg><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
       : touch ? tcHTML
       : `<div class="match-bar mb-bot"><div class="pad">${['left', 'up', 'down', 'right'].map(d => `<button class="btn sm" data-pad="${d}">${{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}</button>`).join('')}<button class="btn sm" data-pad="sprint">SPR</button></div>
@@ -2315,7 +2334,7 @@
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 4 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 5 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2329,7 +2348,8 @@
         if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); playsLive(m); setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
-    const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? RUSH_TEMPO : TEMPO;   // v418 (JODIO): normal matches smooth rather than fast, Rush fast rather than smooth   // v335: Rush runs at normal pace (JODIO: slower) m.spView = SET.spView || "behind";
+    const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? RUSH_TEMPO : TEMPO;   // v418 (JODIO): normal matches smooth rather than fast, Rush fast rather than smooth
+    m.spView = SET.spView || "behind"; m.touchUI = touch;
     if (recOn) m.recStart(snap);
 
     App.match = m;
@@ -2359,7 +2379,8 @@
     const kick = () => { if (wrap.isConnected) m.start(wrap.querySelector('canvas')); };
     if (!o.online && !o.training && !o.duel && !o.noIntro && !(SET.intro === false)) preMatch(o, wrap, kick); else kick();   // v226: FC-style pre-match show first
     { const cv = wrap.querySelector('canvas');   // left mouse button = hold SHOOT and aim with the pointer
-      const mp = (t, e) => { if (e.pointerType !== 'mouse' || (t !== 'move' && e.button !== 0)) return; m.mouse(t, e.clientX, e.clientY); };
+      const mp = (t, e) => { if (e.pointerType !== 'mouse') { if (t !== 'up' && m.mouse) m.mouse('aim', e.clientX, e.clientY); return; } m.mouse(t, e.clientX, e.clientY, null, t === 'move' ? null : e.button); };      // v419: hold left = shoot, right = pass, wheel = through ball; a finger on the goal moves the target
+      if (humans.length) cv.style.cursor = 'none'; cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
       cv.addEventListener('pointerdown', e => mp('down', e)); cv.addEventListener('pointermove', e => mp('move', e));
       window.addEventListener('pointerup', e => { if (wrap.isConnected) mp('up', e); }); }
     wrap.addEventListener('click', e => {
@@ -2407,6 +2428,11 @@
    * Touch controls: a floating analog stick anywhere on the left half (push to the rim to sprint), big round action buttons on the
    * right, labels that change between attack and defence, and fullscreen on the first touch.
    */
+  /* v419: what each touch button does, as a picture */
+  const EF_ICON = {
+    att: { dash: '<path d="M6 7l9 9-9 9M16 7l9 9-9 9"/>', pass: '<circle class="f" cx="7" cy="24" r="3.4"/><path d="M11 20.500 24 8M15.500 7.500H24.500V16.500"/>', thru: '<circle class="f" cx="6" cy="16" r="3.200"/><path d="M12 16H27M21 10l6 6-6 6M14.500 6.500v5M14.500 20.500v5"/>', shot: '<circle cx="20" cy="13" r="7"/><path d="M20 9.500l3.300 2.400-1.200 3.900h-4.200l-1.200-3.900zM4 19l6-1.800M5 25l8-3.800M11.500 28l4.500-4"/>' },
+    def: { dash: '<path d="M6 7l9 9-9 9M16 7l9 9-9 9"/>', pass: '<circle cx="16" cy="16" r="8"/><path d="M16 3v7M16 22v7M3 16h7M22 16h7"/>', thru: '<path d="M7 11h17l-5-5M25 21H8l5 5"/>', shot: '<circle class="f" cx="9" cy="8" r="3.200"/><path d="M9 12.500 13 20l14 4M13 20l-7 4M4 28h24"/>' },
+  };
   function bindTouch(wrap, m) {
     const zone = wrap.querySelector('.tc-zone'), base = wrap.querySelector('.tc-stick'), knob = base.firstElementChild;
     let id = null, ox = 0, oy = 0, dash = false, sx = 0, sy = 0, rim = false;
@@ -4224,7 +4250,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
         if (App.match || document.querySelector('#modal-root .modal') || document.getElementById('fcr-intro')) return;
         clearInterval(releaseTimer);
         modal(`<h1>What's new</h1><p class="gold">FC RETRO 27 · Version ${window.RUT_VERSION}</p>
-          <ul style="line-height:1.7"><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
+          <ul style="line-height:1.7"><li><b>Goal replays:</b> every goal is shown from up to four angles, and great dribbles get a replay too.</li><li><b>Free kicks and corners:</b> aim anywhere in the goal, see the ball's path past the wall, and watch a real run-up.</li><li><b>Penalties:</b> aim, hold for power and let go when the ring is small. Shootouts are played on the pitch.</li><li><b>Keepers:</b> they now dive sideways to the ball.</li><li><b>Duels:</b> new tackles, slides and headers, and players only jump for a ball they can reach.</li><li><b>Run-ups:</b> stars take dead balls in their own way, from a stutter to a long power run.</li><li><b>Mouse:</b> a cursor aims for you. Hold left to shoot, right to pass, the wheel for a through ball.</li><li><b>Cameras:</b> Dynamic, Stadium, Touchline and End to end.</li><li><b>Mobile:</b> new round buttons, stick and player bars.</li><li><b>Hourly packs:</b> every hour you play gives a random pack worth 200,000+ coins. Unopened ones stack up. The timer is on Home and in the Store.</li><li><b>Cleaner hair:</b> no more clumps in front of the ears, and real curls, twists and swept hair on the cards too.</li><li><b>Smarter rivals:</b> the computer now thinks with a trained AI model, and every club has its own character.</li><li><b>Pace:</b> normal matches are calmer and smoother, Rush is faster and livelier.</li><li><b>Sprints and shots:</b> players lean into their sprint, and shots flow from wind-up to follow-through.</li><li><b>New animations:</b> passes, shots, skills, keepers and celebrations move the whole body, and about 100 stars have their own style.</li><li><b>Pack openings:</b> every pack has its own scene.</li><li><b>Online:</b> direct links between players and automatic reconnects. Both players need this version.</li></ul>
           <button class="btn y" data-act="release-dismiss">Let's play</button>`);
       }, 1000);
     }

@@ -41,6 +41,7 @@ layout(location=6) in vec4 i4;      // tile
 layout(location=7) in vec4 i5;      // layer, pitch, skin, bump seed
 uniform vec4 uP[${MAXP}];           // screen x, y, px per unit, depth slab
 uniform vec4 uQ[${MAXP}];           // roll, offset x, offset y, highlight
+uniform vec4 uW[${MAXP}];           // v419: the whole body tipped over sideways (a keeper's dive): facing angle, how far over, hip height, lift
 uniform vec2 uSize; uniform float uN, uMode, uLine, uTilt;
 out vec3 vL, vN, vCol; out vec2 vBox; flat out vec4 vTile; flat out vec4 vM; flat out vec3 vD; out float vT;
 vec3 skull(vec3 l){ float jaw = 1. - smoothstep(-.95, .05, l.y), f = smoothstep(-.2, .8, l.z);
@@ -76,7 +77,8 @@ void main(){
     N = normalize((X2 * aP.z + Z2 * aP.w) * (1. - aQ.z) + ax * en);
     P = mix(a, b, t) + X2 * cs.x + Z2 * cs.y + N * grow; vL = vec3(cs, t); vBox = i2.xy; vT = t;
   }
-  vec3 O = P;
+  vec3 O = P; vec4 w = uW[pi];
+  if (w.y != 0.) { vec3 F = vec3(sin(w.x), 0., cos(w.x)), L = vec3(cos(w.x), 0., -sin(w.x)); float cw = cos(w.y), sw = sin(w.y), l = dot(P, L), f = dot(P, F), y = P.y - w.z; P = F * f + L * (l * cw + y * sw - 10. * sw); P.y = y * cw - l * sw + w.z + w.w; l = dot(N, L); f = dot(N, F); y = N.y; N = F * f + L * (l * cw + y * sw); N.y = y * cw - l * sw; }
   float cr = cos(q.x), sr = sin(q.x); P.xy = vec2(P.x * cr - P.y * sr, P.x * sr + P.y * cr) + q.yz; N.xy = vec2(N.x * cr - N.y * sr, N.x * sr + N.y * cr);
   float ct = cos(uTilt), st = sin(uTilt); if (uMode != 2. && i3.w < 8.5) { P.yz = vec2(P.y * ct - P.z * st, P.z * ct + P.y * st); N.yz = vec2(N.y * ct - N.z * st, N.z * ct + N.y * st); }   // looked down on from the match camera: shoulders, chest and head tops show as he turns
   if (uMode == 1.) P.z -= i3.w > 8.5 ? 1.2 : 3.4;
@@ -183,7 +185,7 @@ void main(){
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    const U = {}; ['uP', 'uQ', 'uSize', 'uN', 'uMode', 'uLine', 'uTilt', 'uTex', 'uBall'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+    const U = {}; ['uP', 'uQ', 'uW', 'uSize', 'uN', 'uMode', 'uLine', 'uTilt', 'uTex', 'uBall'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
     const mesh = m => {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
@@ -198,7 +200,7 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); S = null; });
-    return { cv, gl, pr, U, B, tex, looks: new Map(), free: Array.from({ length: LAYERS }, (_, i) => i), P: new Float32Array(MAXP * 4), Q: new Float32Array(MAXP * 4), np: 0, ballM: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), tick: 0, baked: 0 };
+    return { cv, gl, pr, U, B, tex, looks: new Map(), free: Array.from({ length: LAYERS }, (_, i) => i), P: new Float32Array(MAXP * 4), Q: new Float32Array(MAXP * 4), W: new Float32Array(MAXP * 4), np: 0, ballM: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), tick: 0, baked: 0 };
   }
 
   // ---- one texture page per player, painted once ------------------------------------------------
@@ -257,7 +259,7 @@ void main(){
     d[o++] = a.x; d[o++] = a.y; d[o++] = a.z; d[o++] = kind; d[o++] = b.x; d[o++] = b.y; d[o++] = b.z; d[o++] = pi; d[o++] = r1; d[o++] = r2; d[o++] = r3; d[o++] = yaw;
     d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = mat; d[o++] = t[0]; d[o++] = t[1]; d[o++] = t[2]; d[o++] = t[3]; d[o++] = layer; d[o++] = pitch; d[o++] = skin; d[o++] = sq || 0;
   };
-  const slot = (x, y, s, slab, roll, ox, oy, hl) => { const i = S.np++, P = S.P, Q = S.Q; P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = s; P[i * 4 + 3] = slab; Q[i * 4] = roll; Q[i * 4 + 1] = ox; Q[i * 4 + 2] = oy; Q[i * 4 + 3] = hl; return i; };
+  const slot = (x, y, s, slab, roll, ox, oy, hl) => { const i = S.np++, P = S.P, Q = S.Q; P[i * 4] = x; P[i * 4 + 1] = y; P[i * 4 + 2] = s; P[i * 4 + 3] = slab; Q[i * 4] = roll; Q[i * 4 + 1] = ox; Q[i * 4 + 2] = oy; Q[i * 4 + 3] = hl; S.W[i * 4 + 1] = 0; return i; };
 
   RUT.FigGL = {
     /** Start a frame of w x h device pixels. False when the GPU path is not available. */
@@ -271,7 +273,7 @@ void main(){
     figure(L, pose, yaw, x, y, s, depth, o) {
       if (S.np >= MAXP) return false;
       const g = pageFor(L); if (!g) return false;
-      const pi = slot(x, y, s, depth, o && o.roll || 0, o && o.ox || 0, o && o.oy || 0, o && o.hl || 0), pr = g.prims, open = !!(o && o.open); let i = 0;
+      const pi = slot(x, y, s, depth, o && o.roll || 0, o && o.ox || 0, o && o.oy || 0, o && o.hl || 0), pr = g.prims, open = !!(o && o.open); let i = 0; if (o && o.dive) { const w = o.dive; for (let j = 0; j < 4; j++) S.W[pi * 4 + j] = w[j]; }
       RUT.PixelArt.trace(L, { bake: false, prim: (k, a) => {
         const q = pr[i++]; if (!q) return; if (a.shell) { const h = a.hl, s4 = a.hs; push(S.B[s > 1.4 ? 1 : 0], a.a, { x: h[0], y: h[1], z: h[2] }, 0, pi, a.r1, a.r2, s4[3], a.yaw, s4, q.mat, q.t, g.layer, a.pitch, -1, 0); return; }
         const R = Math.max(a.r1, a.r2) * s; const small = Math.max(a.r1, a.r2) < 1.7; if (R < (small ? 1.05 : 0.6)) return;     // what would be smaller than a pixel is skipped
@@ -285,7 +287,7 @@ void main(){
       const { gl, U, B, cv } = S;
       gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(S.pr); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.tex); gl.uniform1i(U.uTex, 0);
-      gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uTilt, tilt || 0); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
+      gl.uniform4fv(U.uP, S.P); gl.uniform4fv(U.uQ, S.Q); gl.uniform4fv(U.uW, S.W); gl.uniform2f(U.uSize, cv.width, cv.height); gl.uniform1f(U.uTilt, tilt || 0); gl.uniform1f(U.uN, Math.max(1, n)); gl.uniform1f(U.uLine, Math.max(0.75, cv.height / 900)); gl.uniformMatrix3fv(U.uBall, false, S.ballM);
       B.forEach(b => { if (!b.c) return; gl.bindBuffer(gl.ARRAY_BUFFER, b.ib); gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.c * F), gl.DYNAMIC_DRAW); });
       [2, 0, 1].forEach(m => { gl.uniform1f(U.uMode, m); if (m === 2) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); B.forEach((b, i) => { if (!b.c || (i >= 4 && m)) return; gl.bindVertexArray(b.vao); gl.drawElementsInstanced(gl.TRIANGLES, b.n, gl.UNSIGNED_SHORT, 0, b.c); }); });
       gl.bindVertexArray(null); return cv;
