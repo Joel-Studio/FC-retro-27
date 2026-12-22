@@ -112,3 +112,18 @@
 .pff-fr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .pff-w { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; opacity: 0; color: #fff; font-size: clamp(12px, 3.4vmin, 30px); letter-spacing: .08em; text-shadow: 3px 3px 0 #1846c9, 0 0 18px #4fb4ff; }
 .pff.hit .pff-w { color: #ffd84a; text-shadow: 3px 3px 0 #7a4a00, 0 0 18px #ffd84a; }
+
+/* v429: the cards one by one */
+.pfrv { --k: #4fb4ff; color: #fff; }
+.pfrv-st { position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform; pointer-events: none; }
+.pfrv-f { backface-visibility: hidden; -webkit-backface-visibility: hidden; } .pfrv-f .card, .pfrv-f .c3d { margin: 0; }
+.pfrv-b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; transform: rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; background: radial-gradient(circle at 50% 42%, #fff, var(--k) 34%, #0a1450 86%); border: 5px solid #fff; text-shadow: 3px 3px 0 #0a1450; clip-path: polygon(8% 0, 92% 0, 100% 6%, 100% 86%, 50% 100%, 0 86%, 0 6%); }
+.pfrv-n { position: absolute; left: 18px; top: 16px; font-size: 13px; opacity: .85; }
+.pfrv-line { position: absolute; left: 0; right: 0; top: 6%; padding: 0 12px; text-align: center; font-size: clamp(13px, 3.6vmin, 30px); line-height: 1.4; color: #fff; text-shadow: 3px 3px 0 #05061a, 0 0 10px var(--k), 0 0 26px var(--k); } .pfrv-line.on { animation: pfvL .5s cubic-bezier(.2, 1.7, .4, 1); }
+@keyframes pfvL { from { opacity: 0; transform: scale(2.6) rotate(-5deg); } }
+.pfrv-name { position: absolute; left: 0; right: 0; bottom: 21%; padding: 0 10px; text-align: center; opacity: 0; font-size: clamp(12px, 3vmin, 24px); line-height: 1.4; text-shadow: 3px 3px 0 #05061a, 0 0 14px var(--k); } .pfrv-name.on { opacity: 1; animation: pfvN .3s ease-out; } .pfrv-name.sp { font-size: clamp(16px, 4.6vmin, 40px); color: #ffe45c; }
+@keyframes pfvN { from { opacity: 0; transform: translateY(22px); } }
+.pfrv-tray { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 6px; height: 15vh; pointer-events: none; }
+.pfrv-tray i { position: relative; width: min(11vh, 15vw); height: 100%; overflow: visible; border: 2px dashed rgba(255,255,255,.25); border-radius: 6px; font-style: normal; } .pfrv-tray i.on { border-color: transparent; } .pfrv-tray i.sp { filter: drop-shadow(0 0 10px #ffd84a); }
+.pfrv-tray i > * { position: absolute; left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%) scale(var(--ts, .8)); }
+.pfrv-skip { position: absolute; right: 14px; top: max(10px, env(safe-area-inset-top)); min-height: 44px; padding: 0 18px; font: inherit; font-size: 12px; color: #05061a; background: #ffe45c; border: 0; border-radius: 6px; cursor: pointer; }

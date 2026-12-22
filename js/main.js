@@ -2010,6 +2010,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [429, '22 Dec 2026', ['<b>PFTY packs:</b> cards now turn one by one, from the lowest to the highest, each with its own animation. Tap for the next card, or SKIP.', '<b>43 special scenes:</b> every Players of the Year player has his own.']],
     [428, '22 Dec 2026', ['<b>Free gift:</b> everybody gets one PFTY Half-Hour Pack with this update. Open it on Home or in the Store.', '<b>Free pack every 30 minutes you play</b> (it was every hour): a PFTY pack with a 15% chance of a Players of the Year card.', '<b>PFTY pack opening:</b> much more animation: neon floor, a wheel of cards, comets, breaking glass, fireworks, footballs and ribbons.']],
     [427, '22 Dec 2026', ['<b>PFTY packs from SBCs:</b> weaker. Players are rated 85 to 88 and a PFTY card is much rarer. Packs bought in the store are unchanged.', '<b>PFTY pack challenges:</b> now need a squad rated 85 (Arcade) or 88 (Crystal).']],
     [426, '22 Dec 2026', ['<b>Free-kick shootout:</b> new. Five free kicks each over a wall, then sudden death.', '<b>Penalty shootout:</b> now real kicks on the pitch with your own squad.', '<b>Curved crosses:</b> LONG BALL from the wing bends the ball into the box. A short press finds the nearest man, a long press the far post.', '<b>Back passes:</b> keepers play them with their feet, not their hands.', '<b>Phone menus:</b> cleaner, upright and sideways.', '<b>Players of the Year SBCs:</b> stricter. Squads rated 89 to 92, two players per nation and club at most, four leagues. PFTY cards won in the old SBCs were removed, pack ones stay.', '<b>Update log:</b> this page.']],
@@ -3507,6 +3508,7 @@ bringClub(t); }, true);
     else if (goat) { res.walkout = true; res.best = goat; }
     else { const fsb = pk.filter(c => c && c.promo === 'fstar').sort((a, b) => b.rating - a.rating)[0]; if (fsb) { res.walkout = true; res.best = fsb; } }   // v355 (JODIO): any Future Star card in a pack gets the pink Future Star walkout
     const def = Packs.PACKS[packId]; res.packId = packId;   // v162: every walkout from the Ballon d'Or pack gets the golden 3D plaques
+    if (def.tier === 'pfty' && RUT.PFTY && RUT.PFTY.reveal) { packFX(def, () => RUT.PFTY.reveal(pk, cardHTML, () => (goat && !pfb ? walkout(res) : revealPack(res, def))), pfb || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]); return; }      // v429 (JODIO): lowest to highest, one by one
     packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)), res.best || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]);
   }
 
@@ -3673,7 +3675,7 @@ bringClub(t); }, true);
   /** v155: 3D pack opening (CSS 3D). The pack spins in, shakes, its front tears open in a flash and the cards follow. The Ballon d'Or pack is golden with a flying golden ball. Click to speed up or skip. */
   function packFX(def, done, best) {
     if (RUT.PackScenes && RUT.PackScenes.packFX(def, done, best)) return;   // v416: every pack has its own scene (js/packscenes.js)
-    if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done, best, best ? cardHTML(best, { mini: true }) : '');   // v409: each PFTY pack has its own scene (js/pfty.js)
+    if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done, best, '');   // v409 (v429: the fan stays face down, the cards turn one by one after it): each PFTY pack has its own scene (js/pfty.js)
     if (/^fstar/.test(def.id)) return fsPackFX(def, done);
     const gold = def.tier === 'bdor', fsP = /^fstar/.test(def.id), el = document.createElement('div');
     el.className = 'pfx' + (gold ? ' gold' : '') + (fsP ? ' fs' : '');
