@@ -846,7 +846,7 @@ window.RUT = window.RUT || {};
   };
 
   P.giveBall = function (p) {
-    const b = this.ball;
+    const b = this.ball; if (b.owner && p.team !== b.owner.team && this.gkSafe(b.owner)) return;
     const incoming = Math.hypot(b.vx - p.vx, b.vy - p.vy);
     const approach = incoming > 0.1 ? Math.abs((b.vx - p.vx) * p.fy - (b.vy - p.vy) * p.fx) / incoming : 0;
     const pressure = this.players.some(other => other.team !== p.team && Math.hypot(other.x - p.x, other.y - p.y) < 2);
@@ -934,6 +934,7 @@ window.RUT = window.RUT || {};
     return { left, out, weak: left !== strong };
   };
   P.kick = function (p, vx, vy, vz, spin, trailType, tspin) {
+    if (this.ball.owner && p !== this.ball.owner && p.team !== this.ball.owner.team && this.gkSafe(this.ball.owner)) return;
     const b = this.ball; this._kz = b.z;
     this.contactEvent(p, 'kick', vx, vy);
     b.dfl = false; b.owner = null; b.last = p; b.vx = vx; b.vy = vy; b.vz = vz; b.spin = spin || 0; b.tspin = tspin || 0;
@@ -1609,6 +1610,8 @@ window.RUT = window.RUT || {};
     else if (notes.length) L.log.push(Math.round(this.t) + 's: ' + notes.join(', '));
   };
   P.aiEdge = function (car, def) { return !!car && !!def && !this.ctlOf(car) && !!this.ctlOf(def) && (this.tac[car.team].level || 0) >= 0.28; };
+  /** v440 (JODIO): nobody can take the ball off a goalkeeper who has it: not in his hands, not at his feet in his own box. */
+  P.gkSafe = function (g) { return this.hx >= 17 && !!g && g.isGK && this.ball.owner === g && this.phase === 'play' && !this.sp && !this._so && (!g._feet || this.inBox(g, g.team)); };
   P.tackle = function (def, slide) {
     const b = this.ball, car = b.owner;
     def.cool.tackle = 0.6;
@@ -1620,17 +1623,12 @@ window.RUT = window.RUT || {};
     }
     if (def.cool.fooled > 0 && car && car.team !== def.team) { def.cool.stun = Math.max(def.cool.stun, 0.3); return; }   // wrong-footed: he can't get a foot in
     if (!car || car.team === def.team) return;
+    if (this.gkSafe(car)) { def.cool.stun = Math.max(def.cool.stun, slide ? 0.5 : 0.3); return; }
     const dsx = def.card.sub, acc = clamp(0.5 * nrm(slide ? dsx.slidingTackle : dsx.standingTackle) + 0.22 * nrm(dsx.defAwareness) + 0.15 * nrm(dsx.interceptions) + 0.13 * clamp(def.iq, 0, 1), 0, 1);   // timing and aim of the challenge
-    const reach = (slide ? 1.5 + 1.0 * nrm(def.card.sub.slidingTackle) + 0.6 * (def.pf['Slide Tackle'] || 0) : 1.05 + 0.6 * nrm(def.card.sub.standingTackle))   /* v184: about 25% shorter (JODIO) */ * (this.ctlOf(def) ? 1.15 : 1) + (this.hx >= 16 && car.isGK ? 0.4 : 0);   // v167: control advantage, the man you defend with reaches further
+    const reach = (slide ? 1.5 + 1.0 * nrm(def.card.sub.slidingTackle) + 0.6 * (def.pf['Slide Tackle'] || 0) : 1.05 + 0.6 * nrm(def.card.sub.standingTackle))   /* v184: about 25% shorter (JODIO) */ * (this.ctlOf(def) ? 1.15 : 1);   // v167: control advantage, the man you defend with reaches further
     if (dist(def, car) > reach) { if (!slide) def.cool.stun = 0.25; return; }
     this.stats.tackles[def.team]++;
     this.ev('tk', def, { car });
-    if (this.hx >= 16 && car.isGK) {      // v439 (JODIO): a keeper who holds the ball can be robbed like anybody else, in his hands or at his feet
-      const front = (def.x - car.x) * car.fx + (def.y - car.y) * car.fy > -0.2, w = clamp((front ? 0.62 : 0.4) + 0.3 * acc - 0.15 * nrm(car.card.sub.strength || 60) - (car._feet ? 0 : 0.12 * nrm(car.card.sub.gkHandling || 60)) + (this.ctlOf(def) ? 0.06 : 0), 0.25, 0.85);
-      if (this.rng() < w) { this.stats.tkWon[def.team]++; this.ev('tkw', def, { car }); this.contactEvent(def, 'tackle', car.x - def.x, car.y - def.y); car.holdT = 0; car._sw = car._pl = null; this.giveBall(def); b.noPick = car; b.noPickT = 0.6; car.cool.stun = Math.max(car.cool.stun, 0.7); if (!this.headless) { this.say(def.name + ' ROBS THE KEEPER!'); this.fx({ type: 'text', x: car.x, y: car.y - 2, text: 'ROBBED!', color: '#ffb040', life: 0.8 }); } }
-      else if (slide && this.rng() < 0.45 * this.tac[def.team].aggro) this.foul(def, car, 'slide on the keeper'); else def.cool.stun = Math.max(def.cool.stun, slide ? 0.7 : 0.45);
-      return;
-    }
     // from behind: a tackle coming up the carrier's back can never win the ball (a slide from behind can still be a foul)
     const behindCar = (def.fx * car.fx + def.fy * car.fy) > 0.35 && ((car.x - def.x) * car.fx + (car.y - def.y) * car.fy) > 0;
     if (behindCar && !slide) { def.cool.stun = Math.max(def.cool.stun, 0.35); if (this.rng() < 0.3) this.say(def.name + ' CANNOT GET IN FROM BEHIND'); return; }
@@ -3576,7 +3574,7 @@ window.RUT = window.RUT || {};
       if (this.hx >= 5 && p.dvT != null) { p.dvT += dt; p.dive = null; if (p.dvT > 1.7) p.dvT = null; p.tx = 0; p.ty = 0; return; }      // v419: he gets up with the ball first
       p.holdT += dt; p.tx = 0; p.ty = 0;
       const keiq = clamp(p.iq, 0, 1);
-      if (p.holdT > 0.45 + 0.6 * (1 - keiq) + (this.hx >= 16 && !p._feet && this.phase === 'play' && !this.sp ? 0.9 : 0)) {      // v439: with the ball in his hands he takes a moment longer, so there is time to go and get it
+      if (p.holdT > 0.45 + 0.6 * (1 - keiq)) {
                                                                       // a sharp keeper gets it away quickly
         p.holdT = 0;
         let best = null, bs = -1e9;
@@ -3882,7 +3880,7 @@ window.RUT = window.RUT || {};
       a.vx -= imp / ma * dx; a.vy -= imp / ma * dy; c.vx += imp / mc * dx; c.vy += imp / mc * dy;
       // shoulder to shoulder with the ball carrier
       const car = b.owner === a ? a : b.owner === c ? c : null, hit = car === a ? c : a;
-      if (!car || hit.team === car.team || -vn < 3.4 || (car.bumpT && this.t - car.bumpT < 0.8)) continue;
+      if (!car || hit.team === car.team || this.gkSafe(car) || -vn < 3.4 || (car.bumpT && this.t - car.bumpT < 0.8)) continue;
       car.bumpT = this.t;
       const cs = car.card.sub, hs = hit.card.sub;
       if ((hit.fx * car.fx + hit.fy * car.fy) > 0.35 && ((car.x - hit.x) * car.fx + (car.y - hit.y) * car.fy) > 0) continue;   // nobody bodies the ball off a carrier from behind
@@ -4219,8 +4217,25 @@ window.RUT = window.RUT || {};
     return gk._weak;
   };
   const SAVE_CONTACT = 0.75;   // v343 (JODIO): the ball only bounces off the keeper when it reaches his body: a save needs the ball within this share of his reach
+  /** v440 (JODIO): the keeper's body is solid. A slow ball that reaches him never rolls through him into the goal, beaten or not, standing or stretched out on the grass: he gathers it. A hard one that hits him square bounces off. */
+  P.keeperBody = function () {
+    const b = this.ball; if (b.owner || b.inNet || this.phase !== 'play') return false;
+    const sp = len(b.vx, b.vy); if (sp > 26) return false;
+    for (const g of this.players) {
+      if (!g.isGK || g.cool.stun > 0.3 || b.noPick === g || (b.last === g && sp > 6)) continue; const dir = this.teams[g.team].dir, gx = dir > 0 ? 0 : PITCH_W; if (Math.abs(g.x - gx) > 17 || b.vx * dir > -0.2 && sp > 1.5) continue;      // only a ball on its way to his goal
+      const down = g.dvT != null && g.dvT > 0.12 && g.dvT < 1.45, L = down ? 1.5 * (g.dvSide || 1) : 0, y0 = Math.min(g.y, g.y + L), y1 = Math.max(g.y, g.y + L), d = len(b.x - g.x, b.y - clamp(b.y, y0, y1)), slow = sp < 13;
+      if (d > (slow ? 0.85 : 0.5) || b.z > (down ? 1.5 : 2.1)) continue;
+      const sh = b.shot; if (sh && sh.team !== g.team) { if (!sh.saveChecked) this.stats.onTarget[sh.team]++; this.ev('save', g, { by: sh.by }); }
+      this.contactEvent(g, 'save', b.x - g.x, b.y - g.y); b.shot = null; b.sure = false;
+      if (slow) { this.giveBall(g); if (!this.headless) this.say('SAFE HANDS!'); }
+      else { b.vx = dir * (2 + 4 * this.rng()); b.vy = (Math.sign(b.y - g.y) || 1) * (4 + 4 * this.rng()); b.vz = 1.5 + this.rng(); b.spin = b.tspin = 0; b.last = g; b.noPick = g; b.noPickT = 0.4; b.trailType = null; b.passTo = null; if (!this.headless) this.say('GREAT SAVE ' + g.name + '!'); }
+      return true;
+    }
+    return false;
+  };
   P.checkSave = function () {
     const b = this.ball;
+    if (this.hx >= 17 && this.keeperBody()) return;
     if (!b.shot || b.shot.saveChecked) return;
     const gk = this.players.find(p => p.isGK && p.team !== b.shot.team);
     if (!gk) return;                                                       // testing ground without a keeper
@@ -5456,10 +5471,11 @@ void main(){
   /** Which strike suits this shot: a side-foot finish close in, a quick one with hardly any backlift when he is closed down or hits it first time, or his own full strike. v = ball speed once it is hit. */
   P.shotClip = function (p, v, st) {
     const gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, d = len(gx - p.x, PH2 - p.y), own = st.shot === 'pass' ? 'shot' : st.shot; if (this.penaltyKick || this.sp || this._so || own !== 'shot') return own;
-    const quick = this.pressure(p) >= 1 || this.t - (this.ball.gotT == null ? -9 : this.ball.gotT) < 0.35; return d < 13 && (v == null || v < 30) && !quick && p.slot % 3 !== 0 ? 'place' : quick && d < 22 ? 'snap' : own;
+    const quick = this.pressure(p) >= 1 || this.t - (this.ball.gotT == null ? -9 : this.ball.gotT) < 0.35; // v440 (JODIO): more real strikes: at full stretch close in, the big one from range, low and hard in between
+    if (d < 9 && quick && p.slot % 2) return 'stretch'; if (d < 13 && (v == null || v < 30) && !quick && p.slot % 3 !== 0) return 'place'; if (quick && d < 18) return 'snap'; if (d > 21 || p.pf['Power Shot'] || (p.card.sub.shotPower || 60) >= 86) return p.pf['Low Driven Shot'] ? 'lowdr' : 'power'; return p.pf['Low Driven Shot'] || p.slot % 3 === 1 ? 'lowdr' : own;
   };
   const weakSty = (s, k) => k && k.weak ? Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 0.82, follow: ((s && s.follow) || 1) * 0.8, arms: ((s && s.arms) || 1) * 1.2 }) : s || null;      // off the weaker foot: a shorter, more careful swing with the arms out
-  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|snap|place|curl)$/;
+  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|snap|place|curl|power|lowdr|stretch)$/;
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167) * (this._slow || 1), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0, cut: this._cutN });
@@ -5542,7 +5558,8 @@ void main(){
       for (const n in W) { W[n] += ((n === anim ? 1 : 0) - W[n]) * k; if (W[n] < 0.03 && n !== anim) W[n] = 0; if (W[n]) { sum += W[n]; pose = pose ? PA.mixPose(pose, PA.poseAt(L, n, t), W[n] / sum) : PA.poseAt(L, n, t); } }
     } else if (clip) {
       m.W = null; pose = PA.clipPose(clip, cu, mir, sty); const v = len(p.vx || 0, p.vy || 0);
-      if ((m.act || m.one && clip === m.one.n) && v > 2.5 && cu > 0.62) { const g = v > 6 ? 'sprint' : 'jog', e = clamp((cu - 0.62) / 0.34, 0, 1); pose = PA.mixPose(pose, PA.poseAt(L, g, m.ph), e * e * (3 - 2 * e)); }      // runs out of the follow-through
+      if ((m.act || m.one && clip === m.one.n) && v > 2.5 && cu > (SHOTTY.test(clip) ? 0.76 : 0.62)) { const g = v > 6 ? 'sprint' : 'jog', e = SHOTTY.test(clip) ? clamp((cu - 0.76) / 0.24, 0, 1) : clamp((cu - 0.62) / 0.34, 0, 1);      // v440: a shot is swung all the way through before he runs on
+         pose = PA.mixPose(pose, PA.poseAt(L, g, m.ph), e * e * (3 - 2 * e)); }      // runs out of the follow-through
     } else { m.W = null; pose = PA.poseAt(L, down ? 'idle' : anim, down ? 0.25 : t); }
     if (anim === 'sprint' || anim === 'jog') { const push = clamp(1 - len(p.vx || 0, p.vy || 0) / Math.max(4, (p.sprintMax || 8) * 0.92), 0, 1) * (p.sprinting ? 1 : 0.3) * run.drive * 1.15; m.push = (m.push || 0) + (push - (m.push || 0)) * (1 - Math.exp(-dt / 0.12)); pose.lean += m.push; pose.pelvis.y -= m.push * 3; pose.head.down -= m.push * 0.5; }   // the drive phase: low out of the blocks, rising as he reaches top speed
     if (m.k < 1 && m.from) { m.k = Math.min(1, m.k + dt / m.T); const e = m.k * m.k * (3 - 2 * m.k); pose = PA.mixPose(m.from, pose, e); }
