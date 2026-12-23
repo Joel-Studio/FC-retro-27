@@ -442,7 +442,7 @@ window.RUT = window.RUT || {};
   RUT.Market = {
     TICK_MS, TAX_RATE, DURATIONS, MAX_ACTIVE_LISTINGS,
     init, tick, search, buyNow, bid, watch, unwatch, clearWon, list, unlist, sellInfo, sellTake, sellReset, sellMsg, clearSold, myListings,
-    getListing, currentPrice, priceStats, tax, increment, nextBid, priceRange: c => range(c), ticksLeft, timeLeftLabel,
+    mval, getListing, currentPrice, priceStats, tax, increment, nextBid, priceRange: c => range(c), ticksLeft, timeLeftLabel,
     _setRandom(fn) { rand = fn; },
   };
 })();

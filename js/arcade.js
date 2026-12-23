@@ -46,7 +46,7 @@
       ['Style and friends', [['kits', 'Kit & Stadium', 'Design your kit and arena'], ['friends', 'Friends', 'Head to head']]],
     ] },
     market: { label: 'MARKET', desc: 'Buy, sell and open packs.', groups: [
-      ['Transfers', [['market', 'Search players', 'Find a player to buy', { mt: 'search' }], ['market', 'Transfer list', 'Your listings', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', { mt: 'wl' }]]],
+      ['Transfers', [['market', 'Search players', 'Find a player to buy', { mt: 'search' }], ['market', 'Transfer list', 'Your listings', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', { mt: 'wl' }], ['trade', 'Trade room', 'Swap or gift players with a friend']]],
       ['Packs and promos', [['store', 'Store', 'Open packs'], ['promoshop', 'Promo shop', 'Promo players']]],
       ['Challenges', [['sbc', 'SBCs', 'Build squads for rewards']]],
     ] },

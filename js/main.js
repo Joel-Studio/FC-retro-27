@@ -207,7 +207,7 @@
   function updateHeader() {
     animateCoins();
     $('#hdr-club').textContent = D().clubName;
-    const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', freekicks: 'Free-Kick Shootout', updates: 'Update Log', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', coach: 'Coach', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
+    const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', trade: 'Trade Room', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', freekicks: 'Free-Kick Shootout', updates: 'Update Log', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', coach: 'Coach', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
     RUT.Arcade.header(App.view, names);   // v400: the Arcade menu keeps the header, the trail and the phone bar in step (js/arcade.js)
   }
 
@@ -1947,7 +1947,7 @@ bringClub(t); }, true);
       ['moments', 'Moments', 'Challenges with rewards', 'quest'], ['cup', 'Knockout Cup', 'Three rounds, big prizes', 'store'], ['campaign', 'Campaign', 'Ten fixtures, season prizes', 'evo'], ['battles', 'Squad Battles', 'Weekly rank vs AI', 'evo'], ['penalties', 'Penalty Shootout', 'Score and save', 'play'],
       ['scout', 'Daily Scout', 'Free player every day', 'club', 'sc'], ['compare', 'Compare Players', 'Side by side stats', 'squad'], ['play', 'Testing Ground', 'Practise freely', 'evo', '', { train: 1 }], ['rules', 'Match Rules', 'How it plays', 'quest'], ['freekicks', 'Free-Kick Shootout', 'Bend it over the wall', 'play'], ['updates', 'Update Log', 'What changed in each version', 'quest']]],
     leaguehub: ['League', [['league', 'League', 'Your season', 'play'], ['top5', 'Top 5 Leagues', 'PL, LaLiga, Serie A and more', 'squad', '', { t5: 'lg' }], ['top5', 'Champions League', 'Europe\'s best', 'store', '', { t5: 'ucl' }]]],
-    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo']]],
+    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo'], ['trade', 'Trade Room', 'Swap or gift with a friend', 'market']]],
     sbchub: ['SBCs', [['sbc', 'Challenges', 'Build squads for rewards', 'sbc'], ['store', 'Store', 'Open packs', 'store'], ['promoshop', 'Promo Shop', 'Promo players', 'market']]],
   };
   // Each mobile hub features one destination and groups the rest by purpose.
@@ -1955,7 +1955,7 @@ bringClub(t); }, true);
     clubhub: [5, [['Manage your squad', [6, 7, 8, 10]], ['Develop players', [0, 1, 2, 3]], ['Clubhouse and guides', [4, 9, 11, 12, 13, 14]]]],
     playhub: [0, [['Find a match', [1, 2, 3]], ['Events and challenges', [4, 5, 6, 7, 9]], ['Practise and learn', [8, 13, 10, 11, 12, 14]]]],
     leaguehub: [0, [['Other competitions', [1, 2]]]],
-    markethub: [0, [['Manage transfers', [1, 2]], ['Special cards', [3, 4]]]],
+    markethub: [0, [['Manage transfers', [1, 2, 5]], ['Special cards', [3, 4]]]],
     sbchub: [0, [['Packs and promos', [1, 2]]]],
   };
   const HUB_OF = { clubhub: 'club squad tactics staff pstats evo fsevo fsprog kits playstyles gametraits unassigned trophies friends', playhub: 'play casual online rivals moments cup campaign scout compare battles penalties freekicks updates rules', leaguehub: 'league top5', markethub: 'market promoshop fsgal', sbchub: 'sbc sbc-build' };
@@ -2017,6 +2017,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [442, '22 Dec 2026', ['<b>Trade room (Market):</b> link up with a friend by code and swap up to 5 players each, with coins if you like.', '<b>Fair trades:</b> cards are valued by overall and market price, and an unfair trade is blocked.', '<b>Gifts:</b> give up to 3 players a day to a friend.']],
     [441, '22 Dec 2026', ['<b>High graphics on laptops:</b> laptops with a touch screen, 4 cores or 4 GB are no longer treated like phones.', '<b>2K picture:</b> computers now play at 1440 lines with smooth edges, finer shadows and more contrast. Change it in Settings, Performance, Picture quality.']],
     [440, '22 Dec 2026', ['<b>Nobody can take the ball off a goalkeeper</b> who has it in his hands or at his feet in his own box.', '<b>Solid keepers:</b> a slow ball no longer rolls through the goalkeeper. He gathers it, on his feet or on the ground.', '<b>New shooting animations:</b> a full power strike with a jump, a low drive with the chest over the ball, and a finish at full stretch. Every shot has a bigger, longer swing.']],
     [439, '22 Dec 2026', ['<b>No hands on a back pass:</b> when a team-mate plays the ball back, the keeper has to use his feet.']],
@@ -2041,6 +2042,7 @@ bringClub(t); }, true);
   ];
   const updHTML = u => `<ul style="line-height:1.7">${u[2].map(x => `<li>${x}</li>`).join('')}</ul>`;
   VIEWS.updates = () => `<h2>Update Log</h2>${UPDATES.map((u, i) => `<div class="px mb"><div class="row between"><h3>Version ${u[0]}${i ? '' : ' <span class="good">NEW</span>'}</h3><span class="dim">${u[1]}</span></div>${updHTML(u)}</div>`).join('')}`;
+  VIEWS.trade = function () { Object.assign(RUT.Trade.ui, { esc, toast, modal, close: closeModal, card: cardHTML, view: () => App.view, header: updateHeader, offline: () => SET.net === 'offline' }); return RUT.Trade.html(); };      // v442 (JODIO): js/trade.js
   VIEWS.friends = function () {
     const F = RUT.Friends, list = F.list().sort((a, b) => (b.last || 0) - (a.last || 0) || a.name.localeCompare(b.name));
     const rows = list.map(f => { const n = f.w + f.d + f.l, a = f.agent && RUT.Agents.find(f.agent), ap = a && RUT.Agents.progress(a); return `<div class="mt" style="padding:8px;border:1px solid #334;border-radius:8px"><div class="row between"><b>${a ? '<span class="good">● ONLINE</span> [AI AGENT] ' : '<span class="good">HUMAN PLAYER</span> '}${esc(a ? a.displayName : f.name)}${a ? ` <span class="dim">@${esc(a.tag)}</span>` : ''}</b><span class="dim" style="font-size:11px">${ap ? `LV ${ap.level} · OVR ${ap.rating} · ${ap.wins}-${ap.draws}-${ap.losses}` : n ? `W${f.w} D${f.d} L${f.l} · goals ${f.gf}-${f.ga}` : 'No matches yet'}</span></div><div class="row mt" style="gap:6px">${a ? `<button class="btn sm y" data-act="agent-play" data-agent="${a.id}">Play now</button><button class="btn sm c" data-act="agent-chat" data-agent="${a.id}">Chat</button>` : `<button class="btn sm y" data-act="fr-invite" data-n="${esc(f.name)}">Invite to play</button><button class="btn sm" data-act="fr-copy" data-n="${esc(f.name)}">Copy message</button>`}<button class="btn sm r" data-act="fr-remove" data-n="${esc(f.name)}">Remove</button></div></div>`; }).join('');
@@ -2048,6 +2050,7 @@ bringClub(t); }, true);
     return `<h2>Friends</h2>
       <div class="px"><h3>Add a friend</h3><p class="dim" style="font-size:11px">Type their exact club name. Your friend code is your club name: <b class="gold">${esc(D().clubName)}</b>. Friends are saved with your club.</p>
         <div class="row" style="gap:6px"><input id="fr-name" placeholder="CLUB NAME" maxlength="20" style="width:200px" autocomplete="off"><button class="btn y" data-act="fr-add">Add friend</button></div><p id="fr-msg" class="dim" style="font-size:11px"></p></div>
+      <div class="px mt"><h3>Trade room</h3><p class="dim" style="font-size:11px">Swap players with a friend or give one as a gift.</p><button class="btn y" data-act="nav" data-v="trade">Open Trade room</button></div>
       <div class="px mt"><h3>Your friends (${list.length})</h3>${rows || '<p class="dim" style="font-size:11px">No friends yet. Add a club above, or tap Add friend after an online match.</p>'}
         <p class="dim" style="font-size:11px">Invite to play opens Online, makes a game code and copies a message you can send to your friend. The head-to-head record updates after each online match against them.</p></div>
       <div class="px mt"><h3>Online FC Agents (50)</h3><p class="dim" style="font-size:9px">Always-available computer opponents with persistent public progression. They play through the normal match AI and are clearly tagged as AI.</p><div class="grid cols-3">${agents}</div></div>`;
@@ -3939,6 +3942,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'auto-run': () => { const n = $('#auto-n'), h = $('#auto-half'); if (n) AUTO.n = +n.value; if (h) AUTO.half = +h.value; autoRun(); },
     'auto-undo': () => { const p = AUTO.prev; if (!p) return; D().formation = p.form; D().squad.slots = p.slots.slice(); State.applyFormation(); D().tactics = p.tac; D().autoCoach = p.auto; D().tacMode = p.mode; State.save(); AUTO.prev = null; AUTO.res = null; toast('Old setup restored.', 'good'); render(); },
     nav: el => setView(el.dataset.v),
+    tr: el => RUT.Trade.act(el.dataset.t, el.dataset.v),
     'nav-close': el => { closeModal(); setView(el.dataset.v); },
     close: () => closeModal(),
     'overlay-bg': (el, e) => { if (e.target === el) closeModal(); },

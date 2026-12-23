@@ -679,5 +679,13 @@
   };
 
   window.RUT = window.RUT || {};
-  RUT.Net = { Direct, Session, Quick, supported, newCode, normCode, cleanCard, cleanSquad, avgRating, relayClient };
+  /** v442: a room for two that is not a match (the Trade room), over the same ways to connect as a match. */
+  async function meet(name, role) {
+    let room = null; try { room = window.claude && window.claude.use ? await window.claude.use('room') : null; } catch (e) { room = null; }
+    if (room) return boxRoom(await room.join(name));
+    if (dbRooms.ok()) { try { const r = await dbRooms.join(name); if (r.fast) r.fast(true); return r; } catch (e) { /* next way */ } }
+    if (relayClient()) { try { return await relayRooms.join(name); } catch (e) { /* next way */ } }
+    if (!havePeer()) throw { code: 'no_library' }; return peerRoom(name, role);
+  }
+  RUT.Net = { meet, Direct, Session, Quick, supported, newCode, normCode, cleanCard, cleanSquad, avgRating, relayClient };
 })();
