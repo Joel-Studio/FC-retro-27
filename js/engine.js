@@ -361,6 +361,7 @@ window.RUT = window.RUT || {};
   function subPlayer(team, slot, card) {
     const old = this.players.find(p => p.team === team && p.slot === slot && !p.dummy); if (!old || !card) return false;
     const fk = this.tac[team].formKey, fresh = makePlayer(card, team, slot, this.rng, this.tac[team].roles, fk && RUT.State.FORMS[fk] ? RUT.State.FORMS[fk].pos : null);
+    if (this.hx >= 15) this.psUp(fresh);
     const out = old.card;
     ['defK', 'card', 'isGK', 'ps', 'pf', 'gt', 'fpos', 'name', 'iq', 'sprintMax', 'jogMax', 'accel', 'turnAcc', 'agil', 'mass', 'tr', 'role', 'order'].forEach(k => { old[k] = fresh[k]; });
     old.stamina = 100; old.mood = 1; old._look = null; old.dive = null;
@@ -491,6 +492,7 @@ window.RUT = window.RUT || {};
     humans.forEach((t, i) => { this.ctls[t] = newCtl(t, humans.length > 1 ? (i ? 'p2' : 'p1') : 'all', i); });
     this.human = humans.length ? humans[0] : null;
     this.hx = cfg.hx | 0; if (this.hx >= 3 && !(RUT.Brain && (RUT.Brain.ready() || cfg.brainLog))) this.hx = 2;
+    if (this.hx >= 15) this.players.forEach(p => this.psUp(p));
     this.brainLog = cfg.brainLog || null; this.minds = [0, 1].map(i => { const m = (cfg.minds && cfg.minds[i]) || {}; return { w: m.w || (RUT.Brain ? RUT.Brain.BASE : [1]), flair: m.flair != null ? m.flair : 1, adapt: (m.adapt || new Array(18).fill(0)).slice(), trace: [], avg: 0 }; });   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
     this.cam = { x: PW2, y: PH2 }; this.camMode = CAMS[cfg.camera] ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
     this.speed = 1; this.tempo = 1; this.over = false;
@@ -849,7 +851,7 @@ window.RUT = window.RUT || {};
     const approach = incoming > 0.1 ? Math.abs((b.vx - p.vx) * p.fy - (b.vy - p.vy) * p.fx) / incoming : 0;
     const pressure = this.players.some(other => other.team !== p.team && Math.hypot(other.x - p.x, other.y - p.y) < 2);
     p.firstTouch = { until: this.t + Math.min(0.4, 0.08 + incoming / 150 + approach * 0.08 + (pressure ? 0.06 : 0)),
-      offset: Math.min(0.65, incoming / 45 * (1 - nrm(p.card.sub.ballControl || 60)) + approach * 0.12) };
+      offset: Math.min(0.65, incoming / 45 * (1 - nrm(p.card.sub.ballControl || 60)) + approach * 0.12) * (this.hx >= 15 ? 0.75 * Math.max(0.15, 1 - 0.45 * (p.pf['First Touch'] || 0)) : 1) };      // v438: the ball stays closer on the first touch, closest for a First Touch man
     this.contactEvent(p, p.isGK ? 'save' : 'touch');
     p._touchOwnerTick = this.tk;
     const prev = b.owner || b.last;
@@ -987,6 +989,20 @@ window.RUT = window.RUT || {};
     return { ang: ang + delta, speed: sp };
   };
 
+  /** v438 (JODIO): PlayStyles count for more: a plain one works at 0.9 (was 0.55), so every PlayStyle can be felt; a PlayStyle+ keeps its 1.95. */
+  P.psUp = function (p) { if (p._psUp) return; p._psUp = 1; for (const k in p.pf) if (p.pf[k] < 1.1) p.pf[k] *= 1.64; };
+  /** v438 (JODIO): a pass along the grass that bends. Everyone strikes it with a little curl off his stronger foot; when a defender stands in the lane, a man with the feet for it bends it round him. Returns null for a straight pass. */
+  P.grassCurl = function (p, target, ang, speed, dd) {
+    if (dd < 8 || dd > 45 || speed < 6) return null; const s = p.card.sub, f = p.pf, mg = this.ballM.magnus * 0.3;
+    const ps = Math.max(f['Incisive Pass'] || 0, f['Pinged Pass'] || 0, f['Whipped Pass'] || 0, f['Inventive'] || 0, f['Trivela'] || 0, f['Finesse Shot'] || 0, f['Technical'] || 0), A = 0.35 + 0.6 * nrm(s.curve || 60) + 0.35 * ps;
+    const ux = Math.cos(ang), uy = Math.sin(ang); let sd = this.leftFoot(p) ? 1 : -1, th = clamp(0.08 + dd * 0.005, 0.1, 0.24) * clamp(A, 0.5, 1.2), hard = false;
+    const hit = h => { let n = 0; for (const q of this.players) { if (q.team === p.team) continue; const rx = q.x - p.x, ry = q.y - p.y, a = (rx * ux + ry * uy) / dd; if (a < 0.06 || a > 0.96) continue; if (Math.abs(-rx * uy + ry * ux - 4 * h * a * (1 - a)) < 0.9) n++; } return n; };      // h = how far the arc swings out at half way
+    const n0 = hit(0); if (n0) { let best = n0, bh = 0; for (const h of [1.2, -1.2, 1.9, -1.9, 2.7, -2.7, 3.6, -3.6]) { if (8 * Math.abs(h) / dd > Math.min(1.35, A)) continue; const n = hit(h); if (n < best) { best = n; bh = h; } } if (bh) { sd = -Math.sign(bh); th = 8 * Math.abs(bh) / dd; hard = true; } }
+    if (!hard) { const h = th * dd / 8; if (hit(-sd * h) > n0) sd = -sd; if (hit(-sd * h) > n0) return null; }      // never bent into a defender
+    // the ball slows down as it rolls and the spin dies away: walk along the path once to find the first direction
+    const T = dd / (0.82 * speed), sp = sd * th / (mg * (1 - Math.exp(-0.5 * T)) / 0.5); let h = 0, sn = sp, x = 0, y = 0; for (let i = 0; i < 24; i++) { const dt = T / 24, v = speed * (1 - 0.36 * (i + 0.5) / 24); h += sn * mg * dt; sn *= 1 - 0.5 * dt; x += v * Math.cos(h) * dt; y += v * Math.sin(h) * dt; }
+    return { ang: ang - Math.atan2(y, x), spin: sp, hard };
+  };
   /** Pass to a teammate. `through` leads the receiver into space. `o` (human power bar): {power 0..1, lob}. */
   P.pass = function (p, target, through, o) {
     if (this.hx >= 2 && !this.ctlOf(p) && !p.isGK && this.phase === 'play' && !this.sp && p.slot > FORMATIONS[this.tac[p.team].formation].nDef) {   // v415: pass and move: he plays it and goes, into the side with more room
@@ -1053,9 +1069,9 @@ window.RUT = window.RUT || {};
     err /= p.mood;
     err *= this.ctlOf(p) ? 0 : this.smartT[p.team] > 1 ? 0.35 / this.teamIQ[p.team] / (1 + 0.4 * this.lvl[p.team]) : 1;   // v201: Champions League sides pass even truer                  // v120: a human's pass goes exactly where it was aimed; smart sides' passes find their man far more truly
     err *= 1 - flow * 0.015;   // v394: Flow rewards clean build-up without making passes automatic
-    if (d < 20) err *= 1 - 0.6 * (p.pf['Tiki Taka'] || 0);
-    if (through) err *= 1 - 0.6 * (p.pf['Incisive Pass'] || 0);
-    if (d > 30) err *= 1 - 0.6 * (p.pf['Long Ball Pass'] || 0);
+    if (d < 20) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Tiki Taka'] || 0)) : 1 - 0.6 * (p.pf['Tiki Taka'] || 0);
+    if (through) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Incisive Pass'] || 0)) : 1 - 0.6 * (p.pf['Incisive Pass'] || 0);
+    if (d > 30) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Long Ball Pass'] || 0)) : 1 - 0.6 * (p.pf['Long Ball Pass'] || 0);
     if (p.isGK) err *= 1 - 0.3 * (p.pf['Far Throw'] || 0);
     if (through) err = 0;
     const ang = Math.atan2(ty - p.y, tx - p.x) + clamp(this.gauss(), -2.2, 2.2) * err;
@@ -1120,9 +1136,10 @@ window.RUT = window.RUT || {};
     if (!cnC && inv && this.pressure(p) < 3 && this.rng() < 0.6 * inv) { // outside of the boot under pressure (Trivela+ does it too since v166)
       pspin = 0.9 * (this.rng() < 0.5 ? -1 : 1); ptrail = 'trivela';
     }
+    let gc = this.hx >= 15 && !vz && !pspin && !p.isGK && !(this.sp && this.sp.kind !== 'FREE KICK') ? this.grassCurl(p, target, ang, speed, dd) : null; if (gc && through && !gc.hard) gc = null; if (gc) { ang2 = gc.ang; pspin = gc.spin; if (gc.hard) ptrail = 'finesse'; }
     this.kick(p, Math.cos(ang2) * speed, Math.sin(ang2) * speed, vz, pspin, ptrail);
-    this.ball.passTo = { p: target, x: tx, y: ty, hv: fixed };
-    if (pspin && !(cnC && cnC.spKnuckle)) { this.ball.sure = true; this.ball._sureT = 0; }   // v259 (JODIO): a curving pass (Whipped Pass+, Trivela / outside of the boot, curled corner) always goes to the player it was aimed at
+    this.ball.passTo = { p: target, x: tx, y: ty, hv: fixed }; if (gc) this.ball.passTo.cv = 1;
+    if (pspin && !gc && !(cnC && cnC.spKnuckle)) { this.ball.sure = true; this.ball._sureT = 0; }   // v259 (JODIO): a curving pass (Whipped Pass+, Trivela / outside of the boot, curled corner) always goes to the player it was aimed at
     this.ball.cross = boxCross ? { p: target, x: tx, y: ty, t: this.t } : null;
     this.offsideSnapshot(p);
     this.stats.passes[p.team]++;
@@ -3836,9 +3853,9 @@ window.RUT = window.RUT || {};
     }
   };
   P.collidePlayers = function (dt) {
-    const ps = this.players, b = this.ball, R = BODY_R * 2;
+    const ps = this.players, b = this.ball;
     for (let i = 0; i < ps.length; i++) for (let k = i + 1; k < ps.length; k++) {
-      const a = ps[i], c = ps[k];
+      const a = ps[i], c = ps[k], R = BODY_R * 2 + (this.hx >= 15 && a.team !== c.team ? 0.14 : 0);
       if (a.cool.stun > 0.5 || c.cool.stun > 0.5) continue;                 // bodies on the grass don't block
       let dx = c.x - a.x, dy = c.y - a.y; const d2 = dx * dx + dy * dy;
       if (dt && a.team !== c.team && d2 < (R + 0.9) * (R + 0.9) && d2 > 1e-6 && !a.isGK && !c.isGK) this.shoulder(a, c, Math.sqrt(d2), dx, dy, dt);
@@ -3934,7 +3951,8 @@ window.RUT = window.RUT || {};
       const tg = b.passTo.p, sp = len(b.vx, b.vy);
       if (sp > 4) {
         const tt = Math.min(1.2, dist(tg, b) / sp), px = tg.x + tg.vx * tt * 0.9, py = tg.y + tg.vy * tt * 0.9;
-        let da = Math.atan2(py - b.y, px - b.x) - Math.atan2(b.vy, b.vx); da = Math.atan2(Math.sin(da), Math.cos(da));
+        let da = Math.atan2(py - b.y, px - b.x) - Math.atan2(b.vy, b.vx) - (b.passTo.cv ? b.spin * this.ballM.magnus * 0.3 * tt * 0.5 : 0);      // v438: a curled pass keeps its bend, the arc as a whole is steered to him
+         da = Math.atan2(Math.sin(da), Math.cos(da));
         if (Math.abs(da) < 0.7) {
           const st = clamp(da, -2.6 * dt, 2.6 * dt), c = Math.cos(st), s2 = Math.sin(st), vx = b.vx * c - b.vy * s2; b.vy = b.vx * s2 + b.vy * c; b.vx = vx;
           b.passTo.x = px; b.passTo.y = py;
@@ -4383,7 +4401,7 @@ window.RUT = window.RUT || {};
         maxZ += 0.5 + 0.6 * this.aerial(p);
       }
       if (b.z > maxZ) return;
-      let r = 0.62 + 0.42 * nrm(((s.ballControl || 60) + (s.reactions || 60)) / 2) + 0.2 * (p.pf['First Touch'] || 0);
+      let r = 0.62 + 0.42 * nrm(((s.ballControl || 60) + (s.reactions || 60)) / 2) + (this.hx >= 15 ? 0.3 : 0.2) * (p.pf['First Touch'] || 0);
       { const reach = 0.38 * nrm(s.ballControl || 60); r += (b.shot ? 0 : (b.last && b.last.team !== p.team ? 0.25 : 1)) * reach; }   // full reach: good ball control gets a foot to a loose ball from further out (less against opponents' passes, none against shots)
       const fastAt = b.passTo && b.passTo.p === p ? 24 + 12 * nrm(s.ballControl || 60) : 15;   // a pass meant for him is played to be received; good touch tames a hard one
       if (sp > fastAt && !p.isGK) r *= clamp(1.3 - sp / 40, 0.6, 1);          // a fast ball is harder to reach out for
@@ -4397,6 +4415,7 @@ window.RUT = window.RUT || {};
         if (!p.isGK && sp > 3 && ((b.x - p.x) * b.vx + (b.y - p.y) * b.vy) > 0) return;   // v184: a ball already past him (moving away) can't be cut out from behind
         if (b.passTo && b.passTo.p !== p && !b.shot && b.passTo.hv && b.z > 0.5) r *= 0.6;   // v149: a lofted long ball from a human's power bar is much harder to cut out
       }
+      if (opp && this.hx >= 15 && !p.isGK && !b.shot && b.passTo && b.z < 1.5) r = Math.max(r, BODY_R + BALL_R + 0.05);      // v438: a pass that runs into his legs is his
       if (p.isGK && Math.abs(b.x - (this.teams[p.team].dir > 0 ? 0 : PITCH_W)) < 17) r += 0.6;
       if (p.isGK && b.shot && b.shot.team !== p.team) r *= 1 - 0.45 * this.gkWeak(p);       // below 90 a keeper's body is not enough to stop it
       if (p.isGK && b.shot && b.shot.beat && b.shot.team !== p.team) return;                   // v197: the save roll already beat him
@@ -4414,12 +4433,12 @@ window.RUT = window.RUT || {};
     const p = best;
     // a shot on goal can't be "picked up" by the goalkeeper here; checkSave handles keepers
     if (b.shot && p.isGK && p.team !== b.shot.team && !b.shot.saveChecked) return;
-    if (b.sure && b.passTo && !b.shot && b.passTo.p && p !== b.passTo.p) return;   // v251 Perfect Pass: nobody cuts it out; v259 curving passes too, and no other team-mate steals it either
+    if (b.sure && b.passTo && !b.shot && b.passTo.p && p !== b.passTo.p) { if (this.hx >= 15) this.bodyHits(); return; }   // v251 Perfect Pass: nobody cuts it out; v259 curving passes too, and no other team-mate steals it either
     const opp = b.last && b.last.team !== p.team;
     // fast balls may squirm loose depending on control
     if (sp > fastAt2(this.ball, p) && !p.isGK) {      // a fast ball: control it, or it bounces off the body
       const ctrl = nrm(((p.card.sub.ballControl || 60) + (p.card.sub.reactions || 60)) / 2);
-      if (this.rng() > clamp(0.2 + (this.hx >= 13 && b.passTo && b.passTo.p === p && this.ctlOf(p) ? 0.18 : 0) + 0.78 * ctrl + 0.12 * (p.pf['First Touch'] || 0) - (sp - fastAt2(this.ball, p)) / 45, 0.12, 0.96)) { this.deflect(p, 0.35); return; }
+      if (this.rng() > clamp(0.2 + (this.hx >= 13 && b.passTo && b.passTo.p === p && this.ctlOf(p) ? 0.18 : 0) + 0.78 * ctrl + (this.hx >= 15 ? 0.08 + 0.2 * (p.pf['First Touch'] || 0) : 0.12 * (p.pf['First Touch'] || 0)) - (sp - fastAt2(this.ball, p)) / 45, 0.12, this.hx >= 15 ? 0.985 : 0.96)) { this.deflect(p, 0.35); return; }
     }
     if (p.cool.slide > 0 && opp) { // a slide that meets a loose ball pokes it on
       this.kick(p, p.fx * 8, p.fy * 8, 0, 0, null); return;
@@ -4455,11 +4474,12 @@ window.RUT = window.RUT || {};
   /** A ball that nobody controls still can't pass through bodies: it hits legs, chest or head and bounces off. */
   P.bodyHits = function () {
     const b = this.ball;
-    if (len(b.vx, b.vy) < 4 || b.shot || (b.sure && b.passTo && b.passTo.p)) return;   // v259: a sure / curving pass flies past everyone but its man
+    const solid = this.hx >= 15; if (len(b.vx, b.vy) < (solid ? 2 : 4) || b.shot || (!solid && b.sure && b.passTo && b.passTo.p)) return;      // v438 (JODIO): no pass goes through an opponent's body any more, the curved ones included   // v259: a sure / curving pass flies past everyone but its man
     for (const p of this.players) {
       if (p === b.noPick || p.cool.stun > 0.5) continue;
       if (b.z > (p.cool.slide > 0 ? 0.6 : 1.85)) continue;
-      if (dist(p, b) < BODY_R + BALL_R) { this.deflect(p, 0.3); return; }
+      const foe = solid && b.last && p.team !== b.last.team; if (solid && b.sure && !foe) continue;
+      if (dist(p, b) < BODY_R + BALL_R + (foe && b.z < 1.6 ? 0.05 : 0)) { if (foe) b.sure = false; this.deflect(p, 0.3); return; }
     }
   };
   /** Bounce the ball off a player's body (a vertical cylinder): where it hits decides the new flight. */

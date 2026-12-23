@@ -2015,6 +2015,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [438, '22 Dec 2026', ['<b>Curved ground passes:</b> passes along the grass now bend, and players with good curve or a passing PlayStyle bend them around a defender in the way.', '<b>Stronger PlayStyles:</b> normal PlayStyles work about 60% harder. Passing PlayStyles are more accurate.', '<b>Better first touch:</b> the ball stays closer when a player takes it in, most of all with First Touch.', '<b>Solid bodies:</b> an opponent\'s pass no longer goes through your players. It hits them, or they win it.']],
     [437, '22 Dec 2026', ['<b>Free kicks on phones fixed:</b> PASS, THROUGH and LONG BALL work again from far out in landscape, and closer free kicks now have a PASS button too.', 'The 8M PFTY Featured Pack is gone. One you still hold is now a PFTY Storm Throne Pack.', 'Every 97 Vitinha was swapped for a Players of the Year midfielder rated below 94.', 'A defeat now costs 75% of what a win in that match pays.']],
     [436, '22 Dec 2026', ['<b>New match animations:</b> first touches with the foot, thigh and chest, hard stops, shoulder battles, runners who raise an arm for the ball and real two-handed throw-ins.', '<b>More feeling:</b> hands on the head after a near miss, team-mates clapping, a beaten keeper on his knees, and winners and losers at the final whistle.']],
     [435, '22 Dec 2026', ['<b>Win the Champions League and lift the trophy:</b> a full 3D ceremony with your own team, your captain, confetti, flames and fireworks.', '<b>Aim the long ball:</b> hold LONG BALL and move the landing spot with W A S D, the joystick or the cursor, then let go. A quick tap still finds the marked player.']],
@@ -2420,7 +2421,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 14 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 15 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
