@@ -403,11 +403,12 @@ window.RUT = window.RUT || {};
     if (ko && g[0] === g[1]) g.push(rng() < 0.5 + d * 0.02 ? 0 : 1);   // penalties: index of the winner
     return g;
   }
-  function ucl() { return root().ucl || null; }
+  const LP = 4;
+  function ucl() { const U = root().ucl || null; if (U && U.stage === 'lp' && U.opp.length > LP) U.opp = U.opp.slice(0, Math.max(LP, U.md + 1)); return U; }      // a season begun with 8 matches is shortened too
   function uclStart() {
     const R = root(), clubs = uclClubs(), rng = RUT.DB.rng((Math.random() * 1e9) | 0);
     const pots = [0, 9, 18, 27].map((s0, k) => clubs.slice(s0, k === 3 ? 35 : s0 + 9).map(c => clubs.indexOf(c)));
-    const opp = []; pots.forEach(pt => { const sh = pt.slice().sort(() => rng() - 0.5); opp.push(sh[0], sh[1]); });
+    const opp = []; pots.forEach(pt => { const sh = pt.slice().sort(() => rng() - 0.5); opp.push(sh[0]); });      // v443 (JODIO): 4 league-phase matches, one club from each pot (was 8)
     opp.sort(() => rng() - 0.5);
     const tab = clubs.map(() => ({ p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }));
     R.ucl = { season: (R.uclSeason || 0) + 1, clubs, opp, home: opp.map((_, k) => k % 2 === 0), md: 0, res: [], tab, me: { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }, stage: 'lp', ko: null, out: false, won: false, day: { d: today(), n: 0 }, earned: 0 };
@@ -482,7 +483,7 @@ window.RUT = window.RUT || {};
     const rng = RUT.DB.rng((Math.random() * 1e9) | 0), out = { stage: nx.stage };
     if (nx.stage === 'lp') {
       addRes(U.me, gf, ga); addRes(U.tab[nx.i], ga, gf); U.res.push([gf, ga]); uclSimDay(U, rng); U.md++;
-      if (U.md >= 8) { uclDraw(U, rng); out.drawn = true; out.rank = U.ko.rank; out.outNow = U.out; if (!U.out) { out.bonus = U.stage === 'r16' ? UCL.stage.r16 : UCL.stage.po; } }
+      if (U.md >= U.opp.length) { uclDraw(U, rng); out.drawn = true; out.rank = U.ko.rank; out.outNow = U.out; if (!U.out) { out.bonus = U.stage === 'r16' ? UCL.stage.r16 : UCL.stage.po; } }
     } else {
       const won = gf > ga || (gf === ga && penWin === 0); U.res.push([gf, ga, nx.stage]); uclAdvance(U, rng, nx.stage, won);
       if (!won) { U.out = true; out.out = true; }
@@ -492,8 +493,22 @@ window.RUT = window.RUT || {};
     if (out.bonus) { out.bonus = out.champion ? out.bonus : Math.round(out.bonus * RUT.State.weekendK()); RUT.State.data.coins += out.bonus; U.earned += out.bonus; }
     RUT.State.save(); return out;
   }
+  /** v443 (JODIO): pay to go straight to the round of 16, before or during the league phase or instead of the play-off. The other clubs' matches are played out; the usual bonus for reaching the round is not paid. */
+  const UCL_SKIP = 5000000;
+  const uclCanSkip = () => { const U = ucl(); return !U || U.out || U.won || U.stage === 'lp' || U.stage === 'po'; };
+  function uclSkip() {
+    if (!uclCanSkip()) return { ok: false, msg: 'You are already in the round of 16 or further.' };
+    if (D().coins < UCL_SKIP) return { ok: false, msg: 'You need ' + UCL_SKIP.toLocaleString() + ' coins.' };
+    let U = ucl(); if (!U || U.out || U.won) U = uclStart(); const rng = RUT.DB.rng((Math.random() * 1e9) | 0);
+    if (U.stage === 'lp') {
+      while (U.md < U.opp.length) { uclSimDay(U, rng); U.md++; }
+      const rank = uclTable().map(r => (r.me ? -1 : r.i)), k = rank.indexOf(-1); if (k > 7) { rank.splice(k, 1); rank.splice(7, 0, -1); }
+      const po = []; for (let i = 0; i < 8; i++) po.push([rank[8 + i], rank[23 - i]]); U.ko = { top8: rank.slice(0, 8), rounds: { po }, rank: Math.min(8, k + 1) }; uclAdvance(U, rng, 'po');
+    } else uclAdvance(U, rng, 'po', true);
+    U.stage = 'r16'; U.paid = true; RUT.State.addCoins(-UCL_SKIP, 'Champions League: straight to the round of 16'); RUT.State.save(); return { ok: true };
+  }
   const uclPayout = (gf, ga, st) => { const r = UCL.rd[st] || UCL.rd.lp; return (gf > ga ? r.win : gf === ga ? UCL.draw : 0) + gf * r.goal; };
-  const uclApi = { UCL, STAGE_NAME, get: ucl, start: uclStart, table: uclTable, next: uclNext, canPlay: uclCanPlay, begin: uclBegin, opponent: uclOpponent, record: uclRecord, payout: uclPayout, quit: () => { const r = root(); r.ucl = null; RUT.State.save(); } };
+  const uclApi = { UCL, STAGE_NAME, get: ucl, start: uclStart, table: uclTable, next: uclNext, canPlay: uclCanPlay, begin: uclBegin, opponent: uclOpponent, record: uclRecord, payout: uclPayout, skip: uclSkip, canSkip: uclCanSkip, SKIP: UCL_SKIP, quit: () => { const r = root(); r.ucl = null; RUT.State.save(); } };
 
   RUT.Top5 = { ucl: uclApi, begin, forfeit, lastRound, news, squad, strength, learnFrom, LGS, ORDER, T5, unlocked, root, cur, pick, next, table, record, advance, opponent, payout, seasonReward, played, total };
 })();
