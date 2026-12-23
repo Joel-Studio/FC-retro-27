@@ -1412,6 +1412,17 @@ window.RUT = window.RUT || {};
   /** v447 (JODIO): no number on any card is higher than 98: overall, face stats and sub-stats. */
   function cap98(c) { if (!c) return c; if (c.rating > 98) c.rating = 98; [c.face, c.sub].forEach(o => { for (const k in o || {}) if (o[k] > 98) o[k] = 98; }); return c; }
   all.forEach(cap98); players.forEach(cap98);
+  /* v469 (JODIO): more players with Dead Ball+ (the ones who really take the free kicks and corners), never the same PlayStyle twice on a card, and no two special cards of one set with the same PlayStyles+. */
+  const DEADBALL = /^(James Ward-Prowse|Trent Alexander-Arnold|Reece James|Declan Rice|Martin Ødegaard|Bruno Fernandes|Joshua Kimmich|Lionel Messi|Cristiano Ronaldo|Michael Olise|Federico Dimarco|Hakan Çalhanoğlu|Alejandro Grimaldo|Álex Grimaldo|Cole Palmer|Eberechi Eze|Raphinha|Antoine Griezmann|Kevin De Bruyne|Dominik Szoboszlai|Achraf Hakimi|Paulo Dybala|Leandro Paredes|Arda Güler|Memphis Depay|Neymar.*|James Maddison|Lucas Digne|Pedro Porro|Bryan Mbeumo|Enzo Fernández|Christian Eriksen|Luis Alberto|Dani Parejo|Aleix García|Florian Wirtz|Vitinha|Harry Kane|Marcus Rashford|Dušan Vlahović|Lorenzo Pellegrini|Teun Koopmeiners|Rúben Neves|David Alaba|Marcos Llorente|Orkun Kökçü|Kerem Aktürkoğlu|David Beckham|Andrea Pirlo|Juninho.*|Zico|Ronaldinho|Alessandro Del Piero|Roberto Baggio|Roberto Carlos|Siniša Mihajlović|Zinedine Zidane|Luís Figo|Michel Platini|Hristo Stoichkov|Steven Gerrard|Frank Lampard|Ronald Koeman|Gheorghe Hagi|Rivaldo|Shunsuke Nakamura|Wesley Sneijder|Xavi|Rui Costa|Juan Román Riquelme|Lothar Matthäus|Diego Maradona)$/;
+  const psB = n => n.replace(/\+$/, ''), oneEach = L => { const at = {}; (L || []).forEach(n => { const b = psB(n); if (!at[b] || isGold(n)) at[b] = n; }); const done = {}; return (L || []).map(psB).filter(b => !done[b] && (done[b] = 1)).map(b => at[b]); };
+  const VARY = { GK: ['Far Reach+', 'Footwork+', 'Deflector+', 'Cross Claimer+', 'Far Throw+', '1v1 Close Down+'], CB: ['Block+', 'Slide Tackle+', 'Aerial Fortress+', 'Bruiser+', 'Jockey+', 'Long Ball Pass+', 'Anticipate+', 'Precision Header+', 'Press Proven+', 'Intercept+'], FB: ['Jockey+', 'Whipped Pass+', 'Relentless+', 'Intercept+', 'Slide Tackle+', 'Anticipate+', 'Technical+', 'Long Ball Pass+', 'Low Driven Shot+'], MID: ['Tiki Taka+', 'Incisive Pass+', 'Press Proven+', 'Long Ball Pass+', 'Pinged Pass+', 'Technical+', 'First Touch+', 'Intercept+', 'Relentless+', 'Bruiser+'], ATT: ['First Touch+', 'Trickster+', 'Technical+', 'Incisive Pass+', 'Low Driven Shot+', 'Whipped Pass+', 'Inventive+', 'Acrobatic+', 'Press Proven+', 'Tiki Taka+', 'Relentless+'] }, seenPS = {};
+  function styleFix(c) {
+    if (!c || !c.playStyles) return c; let L = oneEach(c.playStyles); const T = c.promo && (c.promo === 'pfty' || (RUT.TEAM_PROMO || {})[c.promo]) && !c.legend, gold = () => L.filter(isGold);
+    if (c.promo !== 'fstar' && c.position !== 'GK' && DEADBALL.test(c.name) && !L.includes('Dead Ball+')) { L = L.filter(n => n !== 'Dead Ball'); const g = gold(), cap = c.promo === 'pfty' || c.promo === 'potl' ? 4 : 3; if (g.length >= cap) { const k = L.indexOf(g[g.length - 1]); L[k] = 'Dead Ball+'; } else L.splice(g.length, 0, 'Dead Ball+'); }
+    if (T) { const S = seenPS[c.promo] || (seenPS[c.promo] = {}), key = () => gold().slice().sort().join('|'), p = c.position, V = VARY[p === 'GK' ? 'GK' : p === 'CB' ? 'CB' : /^[LR]W?B$/.test(p) ? 'FB' : /^(CDM|CM)$/.test(p) ? 'MID' : 'ATT']; if (S[key()] && S[key()] !== c.id) { const g = gold().filter(n => n !== 'Dead Ball+'), o = hashStr(c.id) % V.length; let ok = false; for (let j = g.length - 1; j > 0 && !ok; j--) { const last = g[j], k = L.indexOf(last); for (let i = 0; i < V.length && !ok; i++) { const n = V[(o + i) % V.length], q = L.findIndex(x => x === psB(n)); if (L.includes(n)) continue; L[k] = n; if (!S[key()]) { ok = true; if (q >= 0) L.splice(q, 1); } else L[k] = last; } } } S[key()] = c.id; }
+    c.playStyles = L; return c;
+  }
+  all.forEach(styleFix);
   function registerPromo(baseId, promo, boost, newId) {
     const card = registerPromoRaw(baseId, promo, boost, newId);
     if (card) { capFace(card); cap98(card); }
@@ -1419,11 +1430,12 @@ window.RUT = window.RUT || {};
     mbappeFix(card);
     if (card && card.promo === 'pfty') { let n = 0; card.playStyles = card.playStyles.filter(x => !/\+$/.test(x) || n++ < 4); }   // v409: exactly 4 PlayStyles+ on a PFTY card
     if (card && /Olise/.test(card.name)) oliseFix(card);
+    if (card && !card.v469) { card.v469 = 1; styleFix(card); }
     if (card && !card.v157) { card.v157 = true; card.value = roundToIncrement(card.value * 1.3); }
     return card;
   }
   RUT.DB = {
-    mbappeFix, raphinhaFix, faceCap, capFace, psGate, evoPs, buildCard, synthCard,
+    oneEach, mbappeFix, raphinhaFix, faceCap, capFace, psGate, evoPs, buildCard, synthCard,
     PS_GUIDE, LEAGUES, CLUBS, FLAGS, DEFAULT_FLAG, PLAYSTYLES, ALT_POS, CHEM_STYLES, SIGNATURES, applyChemStyle,
     signatureFor: c => (c ? SIGNATURES[c.name] || null : null),
     players,          // headline players (original 150 + JODIO's 150)

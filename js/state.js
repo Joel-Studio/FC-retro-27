@@ -209,7 +209,7 @@ window.RUT = window.RUT || {};
       const sub = {}; Object.keys(base.sub).forEach(k => { sub[k] = clamp(base.sub[k] + (b.sub[k] || 0), 1, 98); });
       return Object.assign({}, base, {
         rating: clamp(base.rating + b.rating, 1, top), face, sub, rarity: 'evo', evoLevel: it.evo.applied.length, fsTier: it.evo.applied.filter(x => /^fs_/.test(x)).length, fsxPs: it.evo.applied.filter(x => /^fsx_ps_/.test(x)).length, fsxGt: it.evo.applied.filter(x => /^fsx_gt_/.test(x)).length, gtX: (b.gt || []).slice(), gtN: (b.gt1 || []).slice(),
-        playStyles: (() => { if (base.promo === 'fstar') { const add = b.ps.filter(x => !base.playStyles.includes(x)).slice(0, 6); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(add), add, 3); } const e = RUT.DB.evoPs(base.playStyles, b.ps); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(e.ps), e.ps, e.cap); })(),
+        playStyles: (() => { if (base.promo === 'fstar') { const add = b.ps.filter(x => !base.playStyles.includes(x)).slice(0, 6); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(add), add, 3); } const e = RUT.DB.evoPs(base.playStyles, b.ps); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(e.ps), e.ps, e.cap); })().filter((n, i, L) => L.findIndex(x => x.replace(/\+$/, '') === n.replace(/\+$/, '')) === i),
       });
     },
 

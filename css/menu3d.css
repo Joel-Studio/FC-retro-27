@@ -192,3 +192,5 @@
 .tr-bar { position: relative; height: 14px; background: rgba(255,255,255,.14); border-radius: 7px; } .tr-bar i { display: block; height: 100%; border-radius: 7px; background: #5fe39b; transition: width .3s; } .tr-mid.no .tr-bar i { background: #ff6b61; } .tr-bar u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; }
 .tr-why { min-height: 20px; font-weight: 700; text-align: center; } .tr-go { flex-wrap: wrap; gap: 8px; justify-content: center; } .tr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 56vh; overflow: auto; margin-top: 10px; } .tr-p { padding: 6px 2px; color: inherit; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; cursor: pointer; text-align: center; } .tr-p:hover, .tr-p:focus-visible { border-color: #ffe45c; }
 @media (max-width: 720px) { .tr-table { grid-template-columns: 1fr; } .tr-cards { min-height: 0; } }
+
+.kb-x2 { display: grid; gap: 8px; margin-top: 8px; } .kb-x2 select { min-height: 32px; font: 600 14px Barlow, system-ui, sans-serif; } .kb-x2 input { width: 22px; height: 22px; }
