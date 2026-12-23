@@ -497,6 +497,7 @@ window.RUT = window.RUT || {};
     // v120: past smart 2 the side also thinks faster (smart 4 = decisions twice as quick) and its passes find their man more truly
     this.pressMask = cfg.pressMask == null ? 7 : cfg.pressMask;
     this.pressT = Array.isArray(cfg.press) ? [cfg.press[0] || 0, cfg.press[1] || 0] : [0, 0];   // v309 balancer pressure per side
+    this.uclT = [cfg.home, cfg.away].map(t => !!(t && t.ucl));      // v467 (JODIO): Champions League clubs: every shot on target, passes with 95% less error, better reading and cleaner tackles at the back
     this.smartT = [cfg.home, cfg.away].map(t => (t && t.smart) || 1); this.teamIQ = [cfg.home, cfg.away].map(t => (t && t.teamIQ) || 1); /* v201: Champions League sides play 1.5x more as a team */ this.thinkK = this.smartT.map(v => v > 2 ? 2 / v : 1);
     /* v219 (JODIO: "FC 27's hardest AI, for every AI, most for the opponent"). From FC 27's Legendary/Ultimate: faster reactions, less time
        to recover after losing the ball (longer counter-press), a compact block that shifts to the ball side, a back line that drops off when
@@ -1103,7 +1104,7 @@ window.RUT = window.RUT || {};
     if (p.isGK && p.tr.has('shk')) err *= 1.7;                                  // shaky with his feet
     if (this.bigMoment(p)) err *= 0.85;
     err /= p.mood;
-    err *= this.ctlOf(p) ? 0 : this.smartT[p.team] > 1 ? 0.35 / this.teamIQ[p.team] / (1 + 0.4 * this.lvl[p.team]) : 1;   // v201: Champions League sides pass even truer                  // v120: a human's pass goes exactly where it was aimed; smart sides' passes find their man far more truly
+    err *= this.ctlOf(p) ? 0 : this.uclT[p.team] ? 0.05 : this.smartT[p.team] > 1 ? 0.35 / this.teamIQ[p.team] / (1 + 0.4 * this.lvl[p.team]) : 1;   // v201: Champions League sides pass even truer                  // v120: a human's pass goes exactly where it was aimed; smart sides' passes find their man far more truly
     err *= 1 - flow * 0.015;   // v394: Flow rewards clean build-up without making passes automatic
     if (d < 20) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Tiki Taka'] || 0)) : 1 - 0.6 * (p.pf['Tiki Taka'] || 0);
     if (through) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Incisive Pass'] || 0)) : 1 - 0.6 * (p.pf['Incisive Pass'] || 0);
@@ -1291,7 +1292,7 @@ window.RUT = window.RUT || {};
       ty = PH2 + (Math.sign(off) || 1) * clamp(Math.max(Math.abs(off), wide), 0, GOAL_HALF - 0.6);
     }
     if (open19 && finesse && Math.abs(PH2 - p.y) > 2 && d > 7) { const fs = Math.sign(PH2 - p.y); ty = PH2 + fs * (GOAL_HALF - 0.45 - 0.5 * (1 - nrm(s.finishing))); aim = fs * Math.max(0.6, Math.abs(aim)); }      // v447 (JODIO): a finesse shot always bends into the far post
-    const ps0 = p.card.position, elite = ((!!this.tac[p.team].elite || ps0 === 'ST' || ps0 === 'CF' || ps0 === 'RW' || ps0 === 'LW') && !this.ctlOf(p) && !p.isGK) || !!opt.onFrame;   // A1 teams, and every AI striker / winger in any league: shots always on frame
+    const ps0 = p.card.position, elite = ((!!this.tac[p.team].elite || ps0 === 'ST' || ps0 === 'CF' || ps0 === 'RW' || ps0 === 'LW' || this.uclT[p.team]) && !this.ctlOf(p) && !p.isGK) || !!opt.onFrame;   // A1 teams, and every AI striker / winger in any league: shots always on frame
     const autoA = !!opt.auto || elite, humanAs = (autoA || ((bar != null || opt.human) && this.assist !== 'manual')) && (!opt.long || elite) && !this.penaltyKick;
     // auto-assist with no aim given: pick a corner away from the keeper; how close to the post depends on the shooter's finishing
     if (humanAs && (autoA || this.assist === 'full') && aim === 0 && opt.ty == null && !head && !chip) {
@@ -1688,7 +1689,7 @@ window.RUT = window.RUT || {};
     // from behind: a tackle coming up the carrier's back can never win the ball (a slide from behind can still be a foul)
     const behindCar = (def.fx * car.fx + def.fy * car.fy) > 0.35 && ((car.x - def.x) * car.fx + (car.y - def.y) * car.fy) > 0;
     if (behindCar && !slide) { def.cool.stun = Math.max(def.cool.stun, 0.35); if (this.rng() < 0.3) this.say(def.name + ' CANNOT GET IN FROM BEHIND'); return; }
-    if (this.rng() > 0.56 + 0.44 * acc + 0.05 * this.lvl[def.team] - (this.aiEdge(car, def) ? 0.1 : 0)) { def.cool.stun = slide ? 0.55 : 0.35; if (this.rng() < 0.3) this.say(def.name + ' MISTIMES IT'); return; }   // mistimed: the better the defender, the rarer
+    if (this.rng() > 0.56 + 0.44 * acc + (this.uclT[def.team] && !this.ctlOf(def) ? 0.12 : 0) + 0.05 * this.lvl[def.team] - (this.aiEdge(car, def) ? 0.1 : 0)) { def.cool.stun = slide ? 0.55 : 0.35; if (this.rng() < 0.3) this.say(def.name + ' MISTIMES IT'); return; }   // mistimed: the better the defender, the rarer
     const ds = def.card.sub, cs = car.card.sub;
     let p = 0.55 + (nrm(slide ? ds.slidingTackle : ds.standingTackle) - nrm(((cs.dribbling || 60) + (cs.ballControl || 60)) / 2)) * 0.95 + (nrm(ds.strength) - nrm(cs.strength)) * 0.25 + (nrm(ds.defAwareness) - 0.5) * 0.12;
     
@@ -2453,7 +2454,7 @@ window.RUT = window.RUT || {};
     if (p._dq == null) {
       const s = p.card.sub;
       p._dq = clamp(0.32 * nrm(s.standingTackle) + 0.26 * nrm(s.defAwareness) + 0.14 * nrm(s.interceptions) + 0.1 * nrm(s.slidingTackle) + 0.1 * nrm(s.strength) + 0.08 * nrm(s.aggression)
-        + 0.06 * (p.pf['Anticipate'] || 0) + 0.04 * (p.pf['Bruiser'] || 0) + 0.04 * (p.pf['Jockey'] || 0) + (p.tr.has('stp') ? 0.04 : 0), 0, 1);
+        + (this.uclT[p.team] ? 0.14 : 0) + 0.06 * (p.pf['Anticipate'] || 0) + 0.04 * (p.pf['Bruiser'] || 0) + 0.04 * (p.pf['Jockey'] || 0) + (p.tr.has('stp') ? 0.04 : 0), 0, 1);
     }
     return p._dq;
   };
@@ -7453,5 +7454,21 @@ void main(){
     }
   };
 
+  /* v467 (JODIO): every shot of a Champions League club goes on target. Whatever the strike was, a ball that would miss is put just inside the post, or under the bar. */
+  const shoot0 = P.shoot;
+  P.shoot = function (p) {
+    const out = shoot0.apply(this, arguments), b = this.ball;
+    if (this.uclT[p.team] && !this.ctlOf(p) && b.shot && b.shot.by === p && !b.owner && !this.penaltyKick && !b.shot.on9) {
+      b.shot.on9 = 1; const dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dx = (gx - b.x) * dir; if (dx < 0.4) return out;
+      const fly = (vx, vy, vz, sp, ts) => { let x = b.x, y = b.y, z = Math.max(0, b.z), t = 0; const h = 0.01, mg = this.ballM.magnus, dg = this.ballM.drag; while ((gx - x) * dir > 0 && t < 5) { const air = z > 0 || vz > 0; if (sp) { const a = sp * mg * (air ? 1 : 0.3) * h, c = Math.cos(a), n = Math.sin(a), q = vx * c - vy * n; vy = vx * n + vy * c; vx = q; sp *= 1 - 0.5 * h; }
+        if (air) { const k = 0.0125 * dg * Math.sqrt(vx * vx + vy * vy + vz * vz), sh = Math.sqrt(vx * vx + vy * vy); vx -= k * vx * h; vy -= k * vy * h; vz -= (9.81 + k * vz + 0.12 * mg * ts * sh) * h; z += vz * h; if (z <= 0) { z = 0; vz = vz < -0.9 ? -vz * 0.7 : 0; } } x += vx * h; y += vy * h; t += h; } return { y, z, ok: t < 5 }; };
+      const L = GOAL_HALF - 0.45, top = GOAL_H - 0.35; let f = fly(b.vx, b.vy, b.vz, b.spin, b.tspin || 0);
+      if (!f.ok || Math.abs(f.y - PH2) > L || f.z > top) {
+        const sp = Math.max(17, Math.sqrt(b.vx * b.vx + b.vy * b.vy)), ty = PH2 + clamp(f.ok ? f.y - PH2 : 0, -L, L); b.spin = 0; b.tspin = 0; b.shot.kn = null; b.shot.curl = 0; b.shot.aimY = ty; const a = Math.atan2(ty - b.y, gx - b.x); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.vz = Math.max(0.5, b.vz);
+        for (let k = 0; k < 14; k++) { f = fly(b.vx, b.vy, b.vz, 0, 0); if (f.z > top) b.vz = b.vz * 0.86 - 0.12; else break; }
+      }
+    }
+    return out;
+  };
   RUT.Engine = { dims: () => [PITCH_W, PITCH_H], goal: () => [GOAL_HALF, GOAL_H], KEYS, SYS_FORM, F7, form7, pick7, PITCH7: [137, 98], Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
 })();
