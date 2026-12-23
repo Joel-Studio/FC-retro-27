@@ -39,7 +39,7 @@
   function ofBase(c) {
     if (!c || !c.sub) return [];
     if (c._gt && c._gt.r === c.rating && c._gt.n === (c.playStyles || []).length) return c._gt.l;
-    const pfty = c.promo === 'pfty', club = c.promo === 'tafc' || c.promo === 'tpsg';   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
+    const pfty = c.promo === 'pfty', club = !!(RUT.TEAM_PROMO || {})[c.promo];   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
     const n = (c.playStyles || []).filter(x => /\+$/.test(x)).length;
     let cnt = n ? (special(c) ? n : Math.ceil(n * 2 / 3)) : 0;
     if (c.rating >= 90 && c.promo !== 'fstar') cnt++;

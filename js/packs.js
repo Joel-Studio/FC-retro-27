@@ -88,6 +88,13 @@ window.RUT = window.RUT || {};
     PACKS['ty' + a] = { id: 'ty' + a, name: 'TOTY ' + club + ' Pack', price: 500000, count: 5, tier: 'toty', anim: a, guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, team: { promo: pr, chance: 0.07 }, odds: ['TOTY card: 7% (not guaranteed)', '85+ player: 100%', '88+ player: about 10% a slot', 'TOTY cards are untradeable'] };
   });
 
+  // v452 (JODIO): TEAM OF THE LEAGUE and PLAYER OF THE LEAGUE
+  const LEAGUE_P = Object.keys(RUT.TEAM_PROMO || {}).filter(k => RUT.TEAM_PROMO[k].league && k !== 'potl');
+  PACKS.potlg = { id: 'potlg', name: 'Player of the League Guaranteed Pack', price: 20000000, count: 6, tier: 'toty', anim: 'potl', guaranteeMin: 87, bands: [[85, 87, 55], [88, 99, 45]], untradeable: true, team: { promo: 'potl', chance: 1 }, odds: ['1 Player of the League card (96): 100%', '87+ player: 100%', '88+ player: about 45% a slot', 'Player of the League cards are untradeable'] };
+  PACKS.potl = { id: 'potl', name: 'Player of the League Pack', price: 1000000, count: 5, tier: 'toty', anim: 'potl', guaranteeMin: 86, bands: [[84, 85, 35], [86, 87, 50], [88, 99, 15]], untradeable: true, team: { promo: 'potl', chance: 0.06 }, odds: ['Player of the League card (96): 6% (not guaranteed)', '86+ player: 100%', '88+ player: about 15% a slot'] };
+  PACKS.tylg = { id: 'tylg', name: 'Team of the League Pack', price: 500000, count: 5, tier: 'toty', anim: 'mix', guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, team: { promos: LEAGUE_P, chance: 0.08 }, odds: ['Team of the League card from any of the 6 clubs: 8% (not guaranteed)', '85+ player: 100%', '88+ player: about 10% a slot'] };
+  LEAGUE_P.forEach(pr => { const T = RUT.TEAM_PROMO[pr]; PACKS['ty_' + pr] = { id: 'ty_' + pr, name: T.club + ' Guaranteed Pack', price: 10000000, count: 6, tier: 'toty', anim: pr, guaranteeMin: 87, bands: [[85, 87, 62], [88, 99, 38]], untradeable: true, team: { promo: pr, chance: 1 }, odds: ['1 Team of the League ' + T.club + ' card (93 to 95): 100%', '87+ player: 100%', '88+ player: about 38% a slot', 'Team of the League cards are untradeable'] }; });
+
   /** v409: which PFTY pick (1-based) a pack gives: higher overalls are rarer; `pool` 'featured' keeps to the 13 Featured cards. */
   function pftyPick(r, cfg) {
     const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
@@ -251,14 +258,14 @@ window.RUT = window.RUT || {};
     if (def.awardChance && RUT.DB.AWARD_IDS && (!RUT.bdorPackable || RUT.bdorPackable()) && r() < def.awardChance) { const ids = RUT.DB.AWARD_IDS; awN = 1 + Math.floor(r() * ids.length); if (ids[awN - 1]) cards.forEach((c, i) => { if (i !== bdIdx && (awIdx < 0 || c.rating < cards[awIdx].rating)) awIdx = i; }); }
     let pfIdx = -1, pfN = 0;   // v409 (JODIO): a Players of the Year card takes the place of the weakest pull
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
-    let tyIdx = -1, tyN = 0; if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
-      const T = RUT.TEAM_PROMO[def.team.promo].picks, w = T.map((p, i) => RUT.DB.TEAM_IDS[def.team.promo][i] ? (p.rating >= 97 ? 0.4 : p.rating >= 96 ? 0.7 : 1.25) : 0);
+    let tyIdx = -1, tyN = 0; const tyP = def.team && (def.team.promos ? def.team.promos[Math.floor(r() * def.team.promos.length)] : def.team.promo); if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
+      const T = RUT.TEAM_PROMO[tyP].picks, lg = RUT.TEAM_PROMO[tyP].league, w = T.map((p, i) => RUT.DB.TEAM_IDS[tyP][i] ? (p.rating >= 97 ? 0.4 : p.rating >= 96 ? 0.7 : lg && p.rating >= 95 ? 0.6 : 1.25) : 0);
       if (def.team.xi) { const s = [0, 0]; w.forEach((v, i) => { s[i < 11 ? 0 : 1] += v; }); w.forEach((v, i) => { w[i] = i < 11 ? v / s[0] * def.team.xi : v / s[1] * (1 - def.team.xi); }); }      // v450 (JODIO): the guaranteed pack promises a TOTY card, a starting eleven card (the first 11 picks) is only a chance
       let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
       if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }
     const ut = !!def.untradeable;
     const items = cards.map((c, i) => {
-      if (i === tyIdx) { const k = def.team.promo, baseId = RUT.DB.TEAM_IDS[k][tyN - 1], card = RUT.DB.registerPromo(baseId, k, tyN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: k, boost: tyN }, untradeable: true }); }
+      if (i === tyIdx) { const k = tyP, baseId = RUT.DB.TEAM_IDS[k][tyN - 1], card = RUT.DB.registerPromo(baseId, k, tyN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: k, boost: tyN }, untradeable: true }); }
       if (i === pfIdx) { const baseId = RUT.DB.PFTY_IDS[pfN - 1], card = RUT.DB.registerPromo(baseId, 'pfty', pfN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: 'pfty', boost: pfN }, untradeable: true }); }
       if (i === awIdx) { const baseId = RUT.DB.AWARD_IDS[awN - 1], card = RUT.DB.registerPromo(baseId, 'award', awN); return RUT.State.newItem(card.id, { promo: { baseId, type: 'award', boost: awN }, untradeable: true }); }
       if (i === bdIdx) { const baseId = RUT.DB.BDOR_IDS[bdRank - 1], card = RUT.DB.registerPromo(baseId, 'bdor', bdRank); return RUT.State.newItem(card.id, { promo: { baseId, type: 'bdor', boost: bdRank  }, untradeable: ut || !!def.bdorUntradeable }); }

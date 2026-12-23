@@ -4,7 +4,7 @@
 window.RUT = window.RUT || {};
 (function () {
   'use strict';
-  const AT = RUT.CARD_ART || {}, CO = 8, RO = 6, PER = CO * RO, ROOT = window.RUT_CARDS_ROOT || 'assets/cards/', V = '?v=447'; let byName = null; const sheets = {}, urls = {}, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+  const AT = RUT.CARD_ART || {}, CO = 8, RO = 6, PER = CO * RO, ROOT = window.RUT_CARDS_ROOT || 'assets/cards/', V = '?v=452'; let byName = null; const sheets = {}, urls = {}, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
   function find(c) {
     if (!c) return -1; const k = c.promo || (c.award ? 'award' : c.bdorRank ? 'bdor' : ''); let i = k ? (c.award ? AT[k + ':' + c.name + '#a'] : undefined) : undefined; if (i == null && k) i = AT[k + ':' + c.name]; if (i == null && k) i = AT['pfty:' + c.name]; if (i == null) i = AT[c.name + '|' + c.club];
     if (i == null) { if (!byName) { byName = {}; for (const q in AT) { const n = q.split('|'); if (n.length > 1 && byName[n[0]] == null) byName[n[0]] = AT[q]; } } i = byName[c.name]; } return i == null ? -1 : i;

@@ -31,7 +31,7 @@
     'Man City': 'positional', Liverpool: 'storm', Arsenal: 'positional', Chelsea: 'vertical', 'Man Utd': 'counter', 'Aston Villa': 'icecold', Tottenham: 'storm', 'Nottm Forest': 'counter', Sunderland: 'engine', 'West Ham': 'direct', Newcastle: 'storm', Brighton: 'positional', Fulham: 'aerial', Everton: 'bunker', 'Crystal Palace': 'counter', Ipswich: 'direct', Brentford: 'direct', Bournemouth: 'storm', Wolves: 'counter', Leeds: 'chaos', Burnley: 'bunker',
     Barcelona: 'wings', 'Real Madrid': 'samba', 'Atlético Madrid': 'bunker', 'Athletic Club': 'wings', 'Real Sociedad': 'engine', 'Real Betis': 'icecold', Villarreal: 'vertical', Sevilla: 'aerial',
     Inter: 'vertical', Napoli: 'bunker', 'AC Milan': 'icecold', Juventus: 'counter', Atalanta: 'storm', Roma: 'engine', Como: 'carousel', Lazio: 'counter', Lecce: 'direct', Bologna: 'engine',
-    PSG: 'carousel', Lille: 'icecold', Marseille: 'chaos', Rennes: 'vertical', Lyon: 'samba', Monaco: 'storm', Lens: 'engine',
+    PSG: 'carousel', Lille: 'icecold', Marseille: 'chaos', Rennes: 'vertical', Lyon: 'samba', Monaco: 'storm', Lens: 'storm', Galatasaray: 'direct',
     Bayern: 'snipers', Dortmund: 'storm', Leverkusen: 'engine', Stuttgart: 'positional', 'RB Leipzig': 'vertical', Hoffenheim: 'chaos', Freiburg: 'aerial', 'Werder Bremen': 'direct', Frankfurt: 'counter',
     Sporting: 'positional', Porto: 'vertical', Braga: 'engine', 'Club Brugge': 'counter', Shakhtar: 'samba', AEK: 'aerial', PSV: 'wings', Feyenoord: 'storm', Ajax: 'carousel', Benfica: 'wings',
     'Inter Miami': 'icecold', 'Al Nassr': 'snipers', 'Al Hilal': 'samba', 'Al Ahli': 'counter', 'Al Qadsiah': 'aerial', 'San Diego FC': 'engine',

@@ -49,6 +49,7 @@ window.RUT = window.RUT || {};
     EPL: { code: 'EPL', name: 'Premier League', short: 'PL' },
     LAL: { code: 'LAL', name: 'LALIGA', short: 'LAL' },
     SEA: { code: 'SEA', name: 'Serie A', short: 'SA' },
+    TUR: { code: 'TUR', name: 'Süper Lig', short: 'TSL' },
     BUN: { code: 'BUN', name: 'Bundesliga', short: 'BL' },
     L1:  { code: 'L1',  name: 'Ligue 1', short: 'L1' },
     // v3: leagues for JODIO's 150 who play outside the top 5
@@ -101,6 +102,7 @@ window.RUT = window.RUT || {};
     'PSV': ['ERE', '#ed1c24', '#ffffff'], 'Feyenoord': ['ERE', '#ffffff', '#e3001b'],
     'Ajax': ['ERE', '#ffffff', '#d2122e'],
     'Club Brugge': ['BPL', '#0067b1', '#000000'],
+    'Lens': ['L1', '#ffd100', '#d5001c'], 'Galatasaray': ['TUR', '#a3122a', '#fdb515'],
   });
 
   // nation -> horizontal or vertical pixel flag stripes
@@ -117,6 +119,7 @@ window.RUT = window.RUT || {};
     USA: { dir: 'h', c: ['#b22234', '#ffffff', '#3c3b6e'] }, CAN: { dir: 'v', c: ['#ff0000', '#ffffff', '#ff0000'] },
     SUI: { dir: 'h', c: ['#d52b1e', '#ffffff', '#d52b1e'] }, DEN: { dir: 'h', c: ['#c8102e', '#ffffff', '#c8102e'] },
     GHA: { dir: 'h', c: ['#ce1126', '#fcd116', '#006b3f'] }, SEN: { dir: 'v', c: ['#00853f', '#fdef42', '#e31b23'] },
+    MLI: { dir: 'v', c: ['#14b53a', '#fcd116', '#ce1126'] }, KSA: { dir: 'h', c: ['#006c35', '#006c35', '#006c35'] },
     CIV: { dir: 'v', c: ['#f77f00', '#ffffff', '#009e60'] }, NGA: { dir: 'v', c: ['#008751', '#ffffff', '#008751'] },
     JPN: { dir: 'h', c: ['#ffffff', '#bc002d', '#ffffff'] }, MEX: { dir: 'v', c: ['#006847', '#ffffff', '#ce1126'] },
     COL: { dir: 'h', c: ['#fcd116', '#003893', '#ce1126'] }, GRE: { dir: 'h', c: ['#0d5eaf', '#ffffff', '#0d5eaf'] },
@@ -708,7 +711,7 @@ window.RUT = window.RUT || {};
 
   /** Extra card metadata (2x detail): skill moves, weak foot, work rates, height, foot, kit number, age. */
   // v421: who is left-footed in real life. Every card of a player has the same foot now; generated players keep a chance of about one in five.
-  const LEFTIES = new Set("Lionel Messi|Mohamed Salah|Lamine Yamal|Bukayo Saka|Phil Foden|Martin Ødegaard|Cole Palmer|Erling Haaland|Michael Olise|Raphinha|Bernardo Silva|Paulo Dybala|Antoine Griezmann|Gabriel Magalhães|Federico Dimarco|Alejandro Grimaldo|Andy Robertson|Nuno Mendes|Alessandro Bastoni|Riccardo Calafiori|Myles Lewis-Skelly|Marc Cucurella|Luke Shaw|Lucas Digne|Nathan Aké|Pervis Estupiñán|Mikel Merino|Noni Madueke|Dejan Kulusevski|Arda Güler|Endrick|Eduardo Camavinga|Ferland Mendy|Theo Hernández|Álvaro Carreras|Alejandro Balde|Savinho|Rayan Cherki|Nico O'Reilly|Milos Kerkez|Romelu Lukaku|Mohammed Kudus|Granit Xhaka|Nico Schlotterbeck|Jorrel Hato|Patrick Dorgu|Lisandro Martínez|Ayden Heaven|Bryan Mbeumo|Amad Diallo|Destiny Udogie|Micky van de Ven|Dan Burn|Lewis Hall|Pau Torres|Harvey Elliott|Yankuba Minteh|Antonee Robinson|Harry Wilson|Vitaliy Mykolenko|Dwight McNeil|Murillo|Omari Hutchinson|Adrien Rabiot|Matías Soulé|Nico Paz|Fabián Ruiz|Lucas Beraldo|Alphonso Davies|David Raum|Hiroki Ito|Piero Hincapié|Mikel Oyarzabal|Takefusa Kubo|Johan Bakayoko|Pedro Neto|Karim Adeyemi|Sven Botman|Levi Colwill|Leroy Sané|Leif Davis".split('|'));
+  const LEFTIES = new Set("Matthieu Udol|Malang Sarr|Florian Thauvin|Eren Elmalı|Abdülkerim Bardakcı|Gabriel Sara|Yunus Akgün|Leroy Sané|Lionel Messi|Mohamed Salah|Lamine Yamal|Bukayo Saka|Phil Foden|Martin Ødegaard|Cole Palmer|Erling Haaland|Michael Olise|Raphinha|Bernardo Silva|Paulo Dybala|Antoine Griezmann|Gabriel Magalhães|Federico Dimarco|Alejandro Grimaldo|Andy Robertson|Nuno Mendes|Alessandro Bastoni|Riccardo Calafiori|Myles Lewis-Skelly|Marc Cucurella|Luke Shaw|Lucas Digne|Nathan Aké|Pervis Estupiñán|Mikel Merino|Noni Madueke|Dejan Kulusevski|Arda Güler|Endrick|Eduardo Camavinga|Ferland Mendy|Theo Hernández|Álvaro Carreras|Alejandro Balde|Savinho|Rayan Cherki|Nico O'Reilly|Milos Kerkez|Romelu Lukaku|Mohammed Kudus|Granit Xhaka|Nico Schlotterbeck|Jorrel Hato|Patrick Dorgu|Lisandro Martínez|Ayden Heaven|Bryan Mbeumo|Amad Diallo|Destiny Udogie|Micky van de Ven|Dan Burn|Lewis Hall|Pau Torres|Harvey Elliott|Yankuba Minteh|Antonee Robinson|Harry Wilson|Vitaliy Mykolenko|Dwight McNeil|Murillo|Omari Hutchinson|Adrien Rabiot|Matías Soulé|Nico Paz|Fabián Ruiz|Lucas Beraldo|Alphonso Davies|David Raum|Hiroki Ito|Piero Hincapié|Mikel Oyarzabal|Takefusa Kubo|Johan Bakayoko|Pedro Neto|Karim Adeyemi|Sven Botman|Levi Colwill|Leroy Sané|Leif Davis".split('|'));
   const footOf = name => (LEFTIES.has(name) || /^\S\. /.test(name) && hashStr(name + '#foot') % 100 < 22 ? 'Left' : 'Right');
   function cardDetails(seed, pos, face, rating, name) {
     const r = rng(hashStr(seed + '#det'));
@@ -1088,6 +1091,39 @@ window.RUT = window.RUT || {};
   ];
   ADDED_V146.forEach(row => { if (!ROWS.some(r => r[0] === row[0])) ROWS.push(row); });
   ADDED_V156.forEach(row => { if (!ROWS.some(r => r[0] === row[0])) ROWS.push(row); });
+  // v452 (JODIO): Lens, Galatasaray and the top scorer of Ligue 1. New players always go at the very end, so no saved card changes its id.
+  const ADDED_V452 = [
+    ['Robin Risser', 'Lens', 'FRA', 'GK', 80, 80, 78, 77, 82, 44, 80, 'FR'],
+    ['Samson Baidoo', 'Lens', 'AUT', 'CB/RB', 80, 79, 38, 68, 68, 80, 81, 'AN'],
+    ['Ismaëlo Ganiou', 'Lens', 'FRA', 'CB', 78, 77, 40, 66, 68, 78, 79, 'JO'],
+    ['Malang Sarr', 'Lens', 'FRA', 'CB/LB', 80, 74, 42, 70, 69, 81, 80, 'SL'],
+    ['Ruben Aguilar', 'Lens', 'FRA', 'RB', 78, 80, 60, 76, 75, 75, 76, 'WP'],
+    ['Saud Abdulhamid', 'Lens', 'KSA', 'RB', 78, 87, 62, 73, 77, 74, 74, 'QS'],
+    ['Matthieu Udol', 'Lens', 'FRA', 'LB', 80, 83, 66, 80, 77, 77, 79, 'WP'],
+    ['Mamadou Sangaré', 'Lens', 'MLI', 'CM/CDM', 82, 81, 74, 80, 82, 80, 83, 'IN'],
+    ['Adrien Thomasson', 'Lens', 'FRA', 'CM/CAM', 81, 75, 76, 82, 80, 77, 78, 'RE'],
+    ['Florian Thauvin', 'Lens', 'FRA', 'CAM/RW', 83, 76, 83, 84, 84, 42, 70, 'FS'],
+    ['Wesley Saïd', 'Lens', 'FRA', 'CAM/LW', 80, 80, 80, 77, 82, 46, 74, 'LD'],
+    ['Odsonne Édouard', 'Lens', 'FRA', 'ST', 81, 79, 83, 71, 80, 38, 79, 'LD'],
+    ['Rayan Fofana', 'Lens', 'CIV', 'ST/LW', 76, 86, 75, 66, 78, 34, 72, 'QS'],
+    ['Allan Saint-Maximin', 'Lens', 'FRA', 'LW', 80, 88, 75, 77, 86, 36, 74, 'TR'],
+    ['Uğurcan Çakır', 'Galatasaray', 'TUR', 'GK', 85, 84, 82, 78, 87, 50, 85, 'FR'],
+    ['Wilfried Singo', 'Galatasaray', 'CIV', 'RB/CB', 82, 85, 60, 69, 75, 81, 84, 'JO'],
+    ['Roland Sallai', 'Galatasaray', 'HUN', 'RB/RW', 80, 83, 76, 76, 79, 74, 77, 'RE'],
+    ['Davinson Sánchez', 'Galatasaray', 'COL', 'CB', 83, 79, 44, 65, 66, 84, 85, 'SL'],
+    ['Abdülkerim Bardakcı', 'Galatasaray', 'TUR', 'CB', 82, 72, 50, 74, 69, 82, 83, 'LB'],
+    ['Eren Elmalı', 'Galatasaray', 'TUR', 'LB', 80, 83, 64, 77, 79, 77, 77, 'WP'],
+    ['Lucas Torreira', 'Galatasaray', 'URU', 'CDM/CM', 84, 76, 72, 80, 82, 84, 80, 'AN'],
+    ['Gabriel Sara', 'Galatasaray', 'BRA', 'CM/CAM', 83, 77, 79, 85, 83, 72, 76, 'DB'],
+    ['İlkay Gündoğan', 'Galatasaray', 'GER', 'CM', 82, 58, 80, 86, 84, 70, 69, 'TT'],
+    ['Yunus Akgün', 'Galatasaray', 'TUR', 'RW/CAM', 81, 82, 78, 79, 83, 44, 68, 'FS'],
+    ['Barış Alper Yılmaz', 'Galatasaray', 'TUR', 'LW/ST', 83, 88, 79, 77, 82, 58, 85, 'RA'],
+    ['Leroy Sané', 'Galatasaray', 'GER', 'RW/LW', 84, 89, 82, 80, 85, 38, 69, 'QS'],
+    ['Victor Osimhen', 'Galatasaray', 'NGA', 'ST', 88, 88, 89, 68, 83, 42, 85, 'PH'],
+    ['Mauro Icardi', 'Galatasaray', 'ARG', 'ST', 81, 68, 85, 72, 80, 40, 78, 'AC'],
+    ['Esteban Lepaul', 'Rennes', 'FRA', 'ST', 83, 82, 86, 73, 81, 38, 74, 'LD'],
+  ];
+  ADDED_V452.forEach(row => { if (!ROWS.some(r => r[0] === row[0])) ROWS.push(row); });
   const players = ROWS.map((row, i) => {
     const [name, club, nation, pos, ovr, a, b, c, d, e, f, ps] = row;
     return buildCard('p' + String(i + 1).padStart(3, '0'), name, club, nation, pos, ovr, [a, b, c, d, e, f], ps, false, true);
@@ -1227,8 +1263,8 @@ window.RUT = window.RUT || {};
       card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * 2.0);
       byId[id] = card; all.push(card); return card;
     }
-    if (promo === 'pfty' || promo === 'tafc' || promo === 'tpsg') {   // v446: the club Team of the Year cards are built the same way, with 3 PlayStyles+
-      const TP = promo === 'pfty' ? null : (RUT.TEAM_PROMO || {})[promo], NP = TP ? 3 : 4;   // v409 (JODIO): Players of the Year. boost = 1-based place in RUT.PFTY_DATA.picks: the given overall, endgame key stats, a 2025/26 form tilt, 4 PlayStyles+ (2 Gametraits+ in gametrait.js)
+    if (promo === 'pfty' || (RUT.TEAM_PROMO || {})[promo]) {   // v446: the club Team of the Year cards are built the same way, with 3 PlayStyles+
+      const TP = promo === 'pfty' ? null : (RUT.TEAM_PROMO || {})[promo], NP = TP && promo !== 'potl' ? 3 : 4;   // v409 (JODIO): Players of the Year. boost = 1-based place in RUT.PFTY_DATA.picks: the given overall, endgame key stats, a 2025/26 form tilt, 4 PlayStyles+ (2 Gametraits+ in gametrait.js)
       const P = TP || RUT.PFTY_DATA || { picks: [] }, pk = P.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 6), base.rating, 98), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
       const pos = pk.pos || base.position, gk = pos === 'GK', move = (g, d) => { if (!d) return; face[g] = clamp(face[g] + d, 1, 98); if (gk) { if (sub[GK_SUB[g]] != null) sub[GK_SUB[g]] = clamp(sub[GK_SUB[g]] + d, 1, 98); } else (SUB_MAP[g] || []).forEach(s => { if (sub[s] != null) sub[s] = clamp(sub[s] + d, 1, 98); }); };
@@ -1242,7 +1278,7 @@ window.RUT = window.RUT || {};
       const EXTRA = { GK: ['Far Reach+', 'Footwork+', 'Deflector+', 'Cross Claimer+', 'Far Throw+'], CB: ['Block+', 'Slide Tackle+', 'Aerial Fortress+', 'Bruiser+', 'Jockey+', 'Long Ball Pass+'], LB: ['Jockey+', 'Whipped Pass+', 'Relentless+', 'Intercept+'], RB: ['Jockey+', 'Whipped Pass+', 'Relentless+', 'Intercept+'],
         CDM: ['Intercept+', 'Bruiser+', 'Long Ball Pass+', 'Press Proven+'], CM: ['Tiki Taka+', 'Incisive Pass+', 'Press Proven+', 'Long Ball Pass+'], CAM: ['Incisive Pass+', 'Technical+', 'Finesse Shot+', 'First Touch+'], LW: ['Trickster+', 'Technical+', 'Finesse Shot+', 'First Touch+'], RW: ['Trickster+', 'Technical+', 'Finesse Shot+', 'First Touch+'], ST: ['Power Shot+', 'Low Driven Shot+', 'Acrobatic+', 'First Touch+'] };
       for (const x of (EXTRA[pos] || EXTRA.CM)) { if (pls.filter(n => /\+$/.test(n)).length >= NP) break; if (!pls.some(n => n.replace(/\+$/, '') === x.replace(/\+$/, ''))) pls = pls.filter(n => n !== x.replace(/\+$/, '')).concat([x]); }   // v409: every PFTY card has 4 PlayStyles+
-      const card = Object.assign({}, base, { id, rating: target, position: pos, altPositions: alts, rarity: 'promo', promo, face, sub, rare: true, baseId, pickIdx: boost, pftySet: pk.set, pftyCeleb: pk.celeb || '', pftyFace: { first: pk.first, last: pk.last, nat: pk.nat, club: pk.club, sm: pk.sm, wf: pk.wf, wrs: pk.wrs, ns: pk.ns, img: pk.id }, seasonInfo: { label: P.label, why: pk.why }, playStyles: pls });
+      const card = Object.assign({}, base, { id, rating: target, position: pos, altPositions: alts, rarity: 'promo', promo, face, sub, rare: true, baseId, pickIdx: boost, potl: promo === 'potl' ? { lg: pk.lg, st: pk.st, col: pk.col } : undefined, pftySet: pk.set, pftyCeleb: pk.celeb || '', pftyFace: { first: pk.first, last: pk.last, nat: pk.nat, club: pk.club, sm: pk.sm, wf: pk.wf, wrs: pk.wrs, ns: pk.ns, img: pk.id }, seasonInfo: { label: P.label, why: pk.why }, playStyles: pls });
       card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * (TP ? 2.1 : 2.4));
       byId[id] = card; all.push(card); return card;
     }
@@ -1400,7 +1436,7 @@ window.RUT = window.RUT || {};
   const PFTY_IDS = []; try { ((RUT.PFTY_DATA || {}).picks || []).forEach((p, i) => { const c = all.find(x => !x.promo && x.id === p.id) || all.find(x => !x.promo && x.name === p.name); if (!c) { console.warn('PFTY: missing ' + p.name); PFTY_IDS.push(null); return; } PFTY_IDS.push(c.id); registerPromo(c.id, 'pfty', i + 1); }); } catch (e) { /* optional data */ }
   Object.assign(RUT.DB, { PFTY_IDS });
   // v446 (JODIO): Team of the Year Arsenal ('tafc') and PSG ('tpsg'). TEAM_IDS[promo][i] is the base id of pick i+1.
-  const TEAM_IDS = {}; try { Object.keys(RUT.TEAM_PROMO || {}).forEach(k => { const T = RUT.TEAM_PROMO[k]; TEAM_IDS[k] = T.picks.map((p, i) => { const c = all.find(x => !x.promo && x.name === p.name && x.club === T.club); if (!c) { console.warn('TOTY: missing ' + p.name); return null; } registerPromo(c.id, k, i + 1); return c.id; }); }); } catch (e) { /* optional data */ }
+  const TEAM_IDS = {}; try { Object.keys(RUT.TEAM_PROMO || {}).forEach(k => { const T = RUT.TEAM_PROMO[k]; TEAM_IDS[k] = T.picks.map((p, i) => { const c = all.find(x => !x.promo && x.name === p.name && x.club === (p.club || T.club)); if (!c) { console.warn('TOTY: missing ' + p.name); return null; } registerPromo(c.id, k, i + 1); return c.id; }); }); } catch (e) { /* optional data */ }
   Object.assign(RUT.DB, { TEAM_IDS });
   // v257: Team of the Year / Team of the Season cards exist from their release time on
   const SEASON_IDS = { toty: [], tots: [] }, seasonLive = k => { const S = window.RUT && RUT.SEASON_DATA && RUT.SEASON_DATA[k]; return !!(S && Date.parse(S.release) <= Date.now()); };

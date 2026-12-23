@@ -106,6 +106,8 @@ window.RUT = window.RUT || {};
     'Monaco': ['diag', '#ffffff', '#ffffff', '#e7192b'],
     'Lille': ['plain', null, '#20325f', '#e01e13'],
     'Rennes': ['plain', null, '#111111', '#111111'],
+    'Lens': ['sleeves', '#d5001c', '#d5001c', '#d5001c'],
+    'Galatasaray': ['halves', '#fdb515', '#a3122a', '#a3122a'],
     'Ajax': ['wideband', '#d2122e', '#ffffff', '#ffffff'],
     'Feyenoord': ['halves', '#e3001b', '#111111', '#111111'],
     'PSV': ['stripes', '#ffffff', '#111111', '#ed1c24'],

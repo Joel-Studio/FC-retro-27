@@ -2166,7 +2166,7 @@ window.RUT = window.RUT || {};
   };
   /** v448 (JODIO): a goal by a Team or Player of the Year: the floodlights go down, a spotlight finds him, flares in his colours burn all round and paper falls. */
   P.starShow = function (ctx, proj) {
-    const c = this.celebration; if (this.phase !== 'goal' || !c || !/^(tafc|tpsg|pfty)$/.test(c.p.card.promo || '')) return; const p = c.p, k = p.card.promo, t = c.st = (c.st || 0) + (this.paused ? 0 : 1 / 60), on = clamp(t * 1.6, 0, 1), C = k === 'tafc' ? ['255,48,56', '255,255,255', '255,206,84'] : k === 'tpsg' ? ['52,98,255', '226,22,48', '255,255,255'] : ['64,170,255', '255,206,84', '190,235,255'], s = proj(p.x, p.y, 1), r = Math.max(26, s.k * 3.4);
+    const c = this.celebration; if (this.phase !== 'goal' || !c || !(c.p.card.promo === 'pfty' || (RUT.TEAM_PROMO || {})[c.p.card.promo])) return; const p = c.p, k = p.card.promo, t = c.st = (c.st || 0) + (this.paused ? 0 : 1 / 60), on = clamp(t * 1.6, 0, 1), C = k === 'tafc' ? ['255,48,56', '255,255,255', '255,206,84'] : k !== 'tpsg' && k !== 'pfty' ? ((p.card.potl || {}).col || RUT.TEAM_PROMO[k].col).slice(0, 1).concat(k === 'potl' ? ['#ffffff', '#c9f4ff'] : [RUT.TEAM_PROMO[k].col[2], '#ffffff']).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join()) : k === 'tpsg' ? ['52,98,255', '226,22,48', '255,255,255'] : ['64,170,255', '255,206,84', '190,235,255'], s = proj(p.x, p.y, 1), r = Math.max(26, s.k * 3.4);
     ctx.save(); { const g = ctx.createRadialGradient(s.x, s.y, r * 0.55, s.x, s.y, r * 3.2); g.addColorStop(0, 'rgba(2,3,14,0)'); g.addColorStop(1, 'rgba(2,3,14,' + (0.62 * on).toFixed(3) + ')'); ctx.fillStyle = g; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); }
     ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const x = s.x + (i - 1) * r * 1.5 + Math.sin(t * 1.3 + i * 2) * r * 0.5, g = ctx.createLinearGradient(x, 0, s.x, s.y); g.addColorStop(0, `rgba(${C[i]},${0.26 * on})`); g.addColorStop(1, `rgba(${C[i]},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 4, -10); ctx.lineTo(x + 4, -10); ctx.lineTo(s.x + r * 0.62, s.y + s.k); ctx.lineTo(s.x - r * 0.62, s.y + s.k); ctx.fill(); }
     if (!c.run) { const ct = c.fl = (c.fl || 0) + (this.paused ? 0 : 1 / 60), lite = !!window.RUT_LITE, N = lite ? 4 : 7; for (let i = 0; i < N; i++) { const a = Math.PI * (1.02 + 0.96 * i / (N - 1)), fx = p.x + Math.cos(a) * 5.2, fy = p.y + Math.sin(a) * 3.2, col = C[i % 3], q = proj(fx, fy, 0.25), fk = 0.75 + 0.25 * Math.sin(ct * 31 + i * 5); if (q.k < 0.5 || q.k > s.k * 1.25 || Math.abs(q.x - s.x) < s.k * 1.15) continue;
@@ -2467,7 +2467,7 @@ window.RUT = window.RUT || {};
     if (this.rcvChase(p)) return;          // v166: the man a pass is played to goes for it before anything else (orders, drawn plays, set-piece runs)
     { const spx = this.sp && this.sp.plan ? this.sp : (this.spAfter && this.t < this.spAfter.until ? this.spAfter : null);          // v95: set-piece assignments (corner / free kick)
       if (spx && p !== spx.taker && !p.isGK && b.owner !== p) { const Rp = spx.plan.get(p); if (Rp && this.setPlayMove(p, Rp, spx, spx === this.spAfter)) return; } }
-    if (p._lkRun && b.owner !== p) { if (p._lkRun.until > this.t && p.cool.stun <= 0) { let x = p._lkRun.x; const ln = b.owner && b.owner.team === p.team ? this.offsideLine(p.team) : null; if (ln != null && (x - ln) * dir > -0.6) x = ln - dir * 0.6; p.sprinting = true; this.seek(p, x, p._lkRun.y, true); return; } p._lkRun = null; }      // v446: a run of a Team Connection or a Gametrait, onside until the ball is played
+    if (p._lkRun && b.owner !== p) { if (p._lkRun.until > this.t && p.cool.stun <= 0) { let x = p._lkRun.x; const ln = b.owner && b.owner.team === p.team && !p._lkRun.late ? this.offsideLine(p.team) : null; if (ln != null && (x - ln) * dir > -0.6) x = ln - dir * 0.6; p.sprinting = true; this.seek(p, x, p._lkRun.y, true); return; } p._lkRun = null; }      // v446: a run of a Team Connection or a Gametrait, onside until the ball is played
     if (p._go && p._go.until > this.t && !b.owner) { this.seek(p, p._go.x, p._go.y, true); return; }       // v105: the closest man runs to where the high ball will come down
     // knocked the ball ahead: sprint onto it
     if (p.cool.rush > 0 && !b.owner && b.last === p) { this.seek(p, b.x + b.vx * 0.25, b.y + b.vy * 0.25, true); return; }
@@ -3242,7 +3242,7 @@ window.RUT = window.RUT || {};
     // v413: first a touch, then a look up. With time on the ball he takes a beat before he plays it; pressed, or in the box, it goes first time
     const hum = this.hx && !this.ctlOf(p) && !p.isGK;
     if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.quick ? (this.n7 ? 0.6 : 0.55) : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
-    if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(hum && this.t < p._beat && nearOpp > 2.2)) {
+    if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(p._hold > this.t) && !(hum && this.t < p._beat && nearOpp > 2.2)) {
       p.cool.decide = ((0.24 - 0.15 * iq) + this.rng() * (0.15 - 0.07 * iq)) * (this.t - p.warnT < 0.7 ? 0.65 : 1) * (p.isoT > 5 ? 1.5 : 1) * this.brainR * this.thinkK[p.team] * (LA ? 0.75 : 1);   // League A moves it quicker   // smart players make decisions faster; a warning speeds him up
       // wing-play: a wide carrier in the final third whips it into the box for the target man and the poacher
       // byline: pull it back low to a team-mate arriving at the penalty spot (the best chance in the game)
@@ -3378,7 +3378,7 @@ window.RUT = window.RUT || {};
       let free = 14; for (const o of foes) { const rx = o.x + o.vx * 0.45 - p.x, ry = o.y + o.vy * 0.45 - p.y, al = rx * cx + ry * cy; if (al < -1 || al > 14) continue; if (Math.abs(rx * cy - ry * cx) < 1.5 + al * 0.13) free = Math.min(free, Math.max(0, al)); }
       for (let b = 0; b < 2; b++) { const q = add(b, ex, ey, { a, free }); q.f[11] = open(ex, ey); q.f[12] = free / 14; }
     }
-    if (p.cool.kick <= 0) {
+    if (p.cool.kick <= 0 && !(p._hold > this.t)) {
       for (const o of this.players) {
         if (o.team !== p.team || o === p) continue; const d = dist(p, o); if (d < 4 || d > 58) continue; const ahead = (o.x - p.x) * dir; if (ln != null && (o.x - ln) * dir > 0.4 && ahead > 0) continue;
         const op = open(o.x, o.y), lc = lane(o.x, o.y), fw = o.vx * dir / 8, fd = o.slot >= FC.fwdFrom ? 1 : 0, put = q => { q.f[16] = fw; q.f[17] = fd; q.f[18] = o.isGK ? 1 : 0; q.f[19] = nrm(o.card.sub.sprintSpeed); q.o = o; };
@@ -6896,6 +6896,9 @@ void main(){
   P.lkCast = function (x, a) {
     const o = x.men.filter(m => m && m !== a && m.cool.stun <= 0); if (!x.men.includes(a) || !o.length) return null; const k = x.l.kind, fin = x.men[2];
     if (k === 'swi') { const f = fin && fin !== a ? fin : o[0]; return { a, w: null, f }; }
+    if (k === 'cnt') { const f = fin && fin !== a ? fin : o[0]; return { a, w: o.find(m => m !== f) || null, f }; }
+    if (k === 'cut') return fin && fin !== a ? { a, w: o.find(m => m !== fin) || null, f: fin } : null;
+    if (k === 'drop') { const w = x.men[1]; return w && w !== a && o.includes(w) ? { a, w, f: fin && fin !== a && o.includes(fin) ? fin : a } : null; }      // v452
     if (k === 'over') { const f = fin && fin !== a ? fin : null; if (!f) return null; return { a, w: o.find(m => m !== f) || null, f }; }
     if (o.length === 1) return { a, w: o[0], f: a }; const f = o.includes(fin) ? fin : o[1]; return { a, w: o.find(m => m !== f), f };
   };
@@ -6903,8 +6906,11 @@ void main(){
   P.lkFits = function (x, c) {
     const { a, w, f } = c, d = this.teams[a.team].dir, own = d > 0 ? 0 : PITCH_W, k = (a.x - own) * d / PITCH_W, kind = x.l.kind; if (this.pressure(a) < 1 || a.isGK) return false;
     if (kind === 'tri' || kind === 'air') { if (k < 0.24 || k > 0.87 || !w) return false; const q = dist(a, w); if (q < 4.5 || q > (kind === 'air' ? 38 : 31) || (w.x - a.x) * d < -11) return false; if (kind === 'tri' && this.laneBlocked(a, w, true)) return false; if (f !== a && ((f.x - a.x) * d < -15 || dist(w, f) > 46)) return false; const ln = this.offsideLine(a.team), gl = d > 0 ? PITCH_W : 0; return ln == null || Math.abs(gl - ln) > 9; }
+    if (kind === 'drop') { const q = dist(a, w), ln = this.offsideLine(a.team), gl = d > 0 ? PITCH_W : 0; return k > 0.2 && k < 0.78 && q > 6 && q < 44 && (w.x - a.x) * d > -2 && (f === a || (f.x - a.x) * d > -12) && (ln == null || Math.abs(gl - ln) > 9); }
+    if (kind === 'cut') return k > 0.7 && k < 0.97 && Math.abs(a.y - PH2) > PITCH_H * 0.17 && dist(a, f) < 38;
+    if (kind === 'cnt') { const q = dist(a, f), ln = this.offsideLine(a.team), gl = d > 0 ? PITCH_W : 0; return this.t - this.lostAt[1 - a.team] < 3.4 && k > 0.12 && k < 0.72 && q > 9 && q < 58 && (f.x - a.x) * d > 3 && (ln == null || Math.abs(gl - ln) > 11); }
     if (kind === 'over') return k > 0.38 && k < 0.88 && Math.abs(a.y - PH2) > PITCH_H * 0.14 && dist(a, f) < 32 && (a.x - f.x) * d > -6 && (a.x - f.x) * d < 28;
-    if (kind === 'swi') { const q = dist(a, f); return k > 0.14 && k < 0.74 && q > 21 && q < 66 && (f.x - a.x) * d > 4 && this.pressure(f) > 1.6; }
+    if (kind === 'swi') { const q = dist(a, f); return k > 0.14 && k < 0.74 && q > 21 && q < 66 && (f.x - a.x) * d > (this.hx >= 22 ? -3 : 4) && this.pressure(f) > 1.6; }
     return false;
   };
   P.lkTick = function () {
@@ -6918,11 +6924,12 @@ void main(){
       if (car && car.team !== ti) {      // without the ball: the hunt and the last line
         this.lkR[ti] = null; if (this.t < this.lkD[ti] || car.isGK) continue; const k = (car.x - own) * d / PITCH_W;
         const pr = this.t - this.lostAt[ti] < 0.7 && this.lk[ti].find(x => x.l.kind === 'press' && x.men.filter(m => m && dist(m, car) < 24).length >= 2); if (pr) { this.lkD[ti] = this.t + 16; this.lkS[ti] = { x: pr, kind: 'press', t0: this.t, step: 0, car }; this.lkShow(ti, pr, pr.men); continue; }
+        const D0 = p => (p.x - own) * d, tp = k > 0.28 && k < 0.62 && this.lk[ti].find(x => x.l.kind === 'trap'); if (tp && tp.men.filter(m => m && D0(m) < D0(car) - 3).length >= 2) { const back = Math.min(...this.players.filter(p => p.team === ti && !p.isGK && !p.dummy).map(D0)); const rn = this.players.filter(p => p.team !== ti && p !== car && !p.isGK && !p.dummy && D0(p) < back + 11 && D0(p) > back - 1.5).sort((p, q) => D0(p) - D0(q))[0]; if (rn) { this.lkD[ti] = this.t + 20; this.lkS[ti] = { x: tp, kind: 'trap', t0: this.t, step: 0, rn }; if (!this.ctlOf(rn)) rn._lkRun = { x: clamp(rn.x - d * 3, 3, PITCH_W - 3), y: rn.y, until: this.t + 1.9, late: 1 }; tp.men.forEach(m => { if (m) m._lkD = this.t + 3; }); this.lkShow(ti, tp, tp.men); continue; } }      // v452: a runner waits on the line
         const gt = k < 0.27 && Math.abs(car.y - PH2) < 24 && this.lk[ti].find(x => x.l.kind === 'gate'); if (gt) { this.lkD[ti] = this.t + 34; this.lkS[ti] = { x: gt, kind: 'gate', t0: this.t, step: 0 }; gt.men.forEach(m => { if (m) m._lkD = this.t + 4.5; }); this.lkShow(ti, gt, gt.men); }
         continue;
       }
       if (!car || this.t < this.lkNext[ti] || car.isGK) { this.lkR[ti] = null; continue; }
-      let best = null; for (const x of this.lk[ti]) { if (x.l.kind === 'cor' || x.l.kind === 'press' || x.l.kind === 'gate') continue; const c = this.lkCast(x, car); if (c && this.lkFits(x, c) && (!best || x.n > best.x.n || x.n === best.x.n && x.l.k !== this._lkLast && best.x.l.k === this._lkLast)) best = { x, c }; }
+      let best = null; for (const x of this.lk[ti]) { if (x.l.kind === 'cor' || x.l.kind === 'press' || x.l.kind === 'gate' || x.l.kind === 'trap') continue; const c = this.lkCast(x, car); if (c && this.lkFits(x, c) && (!best || x.n > best.x.n || x.n === best.x.n && x.l.k !== this._lkLast && best.x.l.k === this._lkLast)) best = { x, c }; }
       if (best) best.t = this.t; else { const o = this.lkR[ti]; if (o && this.ctlOf(car) && o.c.a === car && this.t - o.t < (this.hx >= 20 ? 1.4 : 0.8) && (!o.c.w || o.c.w.cool.stun <= 0)) best = o; }      // the hint stays up a moment, so there is time to press
       this.lkR[ti] = best; if (best && !this.ctlOf(car) && this.t - (b.gotT || 0) > 0.25) this.lkBegin(ti, best);      // the computer plays it at once, you play it with PASS
     }
@@ -6950,6 +6957,9 @@ void main(){
     const { x, c } = R, k = x.l.kind, d = this.teams[ti].dir, gx = d > 0 ? PITCH_W : 0; this.lkR[ti] = null; this.lkNext[ti] = this.t + (x.n === 3 ? 13 : 17); this._lkLast = x.l.k; const S = this.lkS[ti] = { x, c, kind: k, step: 1, t0: this.t, ts: this.t };
     this.lkShow(ti, x, [c.a, c.w, c.f]); const ln = this.offsideLine(ti), far = ln == null ? c.f.x + d * 16 : ln + d * 9; c.f._lkSp = this.t + 4;
     if (k === 'tri' || k === 'air') { c.f._lkRun = { x: clamp(far, 6, PITCH_W - 6), y: clamp(c.f.y + (PH2 - c.f.y) * 0.45, 5, PITCH_H - 5), until: this.t + 3 }; this.pass(c.a, c.w, false, k === 'air' ? { lob: true, power: 0.6, _lk: 1 } : { power: 0.4, _lk: 1 }); this.ball.sure = true; this.ball._sureT = 0; }
+    else if (k === 'drop') { const q = dist(c.a, c.w) || 1, s = Math.min(q, 11) / q; c.w._lkRun = { x: c.a.x + (c.w.x - c.a.x) * s, y: c.a.y + (c.w.y - c.a.y) * s, until: this.t + 1.6 }; c.w._lkSp = this.t + 1.6; c.f._lkRun = { x: clamp(far, 6, PITCH_W - 6), y: clamp(c.f.y + (PH2 - c.f.y) * 0.4, 5, PITCH_H - 5), until: this.t + 4 }; }
+    else if (k === 'cut') { const sd = Math.sign(c.a.y - PH2) || 1; S.at = { x: gx - d * 11.5, y: PH2 + sd * 1.5 }; c.f._lkRun = { x: S.at.x, y: S.at.y, until: this.t + 2.4 }; if (c.w) c.w._lkRun = { x: gx - d * 5.5, y: PH2 - sd * 3.5, until: this.t + 2.4 }; }
+    else if (k === 'cnt') { [c.a, c.w, c.f].forEach(m => { if (m) { m._burst = this.t + 2.2; m._burstK = 1.08; } }); if (c.w) c.w._lkRun = { x: clamp(far - d * 8, 6, PITCH_W - 6), y: clamp(PH2 * 2 - c.f.y, 6, PITCH_H - 6), until: this.t + 3 }; this.pass(c.a, c.f, true, { power: 0.8, _lk: 1 }); this.ball.sure = true; this.ball._sureT = 0; }
     else if (k === 'over') { const sd = Math.sign(c.a.y - PH2) || 1; c.f._lkRun = { x: clamp(c.a.x + d * 15, 5, PITCH_W - 5), y: PH2 + sd * (PH2 - 4.5), until: this.t + 2.6 }; if (c.w) c.w._lkRun = { x: gx - d * 10, y: PH2 - sd * 2, until: this.t + 5 }; }
     else if (k === 'swi') { c.f._lkRun = { x: clamp(c.f.x + d * 16, 6, PITCH_W - 6), y: clamp(c.f.y + (PH2 - c.f.y) * 0.12, 4, PITCH_H - 4), until: this.t + 4 }; if (c.w) c.w._lkRun = { x: gx - d * 14, y: PH2, until: this.t + 4 }; this.pass(c.a, c.f, false, { lob: true, power: 0.85, _lk: 1 }); this.ball.sure = true; this.ball._sureT = 0; }
   };
@@ -6957,6 +6967,10 @@ void main(){
     const b = this.ball, c = S.c, d = this.teams[ti].dir, gx = d > 0 ? PITCH_W : 0, end = () => { this.lkS[ti] = null; if (c) [c.a, c.w, c.f].forEach(m => { if (m) m._lkRun = null; }); };
     if (S.kind === 'press') { const o = b.owner; if (this.t - S.t0 > 4 || o && o.team === ti) { S.x.men.forEach(m => { if (m) m._lkRun = null; }); this.lkS[ti] = null; if (o && o.team === ti && !this.headless) this.say('WON IT BACK!'); return; }
       if (o && !o.isGK) S.x.men.forEach((m, i) => { if (!m || this.ctlOf(m)) return; m._lkSp = this.t + 0.4; m._lkRun = { x: o.x + o.vx * 0.25 + (i - 1) * 0.9, y: o.y + o.vy * 0.25 + (i - 1) * 0.7, until: this.t + 0.25 }; if (dist(m, o) < 1.7 && m.cool.tackle <= 0) this.tackle(m, false); }); return; }
+    if (S.kind === 'trap') { const o = b.owner, own = d > 0 ? 0 : PITCH_W, bx = (b.x - own) * d, stop = () => { this.players.forEach(m => { if (m.team === ti && m._lkTr) { m._lkRun = null; m._lkTr = 0; } }); this.lkS[ti] = null; };
+      if (this.t - S.t0 > 3 || o && o.team === ti || bx < PITCH_W * 0.24 || S.step && !o && this.t - S.ts > 0.6) { stop(); return; }
+      if (!S.step && this.t - S.t0 > 1.1 && o && o !== S.rn && !this.ctlOf(o) && !o.isGK) { S.step = 1; S.ts = this.t; const ln = this.offsideLine(1 - ti); if (ln != null && (S.rn.x - ln) * -d > 0.3 && this.rng() < (S.x.n === 3 ? 0.75 : 0.5)) this.pass(o, S.rn, true, { power: 0.7, _lk: 1 }); }      // he sends his runner a moment too late
+      const L = clamp(bx - 6.5, PITCH_W * 0.2, PITCH_W * 0.5); this.players.forEach(m => { if (m.team !== ti || m.isGK || m.dummy || this.ctlOf(m) || m.cool.stun > 0) return; if ((m.x - own) * d < L - 0.4) { m._lkSp = this.t + 0.3; m._lkTr = 1; m._lkRun = { x: own + d * L, y: m.y, until: this.t + 0.25 }; } }); return; }
     if (S.kind === 'gate') { const o = b.owner; if (this.t - S.t0 > 4.5 || o && o.team === ti || !o && b.last && b.last.team === ti && !b.shot) { S.x.men.forEach(m => { if (m) m._lkRun = null; }); this.lkS[ti] = null; return; }
       const own = d > 0 ? 0 : PITCH_W; if (o && o.team !== ti) S.x.men.filter(m => m && !m.isGK && !this.ctlOf(m)).forEach((m, i) => { const w = 0.16 + 0.12 * i; m._lkSp = this.t + 0.4; m._lkRun = { x: o.x + (own - o.x) * w, y: o.y + (PH2 - o.y) * w, until: this.t + 0.25 }; }); return; }
     if (b.owner && b.owner.team !== ti || this.t - S.ts > 4.2) { end(); return; }
@@ -6966,9 +6980,19 @@ void main(){
       if (S.step === 1 && b.owner === c.w) { S.step = 2; S.ts = this.t; const w = c.w, f = c.f; w.cool.kick = 0; if (dist(w, f) < 5 && this.pressure(w) > 3) { end(); return; } this.pass(w, f, true, { power: 0.75, _lk: 1 }); b.sure = true; b._sureT = 0; f._lkRun = null; return; }
       if (S.step === 2 && b.owner === c.f) { done(c.f); return; } if (b.owner && b.owner !== c.a && b.owner !== c.w && b.owner !== c.f) end(); return;
     }
-    if (S.kind === 'swi') { if (b.owner === c.f) done(c.f); else if (b.owner && b.owner !== c.a) end(); return; }
+    if (S.kind === 'drop') {
+      if (S.step === 1 && b.owner === c.w) { S.step = 2; S.ts = this.t; }
+      if (S.step === 1) { if (b.owner && b.owner !== c.a) { end(); return; } if (b.owner === c.a && !this.ctlOf(c.a)) c.a._hold = this.t + 0.06; if (b.owner === c.a && (dist(c.a, c.w) < 17 || this.t - S.t0 > 0.6)) { S.step = 2; S.ts = this.t; c.w._lkRun = null; c.a.cool.kick = 0; this.pass(c.a, c.w, false, { power: 0.45, _lk: 1 }); b.sure = true; b._sureT = 0; } return; }
+      if (S.step === 2) { if (b.owner === c.w) { S.step = 3; S.ts = this.t; c.w.cool.kick = 0; this.pass(c.w, c.f, true, { power: 0.8, _lk: 1 }); b.sure = true; b._sureT = 0; c.f._lkRun = null; } else if (b.owner && b.owner !== c.a) end(); return; }
+      if (b.owner === c.f) done(c.f); else if (b.owner && b.owner !== c.w) end(); return;
+    }
+    if (S.kind === 'cut') {
+      if (S.step === 1) { if (b.owner && b.owner !== c.a) { end(); return; } if (b.owner === c.a && !this.ctlOf(c.a)) c.a._hold = this.t + 0.06; if (b.owner === c.a && (Math.hypot(c.f.x - S.at.x, c.f.y - S.at.y) < 3 || this.t - S.t0 > 1)) { S.step = 2; S.ts = this.t; c.a.cool.kick = 0; this.pass(c.a, c.f, false, { power: 0.62, _lk: 1 }); b.sure = true; b._sureT = 0; } return; }
+      if (b.owner === c.f) done(c.f); else if (b.owner && b.owner !== c.a) end(); return;
+    }
+    if (S.kind === 'swi' || S.kind === 'cnt') { if (b.owner === c.f) done(c.f); else if (b.owner && b.owner !== c.a) end(); return; }
     if (S.kind === 'over') {
-      if (S.step === 1) { if (b.owner && b.owner !== c.a) { end(); return; } if (b.owner === c.a && ((c.f.x - c.a.x) * d > 1.5 || this.t - S.t0 > 1.15)) { S.step = 2; S.ts = this.t; c.f._lkRun = null; this.pass(c.a, c.f, true, { power: 0.6, _lk: 1 }); b.sure = true; b._sureT = 0; } return; }
+      if (S.step === 1) { if (b.owner && b.owner !== c.a) { end(); return; } if (this.hx >= 22) { if (b.owner === c.a && !this.ctlOf(c.a)) c.a._hold = this.t + 0.06; } if (b.owner === c.a && ((c.f.x - c.a.x) * d > 1.5 || this.t - S.t0 > 1.15)) { S.step = 2; S.ts = this.t; c.f._lkRun = null; if (this.hx >= 22) c.a.cool.kick = 0; this.pass(c.a, c.f, true, { power: 0.6, _lk: 1 }); b.sure = true; b._sureT = 0; } return; }
       if (S.step === 2) { if (b.owner === c.f) { const T = c.w && Math.abs(c.w.x - gx) < 24 ? c.w : null; if (!T) { done(c.f); return; } if (Math.abs(c.f.x - gx) > 34 && this.t - S.ts < 3) { S.go = 1; c.f._burst = this.t + 0.3; c.f._burstK = 1.15; return; } const sd = Math.sign(c.f.y - PH2) || 1, x = clamp(c.f.x + d * 1, Math.min(gx - d * 8, gx - d * 11), Math.max(gx - d * 8, gx - d * 11)), y = PH2 - sd * 1.5; S.step = 3; S.ts = this.t; T._lkRun = { x, y, until: this.t + 2 }; this.pass(c.f, T, false, { lob: true, power: 0.8, at: { x, y }, whip: 1, _lk: 1 }); b.passTo = { p: T, x, y, hv: true }; b.sure = true; b._sureT = 0; T._lkHd = this.t + 3; T._lkB = this.t + 3; } else if (b.owner && b.owner !== c.a) end(); return; }
       if (S.step === 3 && (b.shot || b.owner)) { this.lkOk = this.lkOk || [0, 0]; if (b.shot) this.lkOk[ti]++; this.lkS[ti] = null; }
     }
