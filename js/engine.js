@@ -878,8 +878,11 @@ window.RUT = window.RUT || {};
     player.contact = { kind, time: this.t, tick: this.tk, yaw: Math.atan2(Number.isFinite(x) ? x : player.fx, Number.isFinite(y) ? y : player.fy) };
   };
 
+  /** v468 (JODIO): a keeper who has the ball never slides or steps behind his own goal line with it (his throw from there counted as a goal). */
+  P.gkLine = function (g) { const d = this.teams[g.team].dir, x0 = d > 0 ? 0 : PITCH_W, b = this.ball, m = 1.1; if (Math.abs(g.y - PH2) > GOAL_HALF + 1.5) return; if ((g.x - x0) * d < m) { g.x = x0 + m * d; if (g.vx * d < 0) g.vx = 0; } if ((b.x - x0) * d < 0.6) b.x = x0 + 0.6 * d; };
   P.giveBall = function (p) {
     const b = this.ball; if (b.owner && p.team !== b.owner.team && this.gkSafe(b.owner)) return;
+    if (p.isGK && this.hx >= 28) this.gkLine(p);
     const incoming = Math.hypot(b.vx - p.vx, b.vy - p.vy);
     const approach = incoming > 0.1 ? Math.abs((b.vx - p.vx) * p.fy - (b.vy - p.vy) * p.fx) / incoming : 0;
     const pressure = this.players.some(other => other.team !== p.team && Math.hypot(other.x - p.x, other.y - p.y) < 2);
@@ -4163,7 +4166,7 @@ window.RUT = window.RUT || {};
   P.updateBall = function (dt) {
     const b = this.ball;
     if (b.noPickT > 0) { b.noPickT -= dt; if (b.noPickT <= 0) b.noPick = null; }
-    if (b.owner) { this.stickBall(dt); return; }
+    if (b.owner) { const g8 = this.hx >= 28 && b.owner.isGK && this.phase === 'play' ? b.owner : null; if (g8) this.gkLine(g8); this.stickBall(dt); if (g8) this.gkLine(g8); return; }
     dt *= this.bk;      // v463 (JODIO): a free ball flies the same path, half as fast again
     // sidespin bends the flight path (Magnus force perpendicular to the velocity: it rotates the heading at a rate set by the spin,
     // so a curler swerves more late in its flight as drag slows it); a rolling ball is barely deflected. It bleeds off with time and a heavier air.
@@ -4468,11 +4471,12 @@ window.RUT = window.RUT || {};
     const diving = gk.dive && gk.dive.t > gk.dive.react, weak = this.gkWeak(gk);
     const reach = (this.ctls[gk.team] ? 0.5 : 0) + (this.tac[b.shot.team].gb > 1 && !this.ctlOf(b.shot.by) ? 1.3 : 0) - 0.4 * weak + (gk.tr.has('stk') ? 0.25 : 0) + 1.5 + 1.5 * nrm(s.gkDiving) + 0.55 * (gk.pf['Far Reach'] || 0) + (diving ? (1.0 + 0.8 * nrm(s.gkDiving)) * 1.3 : 0) + (b.shot && b.shot.fk ? 1.8 : 0) + (diving && b.z > 1.6 ? 0.6 : 0) + (clamp(((s.gkDiving || 0) + (s.gkReflexes || 0) + (s.gkPositioning || 0) + (s.gkHandling || 0)) / 4 - 89, 0, 10) / 10) * (0.8 + (diving ? 0.5 : 0));   // v251: a 90+ keeper reaches further and higher. v220 (JODIO): a high dive stretches further up into the top corners. v207: a free kick, set on his line: a fuller stretch. a full-stretch dive adds a body length
     const sh0 = b.shot.by.card, shoK = Math.max(sh0.face && sh0.face.sho || 0, sh0.sub.finishing || 0), k70 = gk.card.rating >= 92 && shoK >= gk.card.rating + 2;   // v286 (JODIO): a 92+ keeper against a shooter 2+ above him saves 70% and concedes 30%, vs anyone, under any rule
-    if (dist(gk, b) > Math.max(1.0, reach * SAVE_CONTACT) + (k70 ? 3 : 0) || b.z > GOAL_H + 0.4 + (k70 ? 0.9 : 0.5 * clamp(((s.gkDiving || 0) + (s.gkReflexes || 0)) / 2 - 89, 0, 10) / 10)) return;
+    const gl9 = this.teams[gk.team].dir > 0 ? 0 : PITCH_W, f9 = b.shot.far9 && Math.abs(b.x - gl9) < 1.8 && dist(gk, b) < 7 && b.z < GOAL_H && Math.abs(b.y - PH2) < GOAL_HALF;      // v468: he gets there
+    if (!f9 && (dist(gk, b) > Math.max(1.0, reach * SAVE_CONTACT) + (k70 ? 3 : 0) || b.z > GOAL_H + 0.4 + (k70 ? 0.9 : 0.5 * clamp(((s.gkDiving || 0) + (s.gkReflexes || 0)) / 2 - 89, 0, 10) / 10))) return;
     const reactionReady = !gk.dive || gk.dive.t >= gk.dive.react;
     const contactReach = (diving ? 1.55 : 0.9) + 0.35 * nrm(s.gkDiving);
     const contactHeight = diving ? 2.6 : 2.05;
-    if (!reactionReady || dist(gk, b) > contactReach || b.z > contactHeight) return;
+    if (!f9 && (!reactionReady || dist(gk, b) > contactReach || b.z > contactHeight)) return;
     this.contactEvent(gk, 'save', b.x - gk.x, b.y - gk.y);
     b.shot.saveChecked = true;
     const sp = len(b.vx, b.vy);
@@ -4528,13 +4532,14 @@ window.RUT = window.RUT || {};
     this.stats.onTarget[b.shot.team]++;
     this.ev('sot', b.shot.by, { team: b.shot.team });
     if (this._so && this._so.fk) p = clamp(0.84 - 0.16 * Math.abs(b.y - PH2 - this._so.gy) + 0.3 * (nrm(s.gkReflexes) - 0.7), 0.08, 0.9);      // v426: a free-kick shootout is about placing it away from where the keeper stands
+    if (b.shot.far9) p = 1;      // v468
     const saved = this.rng() < p; if (!saved) b.shot.beat = true;
 
     if (saved) {
       this.ev('save', gk, { by: b.shot.by });
       this.psIconAny(gk, [shooterDist < 14 && 'Footwork', shooterDist < 14 && '1v1 Close Down', b.z > 1.8 && 'Cross Claimer', 'Far Reach', 'Deflector'], 1.4);   // v166
       const catchP = (0.15 + 0.75 * nrm(s.gkHandling)) * clamp((30 - sp) / 12, 0, 1) * (rr < 0.55 ? 1 : 0.35) * (b.z > 2 ? 0.5 : 1);
-      if (this.rng() < catchP) { this.giveBall(gk); this.say('SAFE HANDS!'); }
+      if (b.shot.far9 || this.rng() < catchP) { if (b.shot.far9) { const l9 = this.teams[gk.team].dir > 0 ? 1 : -1, x9 = l9 > 0 ? 0 : PITCH_W; if ((gk.x - x9) * l9 < 1.2) gk.x = x9 + 1.2 * l9; if (Math.abs(b.y - gk.y) > 1.2) gk.y = b.y - Math.sign(b.y - gk.y) * 1.2; b.x = gk.x; } this.giveBall(gk); this.say('SAFE HANDS!'); }
       else if (this.hx >= 10 && this.rng() < 0.55 + 0.15 * nrm(s.gkHandling)) {      // v430 (JODIO): far more saves go behind for a corner
         this.turnBehind(gk.team, b.y - gk.y, true); b.last = gk; b.noPick = gk; b.noPickT = 0.6; b.trailType = null; this.say('FINGERTIP SAVE ' + gk.name + '!');
         this.fx({ type: 'text', x: gk.x, y: gk.y - 2, text: 'FINGERTIPS!', color: '#80ff80', life: 0.8 });
@@ -7457,7 +7462,7 @@ void main(){
   /* v467 (JODIO): every shot of a Champions League club goes on target. Whatever the strike was, a ball that would miss is put just inside the post, or under the bar. */
   const shoot0 = P.shoot;
   P.shoot = function (p) {
-    const out = shoot0.apply(this, arguments), b = this.ball;
+    const out = shoot0.apply(this, arguments), b = this.ball; if (this.hx >= 28 && b.shot && b.shot.by === p && !b.owner && !b.shot.l9) { b.shot.l9 = 1; b.shot.far9 = !this.penaltyKick && !b.shot.fk && !(this.sp && this.sp.taker === p) && this.rng() < 1 - (this.inBox(p, 1 - p.team) ? 1 : 0.55) * (b.trailType === 'finesse' || b.shot.type === 'finesse' ? 0.7 : 1); }
     if (this.uclT[p.team] && !this.ctlOf(p) && b.shot && b.shot.by === p && !b.owner && !this.penaltyKick && !b.shot.on9) {
       b.shot.on9 = 1; const dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dx = (gx - b.x) * dir; if (dx < 0.4) return out;
       const fly = (vx, vy, vz, sp, ts) => { let x = b.x, y = b.y, z = Math.max(0, b.z), t = 0; const h = 0.01, mg = this.ballM.magnus, dg = this.ballM.drag; while ((gx - x) * dir > 0 && t < 5) { const air = z > 0 || vz > 0; if (sp) { const a = sp * mg * (air ? 1 : 0.3) * h, c = Math.cos(a), n = Math.sin(a), q = vx * c - vy * n; vy = vx * n + vy * c; vx = q; sp *= 1 - 0.5 * h; }
@@ -7467,6 +7472,11 @@ void main(){
         const sp = Math.max(17, Math.sqrt(b.vx * b.vx + b.vy * b.vy)), ty = PH2 + clamp(f.ok ? f.y - PH2 : 0, -L, L); b.spin = 0; b.tspin = 0; b.shot.kn = null; b.shot.curl = 0; b.shot.aimY = ty; const a = Math.atan2(ty - b.y, gx - b.x); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.vz = Math.max(0.5, b.vz);
         for (let k = 0; k < 14; k++) { f = fly(b.vx, b.vy, b.vz, 0, 0); if (f.z > top) b.vz = b.vz * 0.86 - 0.12; else break; }
       }
+    }
+    // v468 (JODIO): shots from outside the box (open play) go in about 57% less, measured with the keeper's line fix: 45% of them flies within the keeper's reach and he holds it. Finesse shots, from anywhere, go in 30% less on top of that
+    if (b.shot && b.shot.by === p && b.shot.far9 && !b.shot.f9 && !b.owner) {
+      b.shot.f9 = 1; const gk = this.players.find(q => q.isGK && q.team !== p.team), gx = this.teams[p.team].dir > 0 ? PITCH_W : 0;
+      if (gk) { const v = Math.hypot(b.vx, b.vy), L = GOAL_HALF - 0.5, sd = Math.sign(b.y + b.vy * (gx - b.x) / (b.vx || 1) - gk.y) || 1, ty = clamp(gk.y + sd * (0.7 + 0.7 * this.rng()), PH2 - L, PH2 + L), c = this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx); if (c != null && Math.abs(c - PH2) < GOAL_HALF) { let k = c; for (let i = 0; i < 4 && k != null; i++) { const a = Math.atan2(b.vy, b.vx) + (ty - k) / (gx - b.x) * 0.9; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; k = this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx); } b.shot.aimY = ty; } }
     }
     return out;
   };
