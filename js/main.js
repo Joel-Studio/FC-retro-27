@@ -2015,6 +2015,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [436, '22 Dec 2026', ['<b>New match animations:</b> first touches with the foot, thigh and chest, hard stops, shoulder battles, runners who raise an arm for the ball and real two-handed throw-ins.', '<b>More feeling:</b> hands on the head after a near miss, team-mates clapping, a beaten keeper on his knees, and winners and losers at the final whistle.']],
     [435, '22 Dec 2026', ['<b>Win the Champions League and lift the trophy:</b> a full 3D ceremony with your own team, your captain, confetti, flames and fireworks.', '<b>Aim the long ball:</b> hold LONG BALL and move the landing spot with W A S D, the joystick or the cursor, then let go. A quick tap still finds the marked player.']],
     [434, '22 Dec 2026', ['<b>Champions League:</b> win the trophy for 20,000,000 coins. Every round is longer, pays more (1M to 3M a win) and has a stronger, smarter opponent.', '<b>Champions finals:</b> longer matches, 1,000,000 coins a win and up to 8,000,000 at the end.', '<b>Passes:</b> the player your pass will go to is always marked, and the ball goes to him. Fewer passes are cut out.', '<b>Twice the luck in every pack.</b> The new odds are on the packs.', '<b>Penalties:</b> your keeper now dives to the side you pick.']],
     [433, '22 Dec 2026', ['<b>Free PFTY pack every 30 minutes, even when you are not playing.</b> The clock keeps running with the game closed. Come back within a day and every pack is waiting (up to 48 at a time).']],
@@ -2432,7 +2433,7 @@ bringClub(t); }, true);
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
         { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
         if (RUT.Minds && m.minds && !o.online && !o.training && !o.duel && !o.shootout) [o.home, o.away].forEach((t, i) => { if (!humans.includes(i)) RUT.Minds.learn(t, m.minds[i].adapt); });   // v416: the computer's club remembers what worked against you
-        if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); if (!o.shootout) playsLive(m); res.human = humans.length > 0; setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 1800); },
+        if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); if (!o.shootout) playsLive(m); res.human = humans.length > 0; setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 3000); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
     const m = new Engine.Match(mcfg); if (humans.length && !o.online && !o.training && !o.duel) m.tempo = o.rush ? RUSH_TEMPO : TEMPO;   // v418 (JODIO): normal matches smooth rather than fast, Rush fast rather than smooth
