@@ -195,7 +195,7 @@
   const SET = Object.assign({ net: 'online', lang: 'en', assist: 'semi', surface: 'dry', ballModel: 'match', gfx: null, camera: null, touch: 'auto' }, (function () { try { return JSON.parse(localStorage.getItem(SETKEY) || '{}') || {}; } catch (e) { return {}; } })());
   const saveSet = () => { try { localStorage.setItem(SETKEY, JSON.stringify(Object.assign({}, SET, { difficulty: App.difficulty, halfSeconds: App.halfSeconds, style: App.style, oppStyle: App.oppStyle, knockout: !!App.knockout, pitch: App.pitch }))); } catch (e) { /* storage blocked */ } };
   (function loadApp() { let o = {}; try { o = JSON.parse(localStorage.getItem(SETKEY) || '{}') || {}; } catch (e) { /* ignore */ }
-    ['difficulty', 'halfSeconds', 'style', 'oppStyle', 'knockout', 'pitch'].forEach(k => { if (o[k] != null) App[k] = o[k]; }); if (SET.camera) App.camMode = SET.camera; })();
+    ['difficulty', 'halfSeconds', 'style', 'oppStyle', 'knockout', 'pitch'].forEach(k => { if (o[k] != null) App[k] = o[k]; }); if (/^(wide|close|low|end)$/.test(SET.camera)) SET.camera = 'tv'; if (/^(wide|close|low|end)$/.test(App.camMode)) App.camMode = 'tv'; if (SET.camera) App.camMode = SET.camera; })();
   /** On-screen touch controls: always, never, or (auto) when the main pointer is a finger. */
   const touchOn = () => SET.touch === 'on' || (SET.touch !== 'off' && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600));      // v431: a phone always gets the buttons
   const physCfg = () => ({ surface: SET.surface, ballModel: SET.ballModel, assist: SET.assist });
@@ -449,7 +449,7 @@ bringClub(t); }, true);
         <label>Graphics</label>
         ${opt('gfx', '3d', [['3d', 'Full 3D (WebGL)'], ['ultra', 'Ultra 1440p'], ['high', 'High'], ['med', 'Medium'], ['low', 'Low'], ['potato', 'Potato'], ['auto', 'Auto']])}
         <label>Camera</label>
-        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['dyn', 'Dynamic', 'moves in near goal'], ['fc', 'FC27'], ['stadium', 'Stadium', 'high, sees most of the pitch'], ['wide', 'Wide'], ['low', 'Touchline', 'low, close to the grass'], ['close', 'Close'], ['end', 'End to end', 'behind your team']])}
+        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['dyn', 'Dynamic', 'moves in near goal'], ['fc', 'FC27'], ['stadium', 'Stadium', 'high, sees most of the pitch']])}
         <label>Mobile mode (touch controls)</label>
         ${opt('touch', SET.touch || 'auto', [['auto', 'Auto', 'phones and tablets'], ['on', 'Mobile mode ON', 'stick + buttons, any device'], ['off', 'Off', 'keyboard or gamepad']])}</div>
       <div class="px"><h3>Save</h3>
@@ -718,7 +718,7 @@ bringClub(t); }, true);
         <div class="row" style="margin-left:auto"><label class="dim" for="sq-form" style="font-size:11px">Formation</label> <select id="sq-form">${Engine.F7.map(k => `<option value="${k}" ${fk === k ? 'selected' : ''}>${esc(State.FORMS[k].name)}</option>`).join('')}</select>
           <button class="btn y sm" data-act="squad-auto">Auto-build best 7</button><button class="btn sm" data-act="squad-clear">Clear</button></div></div>
       <div class="fut-main"><div class="fut-stage">${pitchHTML(slots, 'squad-slot')}<div class="fut-form">${esc(State.FORMS[fk].name)}</div></div>
-        <div class="fut-side"><h3>Squad stats</h3>${['pac', 'sho', 'pas', 'dri', 'def', 'phy'].map(k => statBar(k.toUpperCase(), avg(k))).join('')}
+        <div class="fut-side">${(h => h ? `<h3>Special cards <span class="dim" style="font-size:10px">max ${CAP_N} of a type</span></h3>${h}` : '')(capHTML(cards))}<h3>Squad stats</h3>${['pac', 'sho', 'pas', 'dri', 'def', 'phy'].map(k => statBar(k.toUpperCase(), avg(k))).join('')}
           <h3 class="mt">PlayStyles+ in XI</h3><div>${Object.keys(pss).map(p => `<span class="pill ps${/\+$/.test(p) ? '' : ' silver'}" title="${esc(PS_DESC[p] || PS_DESC[p.replace(/\+$/, '') + '+'] || '')}">${esc(PS_ICON[p] || PS_ICON[p.replace(/\+$/, '') + '+'] || '')} ${esc(p)} ×${pss[p]}</span>`).join('') || '<span class="dim">None yet</span>'}</div>
           ${lkSquad(cards)}<p class="dim" style="font-size:10px;margin-top:10px">Tap a card to swap the player. Chem: club 2/3/4, nation 2/3/5, league 2/4/5 in-position players give 1/2/3 points (max 3 each). Out-of-position players get 0.</p></div></div>
       <div class="fut-bench">${benchHTML()}</div></div>`;
@@ -786,18 +786,38 @@ bringClub(t); }, true);
       rows, act: mode + '-pick', slot: slotIdx, pos, extra: mode === 'sbc' ? c => c.position + ' · ' + fmt(c.value) : c => c.position + ' · ' + c.rating });
   }
 
+  /* v455 (JODIO): at most 3 cards of one special type in the team that plays. Team of the Year counts Arsenal and Paris together, every other type counts by itself. 5M coins lifts the limit of one type for good. */
+  const CAP_N = 3, CAP_FEE = 5000000, CAP_NAME = { toty: 'Team of the Year', potl: 'Player of the League', pfty: 'Player of the Year', tots: 'Team of the Season', bdor: "Ballon d'Or", award: 'Award winner', lpotw: 'Player of the Week', lpotm: 'Player of the Month', clpromo: 'Champions League', nlstar: 'Nations League', fstar: 'Future Star', icon: 'Icon', hero: 'Hero' };
+  const capOf = c => { if (!c) return ''; let k = c.promo || (c.award ? 'award' : c.bdorRank ? 'bdor' : ''); if (!k && c.id) { const d = DB.get(c.id); k = d && d.promo || ''; } const T = TPR[k]; return T && !T.league ? 'toty' : k; };
+  const capName = k => CAP_NAME[k] || (TPR[k] ? 'Team of the League · ' + (TPR[k].short === 'PARIS' ? 'PSG' : TPR[k].short || k) : String(k).toUpperCase());
+  const capFree = k => !!(D().capOk && D().capOk[k]);
+  function capCount(cards) { const n = {}; cards.forEach(c => { const k = capOf(c); if (k) n[k] = (n[k] || 0) + 1; }); return n; }
+  const capOver = cards => { const n = capCount(cards); return Object.keys(n).filter(k => n[k] > CAP_N && !capFree(k)).map(k => ({ k, n: n[k] })); };
+  /** Calls go() when the team may play; otherwise explains the limit and offers the 15M fee. */
+  function capCheck(cards, go) {
+    const over = capOver(cards); if (!over.length) { go(); return true; }
+    const x = over[0], can = D().coins >= CAP_FEE;
+    modal(`<h2>Too many ${esc(capName(x.k))} cards</h2><p>You have <b class="gold">${x.n}</b> of them in this team. The limit is <b>${CAP_N}</b> playing at the same time.</p>
+      <p class="dim">Take ${x.n - CAP_N} out, or pay ${fmt(CAP_FEE)} coins once and play with as many ${esc(capName(x.k))} cards as you like from now on.</p>
+      <div class="row mt"><button class="btn y" id="cap-pay" ${can ? '' : 'disabled'}>Pay ${fmt(CAP_FEE)}</button><button class="btn" id="cap-team">Change my team</button></div>${can ? '' : `<p class="bad">You need ${fmt(CAP_FEE - D().coins)} more coins.</p>`}`);
+    $('#cap-pay').onclick = () => { if (D().coins < CAP_FEE) return; State.addCoins(-CAP_FEE, 'No limit for ' + capName(x.k) + ' cards'); (D().capOk || (D().capOk = {}))[x.k] = 1; State.save(); updateHeader(); closeModal(); toast(capName(x.k) + ': no limit any more', 'good'); capCheck(cards, go); };
+    $('#cap-team').onclick = () => { closeModal(); App.view = 'squad'; render(); };
+    return false;
+  }
+  const capHTML = cards => { const n = capCount(cards), ks = Object.keys(n); return ks.length ? `<div class="cap-row">${ks.map(k => `<span class="pill ${capFree(k) ? 'good' : n[k] > CAP_N ? 'bad' : n[k] === CAP_N ? 'gold' : ''}">${esc(capName(k))} ${n[k]}${capFree(k) ? '' : '/' + CAP_N}</span>`).join(' ')}</div>` : ''; };
+
   function autoBuildSquad() {
     const st = D(), used = new Set(), slots = new Array(State.XI).fill(null);
-    const pool = st.club.map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating);
+    const pool = st.club.map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating), cn = {}, room = p => { const k = capOf(p.c); return !k || capFree(k) || (cn[k] || 0) < CAP_N; }, took = p => { const k = capOf(p.c); if (k) cn[k] = (cn[k] || 0) + 1; };      // v455: never more than 3 of one special type
     // fill exact positions first, best rating
     State.FORMATION.forEach((pos, i) => {
-      const x = pool.find(p => !used.has(p.id)  && p.c.altPositions.includes(pos));
-      if (x) { slots[i] = x.id; used.add(x.id);  }
+      const x = pool.find(p => !used.has(p.id) && room(p) && p.c.altPositions.includes(pos));
+      if (x) { slots[i] = x.id; used.add(x.id); took(x); }
     });
     State.FORMATION.forEach((pos, i) => {
       if (slots[i] || pos === 'GK') return;
-      const x = pool.find(p => !used.has(p.id)  && p.c.position !== 'GK');
-      if (x) { slots[i] = x.id; used.add(x.id);  }
+      const x = pool.find(p => !used.has(p.id) && room(p) && p.c.position !== 'GK');
+      if (x) { slots[i] = x.id; used.add(x.id); took(x); }
     });
     st.squad.slots = slots;
   }
@@ -1829,7 +1849,7 @@ bringClub(t); }, true);
   /* v201 (JODIO): Top 5 Champions League tab and the Ballon d'Or gallery */
   function uclHTML() {
     const C = T5().ucl, U = C.get(), K = C.UCL, ready = D().squad.slots.every(Boolean), fmtS = st => C.STAGE_NAME[st] || st;
-    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (4 matches, one club from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final (one match, a draw goes to penalties). No daily limit. Every round is longer, pays more and has a stronger and smarter opponent. <b class="gold">Win the trophy: ${fmt(K.stage.win)} coins.</b></p><table class="lg"><tr><th style="text-align:left">Round</th><th>AI level</th><th>Half</th><th>Win</th><th>Goal</th><th>Reach it</th></tr>${Object.keys(K.rd).map(r => `<tr class="${U && !U.out && !U.won && U.stage === r ? 'me' : ''}"><td style="text-align:left">${fmtS(r)}</td><td>${K.rd[r].lvl}/8</td><td>${K.rd[r].half} s</td><td>${K.rd[r].win / 1e6}M</td><td>${K.rd[r].goal / 1e3}K</td><td>${K.stage[r] ? K.stage[r] / 1e6 + 'M' : '-'}</td></tr>`).join('')}</table>`;
+    const head = `<p class="dim" style="font-size:8px;line-height:1.9">The 35 strongest clubs of the Top 5 leagues and you, in the new Champions League format: one 36-club league phase (4 matches, one club from each of 4 pots), top 8 straight into the round of 16, 9th-24th a knockout play-off, 25th-36th out. Then round of 16, quarter-finals, semi-finals and the final. Every knockout tie is <b>two legs, played back to back</b>: leg 1 is 5v5, leg 2 is 7v7, the goals of both count, and level after both means extra time and penalties. No daily limit. Every round is longer, pays more and has a stronger and smarter opponent. <b class="gold">Win the trophy: ${fmt(K.stage.win)} coins.</b></p><table class="lg"><tr><th style="text-align:left">Round</th><th>AI level</th><th>Half</th><th>Win</th><th>Goal</th><th>Reach it</th></tr>${Object.keys(K.rd).map(r => `<tr class="${U && !U.out && !U.won && U.stage === r ? 'me' : ''}"><td style="text-align:left">${fmtS(r)}</td><td>${K.rd[r].lvl}/8</td><td>${K.rd[r].half} s</td><td>${K.rd[r].win / 1e6}M</td><td>${K.rd[r].goal / 1e3}K</td><td>${K.stage[r] ? K.stage[r] / 1e6 + 'M' : '-'}</td></tr>`).join('')}</table>`;
     const skip = C.canSkip() ? `<div class="mt"><button class="btn c" data-act="ucl-skip" ${D().coins >= C.SKIP ? '' : 'disabled'}>Skip to the Round of 16 · ${fmt(C.SKIP)} coins</button>${D().coins >= C.SKIP ? '' : `<p class="dim" style="font-size:11px">You need ${fmt(C.SKIP - D().coins)} more coins.</p>`}</div>` : '';      // v443
     if (!U) return `<div class="px"><h3>Champions League</h3>${head}<p class="gold" style="font-size:8px">Titles: ${T5().root().uclTitles || 0}</p><button class="btn y" data-act="ucl-start">Enter the Champions League</button>${skip}</div>`;
     const nx = C.next(), left = 1, rows = C.table();
@@ -1840,7 +1860,7 @@ bringClub(t); }, true);
     const status = U.won ? `<p class="good">Champions of Europe! +${fmt(K.stage.win)} coins.</p><button class="btn y" data-act="ucl-show">Watch the trophy lift again</button>` : U.out ? `<p class="bad">Knocked out${U.ko && U.ko.rank > 24 ? ` (${ord(U.ko.rank)} in the league phase)` : ''}.</p>` : '';
     const play = nx ? `<div class="mt"><p style="font-size:9px"><b>Next: ${fmtS(nx.stage)}${nx.stage === 'lp' ? ' matchday ' + (nx.md + 1) + '/' + U.opp.length : ''}</b> v <b>${esc(nx.club.name)}</b> <span class="dim">${Math.round(nx.club.ovr * 10) / 10} OVR</span></p>
       <p class="dim" style="font-size:8px">No daily limit: play as many matches as you like.</p>
-      <button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>Play</button> <button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button> <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your team needs 7 players.</p>'}</div>` : '';
+      ${nx.ko ? `<div class="leg-bar"><div class="${nx.leg === 1 ? 'on' : 'ok'}"><b>LEG 1</b><span>5v5</span><i>${nx.leg === 2 ? nx.agg.join(' - ') : 'next'}</i></div><div class="${nx.leg === 2 ? 'on' : ''}"><b>LEG 2</b><span>7v7</span><i>${nx.leg === 2 ? 'next' : ''}</i></div></div>` : ''}<button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>${nx.ko ? 'Play leg ' + nx.leg : 'Play'}</button> ${nx.ko ? '' : `<button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button>`} <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your team needs 7 players.</p>'}</div>` : '';
     return `<div class="grid cols-2"><div class="px"><h3>Champions League <span class="dim" style="font-size:8px">season ${U.season} · ${fmtS(U.stage === 'out' ? 'lp' : U.stage)} · earned ${fmt(U.earned)}</span></h3>${status}${play}${U.out || U.won ? '' : skip}${U.paid ? '<p class="gold" style="font-size:11px">Paid entry: you started in the Round of 16.</p>' : ''}
         <div class="mt">${head.slice(head.indexOf('<table'))}</div><h3 class="mt">League phase</h3>${fx}${ko}
         ${U.won || U.out ? '<button class="btn y mt" data-act="ucl-start">New Champions League season</button>' + skip : '<button class="btn sm mt" data-act="ucl-quit">Leave this season</button>'}</div>
@@ -1884,29 +1904,38 @@ bringClub(t); }, true);
         ${L.done ? `<div class="mt"><p class="${L.rank <= 4 ? 'good' : 'gold'}">Season over: you finished ${ord(L.rank)} (${esc(rw.label)}). Reward: ${fmt(rw.coins)} coins${Object.keys(rw.packs).length ? ' + ' + RUT.Quests.packText(rw.packs) : ''}.</p><button class="btn y" data-act="t5-next">Claim and pick a league</button></div>` : ''}
         ${played === 0 && !L.done ? '<button class="btn sm" data-act="t5-change">Change league</button>' : ''}
         ${ready ? '' : '<p class="bad">Your team needs 7 players. Go to Squad → Auto-build.</p>'}
-        <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(T5_GOAL_FEE)}. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
+        <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(t5GoalFee())}, a defeat 75% of a win. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
       <div class="grid cols-2 mt">${lastHTML}${newsHTML}</div>`;
   }
   function uclTrophy(x, done) {
     const cs = State.matchCards(), kit = App.uclKit || (DB.kitFor(clubOfCards(cs))).slice(); RUT.Trophy.show(Object.assign({ name: D().clubName, cards: cs, kit, club: clubOfCards(cs), coins: T5().ucl.UCL.stage.win, title: 'CHAMPIONS OF EUROPE', sub: 'CHAMPIONS LEAGUE' }, x || {}), done);
   }
+  /** v455 (JODIO): knockout ties are two legs, back to back: 5v5, then 7v7. Leg 1 may end level; leg 2 goes to extra time and penalties when the goals of both legs are level. */
   function uclMatch(mode) {
+    App.rushOnce = App.rushOnce && !(T5().ucl.next() || {}).ko;
     const C = T5().ucl, nx = C.next(); if (!nx) return;
     if (!C.begin()) return;
-    const st = D(), home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = C.opponent(nx.i), styles = [myTac(), withShape(nx.club.tac)];
+    const st = D(), home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = C.opponent(nx.i), styles = [myTac(), withShape(nx.club.tac)], leg = nx.leg || 0, ag = nx.agg || [0, 0], rd = C.UCL.rd[nx.stage];
+    const tot = r => [r.score[0] + ag[0], r.score[1] + ag[1]], through = r => { const t = tot(r); return t[0] > t[1] || t[0] === t[1] && !!r.pens && r.pens[0] > r.pens[1]; };
     // v435 (JODIO): the final is won: the trophy lift first, then the result
-    const done = res => { paid(res); if (nx.stage === 'f' && res.won && RUT.Trophy) uclTrophy({ score: res.score.join(' - ') + (res.pens ? ' (' + res.pens.join('-') + ' pens)' : ''), opp: away.name }); };      // paid first, so closing the page cannot lose the coins; the ceremony plays on top
-    const paid = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r), nx.stage) / EARN, after: r => {
+    const done = res => { if (leg === 1) { const x = finishMatch(res, away, Object.assign(pay(), { quiet: true })); legTwo({ stage: C.STAGE_NAME[nx.stage], home, away, score: res.score, events: res.events, players: res.players, coins: x }, () => uclMatch(mode)); return; }
+      paid(res); if (nx.stage === 'f' && through(res) && RUT.Trophy) uclTrophy({ score: tot(res).join(' - ') + (res.pens ? ' (' + res.pens.join('-') + ' pens)' : ''), opp: away.name }); };      // paid first, so closing the page cannot lose the coins; the ceremony plays on top
+    const pay = () => ({ mult: 1, q: { mode: 'ucl' }, goal: rd.goal, coins: r => C.payout(...(leg ? r.score : penScore(r)), nx.stage) / EARN, lossFee: leg === 1 ? undefined : null, after: r => {
       rivLearn(r);
       const o = C.record(...(nx.ko ? r.score : penScore(r)), r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
-      if (o.champion) return `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>`;
-      if (o.out || o.outNow) return `<p class="bad">${o.outNow ? 'League phase over: ' + ord(o.rank) + '. You are out of the Champions League.' : 'Knocked out of the Champions League.'}</p>`;
+      const sum = leg === 2 ? `<p class="gold">On aggregate: ${o.agg.join(' - ')}${r.pens ? ', penalties ' + r.pens.join(' - ') : ''}</p>` : '';
+      if (o.leg) return '';
+      if (o.champion) return sum + `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>`;
+      if (o.out || o.outNow) return sum + `<p class="bad">${o.outNow ? 'League phase over: ' + ord(o.rank) + '. You are out of the Champions League.' : 'Knocked out of the Champions League.'}</p>`;
       if (o.drawn) return `<p class="good">League phase over: ${ord(o.rank)}. ${o.rank <= 8 ? 'Straight into the round of 16' : 'Into the knockout play-off'} (+${fmt(o.bonus)} coins).</p>`;
-      return o.bonus ? `<p class="good">Through to the ${C.STAGE_NAME[C.get().stage]} (+${fmt(o.bonus)} coins).</p>` : ''; } });
-    runMatch({ tag: 'Champions League · ' + C.STAGE_NAME[nx.stage], home, away, humans: mode === 'play' ? [0] : [], knockout: !!nx.ko, styles, onEnd: done, pitch: 'colossal', halfSeconds: C.UCL.rd[nx.stage].half, long: C.UCL.rd[nx.stage].half,
-      onQuit: () => { C.record(0, 3, 1); quitMatch(); toast('You quit: recorded as a 3-0 defeat.', 'bad'); } });
+      return sum + (o.bonus ? `<p class="good">Through to the ${C.STAGE_NAME[C.get().stage]} (+${fmt(o.bonus)} coins).</p>` : ''); } });
+    const paid = res => finishMatch(res, away, pay());
+    runMatch(Object.assign({ tag: 'Champions League · ' + C.STAGE_NAME[nx.stage] + (leg ? ' · Leg ' + leg : ''), home, away, humans: mode === 'play' ? [0] : [], knockout: leg !== 1 && !!nx.ko, styles, onEnd: done, pitch: 'colossal', halfSeconds: rd.half, long: rd.half,
+      preview: { stage: C.STAGE_NAME[nx.stage], leg, agg: ag, md: nx.md, lvl: rd.lvl, win: rd.win, goal: rd.goal, prize: nx.ko ? (nx.stage === 'f' ? C.UCL.stage.win : C.UCL.stage[({ po: 'r16', r16: 'qf', qf: 'sf', sf: 'f' })[nx.stage]]) : 0, res: C.get().res.slice() },
+      onQuit: () => { C.record(0, 3, 1); quitMatch(); toast('You quit: recorded as a 3-0 defeat.' + (leg === 1 ? ' Leg 2 is still to play.' : ''), 'bad'); } },
+      leg === 1 ? { rush: true, leg1: true, pitch: RUSH_PITCH, halfSeconds: 60, long: undefined } : leg === 2 ? { agg: ag } : {}));
   }
-  const T5_GOAL_FEE = 15000;
+  const t5GoalFee = () => goalCut(T5().T5.goal * EARN);
   function top5Match(i, leg, mode) {
     const st = D(), T = T5(), L = T.cur(), tm = L && L.teams[i], nx = T.next(); if (!tm || L.done || !nx || nx[0] !== i || nx[1] !== leg) return;
     const live = T.begin();                                              // the other clubs' matches of this matchday, played out while yours runs
@@ -1918,7 +1947,7 @@ bringClub(t); }, true);
       RUT.Quests.event('t5end', { lg, rank: o.rank });
       return `<p class="${o.rank <= 4 ? 'good' : 'gold'}">Season over: ${ord(o.rank)} place. Open Top 5 Leagues to claim your reward.</p>`; } });
     runMatch({ tag: 'Top 5 Leagues', comp: lg, home, away, humans: mode === 'play' ? [0] : [], knockout: false, styles, onEnd: done, pitch: 'colossal', halfSeconds: 150, live,
-      onGoal: team => { if (team !== 1) return; conceded++; const t = chargeCoins(T5_GOAL_FEE, 'Goal conceded'); goalFees += t; updateHeader(); if (t) toast('Goal conceded: -' + fmt(t) + ' coins', 'bad'); },
+      onGoal: team => { if (team !== 1) return; conceded++; const t = chargeCoins(t5GoalFee(), 'Goal conceded'); goalFees += t; updateHeader(); if (t) toast('Goal conceded: -' + fmt(t) + ' coins', 'bad'); },
       onQuit: () => { T.forfeit(i, leg, conceded); quitMatch(); toast('You quit: recorded as a 3-0 defeat.', 'bad'); } });
   }
 
@@ -1940,12 +1969,12 @@ bringClub(t); }, true);
     const seed = (Math.random() * 1e9) | 0, nm = ['Moment XI', 'Battle FC', 'Rival Select', 'Pixel Stars', 'Retro Legends'][seed % 5], st = AI_STYLES[seed % AI_STYLES.length];
     const away = Engine.buildOpponent({ name: nm, lo: tier.lo, hi: tier.hi, pool: 'all', floor: tier.lo - 4 }, seed); away.name = nm;
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
-    runMatch({ tag, home, away, humans: [0], knockout: true, extraTime: false, noSpeed: false, halfSeconds: half, styles: [myTac(), withShape(st)], onEnd: res => finishMatch(res, away, Object.assign({ mult: 1, coins: () => 0, lossFee: 0 }, xo)), onQuit: () => { render(); } });
+    runMatch({ tag, home, away, humans: [0], knockout: true, extraTime: false, noSpeed: false, halfSeconds: half, styles: [myTac(), withShape(st)], onEnd: res => finishMatch(res, away, Object.assign({ mult: 1, coins: () => 0, lossFee: 0, noGa: true }, xo)), onQuit: () => { render(); } });
   }
   const stars3 = n => '&#9733;'.repeat(n) + '&#9734;'.repeat(3 - n);
   VIEWS.moments = function () {
     const M = RUT.Moments, rows = M.list.map(m => { const dn = M.done(m.id); return `<div class="mt" style="padding:8px;border:1px solid ${dn ? '#ffd400' : '#334'};border-radius:8px"><div class="row between"><b class="${dn ? 'gold' : ''}">${esc(m.name)} <span class="gold">${stars3(m.stars)}</span></b><span class="dim" style="font-size:11px">${dn ? 'Completed' : fmt(m.coins) + ' coins'}</span></div><div class="dim" style="font-size:11px">${esc(m.desc)} Squad ${m.lo}-${m.hi}, 60 s halves.</div><button class="btn sm ${dn ? '' : 'y'}" data-act="mom-play" data-id="${m.id}">${dn ? 'Play again' : 'Play'}</button></div>`; }).join('');
-    return `<h2>Moments</h2><div class="px"><h3>Stars ${M.stars()}/${M.total()}</h3><p class="dim" style="font-size:11px">Short matches with one goal to achieve. Each Moment pays coins the first time you complete it. No coin fee if you lose.</p></div><div class="px mt">${rows}</div>`;
+    return `<h2>Moments</h2><div class="px"><h3>Stars ${M.stars()}/${M.total()}</h3><p class="dim" style="font-size:11px">Short matches with one goal to achieve. Each Moment pays coins the first time you complete it. Losing the match costs 75% of what the Moment pays.</p></div><div class="px mt">${rows}</div>`;
   };
   VIEWS.battles = function () {
     const B = RUT.Battles, s = B.state(), steps = B.claimable().map(c => `<div class="row between mt" style="padding:6px;border:1px solid ${c.ok ? '#ffd400' : '#334'};border-radius:8px"><span class="${c.ok ? 'gold' : 'dim'}">${c.st.pts} points</span><span style="font-size:11px">${fmt(c.st.coins)} coins${c.st.pack ? ' + ' + c.st.pack + ' pack' : ''}</span>${c.got ? '<span class="dim" style="font-size:11px">Claimed</span>' : c.ok ? `<button class="btn sm y" data-act="sb-claim" data-i="${c.i}">Claim</button>` : '<span class="dim" style="font-size:11px">Locked</span>'}</div>`).join('');
@@ -2031,6 +2060,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [455, '23 Dec 2026', ['<b>Champions League knockouts are two legs</b>, played back to back: leg 1 is 5v5, leg 2 is 7v7, and the goals of both count. After leg 1 you go down the tunnel: welcome to leg 2.', '<b>New match preview</b> on Champions League nights: the two stars face to face, both teams compared, and what is at stake.', '<b>Smarter, organized AI.</b> One man goes to the ball, one covers, everybody else takes his own opponent. The computer also decides by itself when to use a connection or a special moment.', '<b>3 card limit.</b> At most 3 Team of the Year cards (all clubs together) and at most 3 of every other special type can play at once. 5M coins lifts the limit of one type for good.', '<b>Goals against cost coins:</b> 75% of what a goal you score pays. A defeat costs 75% of a win.', '<b>The ball is always a real 3D ball</b>, the same size next to the players in every camera, and it goes into the net, behind the threads. The cameras that made the players big (Wide, Close, Touchline, End to end) are gone.']],
     [454, '23 Dec 2026', ['<b>Special Moments:</b> every Player of the Year has 10 things he really does in matches, every Player of the League has 5. When the moment is right it comes up one time in four: press <b>E</b>, or on a phone the glowing DRIBBLE button. Your stick picks the side or the man.', 'Dribbles, sprints, shots, passes, crosses, tackles and saves. Mbappé pushes it past his man twice, Yamal cuts in and shoots, Donnarumma makes himself two metres wide. The full list is on each card.', '<b>Player of the League</b> moments turn one PlayStyle right up while they happen.', '<b>Long Ball Pass+:</b> the runner never stops, the ball drops into his stride.', '<b>PlayStyles are stronger</b> and light up when they work.', '<b>Gametraits</b> now wait for the moment you would want, and yours never fires while you hold a button or steer away. They come off 95% for Players and Teams of the Year, 90% for the League cards, 80% for everybody else.', 'The computer uses moments too, by its own choice.']],
     [453, '23 Dec 2026', ['<b>Team of the League:</b> the best side of every big league, 93 to 95. Man City, Barcelona, Inter, Bayern and Lens, plus Galatasaray as a bonus. 82 new cards in their own shirt pattern.', '<b>Player of the League (96):</b> Haaland, Mbappé, Olise, Dimarco, Lepaul and Osimhen on a card cut like a gem with a crown on top. No other card has this shape.', '<b>39 new Team Connections</b> built on how these clubs really play. Four new kinds: the striker who drops deep (Kane), the cutback (City), the counter-attack (Lens) and the offside trap (Barcelona).', '<b>New clubs:</b> Lens and Galatasaray with 28 players, and Esteban Lepaul, top scorer of France.', '<b>Store sections</b> so you find your pack faster, and all new cards are on show in the Promo Shop.']],
     [451, '23 Dec 2026', ['<b>New shooting animations:</b> power shot, long shot, finesse whip, pressed shot, weak foot, turn and shoot, toe-poke, low drive. The camera moves in while the player taps the ball and lines it up, and big strikes slow down for a moment.', '<b>Pressed shots:</b> with a defender holding you, you get less power. Strong players lose less.', '<b>New crosses, long balls, through balls and passes</b> with a real swing you can see.', '<b>Real sprinting:</b> body right forward, knees up, arms pumping. Top speed is now 38 km/h for 99 pace.', '<b>Touches:</b> good feet keep the ball close, weaker feet knock it further ahead.', '<b>Trickster+:</b> every dribble button does the best move for the moment, and one time in three he beats a man by himself. <b>Technical+:</b> full speed with the ball, and one tackle in six misses him.']],
@@ -2272,6 +2302,66 @@ bringClub(t); }, true);
     })();
   }
 
+  /* ============ v455 (JODIO): Champions League nights: the match preview, and "Welcome to leg 2" between the two legs ============ */
+  /** The night sky behind both scenes: floodlight beams, drifting star shapes, and the pitch or a tunnel running away from the camera. Returns a stop function; S.warp 0..1 rushes through the tunnel, S.flash lights it up. */
+  function uclNight(cv, S) {
+    const g = cv.getContext('2d'); let raf = 0, last = performance.now(), t = 0; const N = 46, st = Array.from({ length: N }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.377) % 1, r: 0.5 + (i * 7 % 10) / 10, s: 0.2 + (i * 3 % 7) / 9, a: i }));
+    const star = (x, y, r, a) => { g.beginPath(); for (let i = 0; i < 10; i++) { const q = a + i * Math.PI / 5, k = i % 2 ? r * 0.42 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * k, y + Math.sin(q) * k); } g.closePath(); };
+    const step = now => {
+      raf = requestAnimationFrame(step); const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; const W = cv.width = cv.clientWidth || innerWidth, H = cv.height = cv.clientHeight || innerHeight, w = S.warp || 0;
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#02041a'); bg.addColorStop(0.55, '#0a1c66'); bg.addColorStop(1, '#04103c'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      const hy = H * (0.58 - 0.08 * w), cx = W / 2; g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 9; i++) { const bx = W * (i + 0.5) / 9, an = Math.sin(t * 0.5 + i * 1.7) * 0.32 + (0.5 - (i + 0.5) / 9) * 0.5, L = H * 1.25, wd = W * 0.045, gr = g.createLinearGradient(bx, 0, bx + Math.sin(an) * L, L); gr.addColorStop(0, 'rgba(150,190,255,' + (0.34 + 0.3 * (S.flash || 0)) + ')'); gr.addColorStop(1, 'rgba(60,110,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(bx - 3, 0); g.lineTo(bx + 3, 0); g.lineTo(bx + Math.sin(an) * L + wd, L); g.lineTo(bx + Math.sin(an) * L - wd, L); g.fill(); }
+      const gl = g.createRadialGradient(cx, hy, 0, cx, hy, W * 0.5); gl.addColorStop(0, 'rgba(120,170,255,' + (0.42 + 0.45 * w) + ')'); gl.addColorStop(1, 'rgba(20,50,180,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+      g.lineWidth = 1.4;                                                     // the floor: grass stripes and lines to the horizon
+      for (let i = 0; i < 16; i++) { const z = ((i / 16 + t * (0.05 + w * 1.4)) % 1), y = hy + (H - hy) * z * z; g.strokeStyle = 'rgba(110,160,255,' + (0.5 * z) + ')'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      for (let i = -9; i <= 9; i++) { g.strokeStyle = 'rgba(110,160,255,.22)'; g.beginPath(); g.moveTo(cx + i * W * 0.012, hy); g.lineTo(cx + i * W * 0.16, H); g.stroke(); }
+      if (w > 0.01) for (let i = 0; i < 12; i++) { const z = ((i / 12 + t * 1.1) % 1), k = z * z * 1.7 + 0.03, a = w * Math.min(1, z * 2.4) * 0.75; g.strokeStyle = i % 3 ? 'rgba(90,140,255,' + a + ')' : 'rgba(190,235,255,' + a + ')'; g.lineWidth = 2 + 16 * k; const ww = W * 0.62 * k, hh = H * 0.72 * k; g.beginPath(); g.moveTo(cx - ww, hy + hh * 0.75); g.lineTo(cx - ww, hy - hh * 0.55); g.quadraticCurveTo(cx, hy - hh * 1.35, cx + ww, hy - hh * 0.55); g.lineTo(cx + ww, hy + hh * 0.75); g.stroke(); }      // tunnel ribs
+      st.forEach(q => { q.y -= dt * 0.03 * q.s * (1 + 8 * w); if (q.y < -0.05) q.y = 1.05; g.fillStyle = 'rgba(200,225,255,' + (0.16 + 0.2 * q.s) + ')'; star(q.x * W + Math.sin(t * 0.4 + q.a) * 12, q.y * H, q.r * H * 0.014, t * 0.3 * q.s + q.a); g.fill(); });
+      if (S.flash > 0) { g.fillStyle = 'rgba(210,230,255,' + 0.55 * S.flash + ')'; g.fillRect(0, 0, W, H); S.flash = Math.max(0, S.flash - dt * 1.6); }
+      g.globalCompositeOperation = 'source-over';
+    };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+  }
+  /** Plays timed scenes over that sky: [[ms, html, onStart?], …]. A tap on a scene goes to the next one, Skip ends it. */
+  function uclShow(root, scenes, go) {
+    const el = document.createElement('div'); el.className = 'un-ov'; el.innerHTML = '<canvas></canvas><div class="un-stage"></div><button class="btn sm pm-skip">Skip ▸</button><div class="pm-bar"><i></i></div>'; root.appendChild(el);
+    const S = { warp: 0, flash: 0 }, stop = uclNight(el.querySelector('canvas'), S), stage = el.querySelector('.un-stage'), bar = el.querySelector('.pm-bar i'), tot = scenes.reduce((a, x) => a + x[0], 0); let i = -1, tm = 0, over = false;
+    const end = () => { if (over) return; over = true; clearTimeout(tm); removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => { stop(); el.remove(); }, 380); go(); };
+    const next = () => { if (over) return; clearTimeout(tm); if (++i >= scenes.length) { end(); return; } const x = scenes[i], sofar = scenes.slice(0, i + 1).reduce((a, q) => a + q[0], 0); stage.innerHTML = `<div class="un-sc">${bigTxt(x[1])}</div>`; if (x[2]) x[2](S, stage); bar.style.transition = `width ${x[0]}ms linear`; bar.style.width = sofar / tot * 100 + '%'; tm = setTimeout(next, x[0]); };
+    const key = e => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') end(); else next(); };
+    el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('.pm-skip')) end(); else next(); }); addEventListener('keydown', key, true); next(); return el;
+  }
+  const unOvr = cs => Math.round(cs.reduce((a, c) => a + (c.rating || 0), 0) / Math.max(1, cs.length));
+  const unDots = n => `<div class="un-dots">${Array.from({ length: n }, (_, i) => `<i style="--i:${i};animation-delay:${0.25 + i * 0.09}s"></i>`).join('')}</div>`;
+  /** Before a Champions League match: the round, the two stars face to face, the sides compared, and what is at stake. */
+  function uclPreview(o, wrap, go) {
+    const P = o.preview, H = (o.home.cards || []).filter(Boolean), A = (o.away.cards || []).filter(Boolean); if (H.length < 5 || A.length < 5) { go(); return; }
+    const top = cs => cs.slice().sort((a, b) => b.rating - a.rating), h = top(H), a = top(A), of = (cs, k, gk) => { const q = cs.filter(c => (c.position === 'GK') === !!gk); return Math.round(q.reduce((n, c) => n + (c.face[k] || 0), 0) / Math.max(1, q.length)); };
+    const rows = [['Pace', 'pac'], ['Shooting', 'sho'], ['Passing', 'pas'], ['Dribbling', 'dri'], ['Defending', 'def'], ['Strength', 'phy']].map(([n, k]) => [n, of(H, k), of(A, k)]); { const k = cs => (cs.find(c => c.position === 'GK') || {}).rating || 0; rows.push(['Keeper', k(H), k(A)]); }
+    const style = s => { try { return styleName(s); } catch (e) { return 'Balanced'; } }, form = P.res.slice(-5).map(q => `<i class="${q[0] > q[1] ? 'w' : q[0] < q[1] ? 'l' : 'd'}">${q[0]}-${q[1]}</i>`).join('') || '<i class="d">First match</i>';
+    const sm = p => { const M = RUT.SM && RUT.SM.of && RUT.SM.of(p); return M && M.length ? esc(M[0].n || M[0].name || '') : (p.playStyles || []).filter(x => /\+$/.test(x)).slice(0, 2).map(esc).join(' · ') || esc(p.position); };
+    uclShow(wrap, [
+      [3000, `<div class="un-title"><small>CHAMPIONS LEAGUE NIGHT</small><h1>${[...P.stage.toUpperCase()].map((c, i) => `<b style="animation-delay:${i * 0.045}s">${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</h1>${P.leg ? `<div class="un-leg">LEG ${P.leg} OF 2 <span>${P.leg === 1 ? '5v5' : '7v7'}</span></div>` : `<div class="un-leg">MATCHDAY ${(P.md || 0) + 1}</div>`}</div>`, S => { S.flash = 1; }],
+      [4200, `<div class="un-face"><div class="un-p l">${cardHTML(h[0])}<b>${esc(h[0].name)}</b><small>${sm(h[0])}</small></div><div class="un-vs"><span>${esc(o.home.name)}</span><em>VS</em><span>${esc(o.away.name)}</span></div><div class="un-p r">${cardHTML(a[0])}<b>${esc(a[0].name)}</b><small>${sm(a[0])}</small></div></div>`, S => { setTimeout(() => { S.flash = 0.9; }, 650); }],
+      [4600, `<div class="un-tape"><h2><span>${esc(o.home.name)} <b>${unOvr(H)}</b></span><i>HEAD TO HEAD</i><span><b>${unOvr(A)}</b> ${esc(o.away.name)}</span></h2>${rows.map((q, i) => `<div class="un-r" style="animation-delay:${i * 0.16}s"><b class="${q[1] >= q[2] ? 'up' : ''}">${q[1]}</b><u><s style="width:${q[1]}%;animation-delay:${0.2 + i * 0.16}s"></s></u><span>${q[0]}</span><u class="r"><s style="width:${q[2]}%;animation-delay:${0.2 + i * 0.16}s"></s></u><b class="${q[2] >= q[1] ? 'up' : ''}">${q[2]}</b></div>`).join('')}</div>`],
+      [4200, `<div class="un-stake"><div><h3>How they play</h3><p>${esc(style((o.styles || [])[1]))}</p><small>AI level ${P.lvl} of 8</small><div class="un-mini">${a.slice(0, 3).map(c => cardHTML(c, { mini: true })).join('')}</div></div><div><h3>What is at stake</h3><p class="gold">Win: ${fmt(P.win)} coins</p><small>${fmt(P.goal)} for every goal, 75% of that lost for every goal against</small>${P.prize ? `<p class="gold">Go through: ${fmt(P.prize)} coins</p>` : ''}<h3>Your season</h3><div class="un-form">${form}</div></div></div>`],
+      ...(P.leg ? [[2600, `<div class="un-rule"><h2>${P.leg === 1 ? 'TWO LEGS. ONE NIGHT.' : 'IT ALL COUNTS NOW'}</h2><div class="un-two"><div class="on"><b>LEG 1</b>${unDots(5)}<span>5v5</span></div><div><b>LEG 2</b>${unDots(7)}<span>7v7</span></div></div><p>The goals of both legs are added up.</p></div>`, S => { S.flash = 0.7; }]] : []),
+    ], go);
+  }
+  /** Between the legs: the score of leg 1, a run down the tunnel, "WELCOME TO LEG 2", and what you need. */
+  function legTwo(x, go) {
+    const d = x.score[0] - x.score[1], mine = x.events.filter(e => e.kind === 'goal' || /^GOAL!/.test(e.text || '')).map(e => `<div>${e.min}' ${esc(String(e.text).replace(/^GOAL!\s*/, ''))}</div>`).slice(0, 7).join('');
+    const need = d > 0 ? `You lead by ${d}. A draw in leg 2 is enough.` : d < 0 ? `You are ${-d} down. Win by ${1 - d} to go through, by ${-d} for extra time.` : 'All square. Whoever wins leg 2 goes through.', C = x.coins || {}, net = (C.coins || 0) - (C.lossFee || 0) - (C.gaFee || 0);
+    const H = x.home.cards.filter(Boolean), A = x.away.cards.filter(Boolean), best = (x.players || []).filter(p => p.t === 0).sort((a, b) => (b.goal || 0) * 3 + (b.ast || 0) * 2 + (b.sot || 0) + (b.tkw || 0) - (a.goal || 0) * 3 - (a.ast || 0) * 2 - (a.sot || 0) - (a.tkw || 0))[0], bc = best && H.concat(State.benchCards().filter(Boolean)).find(c => c.name === best.n);
+    uclShow(document.body, [
+      [4200, `<div class="un-res"><small>${esc(x.stage)} · FULL TIME, LEG 1</small><h2><span>${esc(x.home.name)}</span><b>${x.score[0]}</b><i>-</i><b>${x.score[1]}</b><span>${esc(x.away.name)}</span></h2><div class="un-ev">${mine || '<div>No goals in leg 1</div>'}</div><p class="${net >= 0 ? 'gold' : 'bad'}">${net >= 0 ? '+' : '-'}${fmt(Math.abs(net))} coins</p></div>`],
+      ...(bc ? [[3000, `<div class="un-star"><div>${cardHTML(bc)}</div><div><small>YOUR BEST IN LEG 1</small><h2>${esc(bc.name)}</h2><p>${[[best.goal, 'goal'], [best.ast, 'assist'], [best.save, 'save'], [best.tkw, 'tackle'], [best.pc, 'pass']].filter(q => q[0]).map(q => `<b>${q[0]}</b> ${q[1]}${q[0] > 1 ? (q[1] === 'pass' ? 'es' : 's') : ''}`).join(' · ')}</p></div></div>`]] : []),
+      [4600, `<div class="un-wel"><small>WELCOME TO</small><h1>${[...'LEG 2'].map((c, i) => `<b style="animation-delay:${0.5 + i * 0.12}s">${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</h1><div class="un-flip"><span class="a">5v5</span><span class="b">7v7</span></div>${unDots(7)}</div>`, S => { const t0 = performance.now(), f = () => { const u = (performance.now() - t0) / 1000; S.warp = u < 3 ? Math.min(1, u * 1.6) : Math.max(0, 1 - (u - 3) * 1.4); if (u < 4) requestAnimationFrame(f); else S.warp = 0; }; f(); setTimeout(() => { S.flash = 1; }, 520); setTimeout(() => { S.flash = 1; }, 2900); }],
+      [3600, `<div class="un-need"><small>ON AGGREGATE</small><h2><b>${x.score[0]}</b><i>-</i><b>${x.score[1]}</b></h2><p>${esc(need)}</p><div class="un-lines"><div>${H.slice(0, 7).map(c => cardHTML(c, { mini: true })).join('')}</div><div>${A.slice(0, 7).map(c => cardHTML(c, { mini: true })).join('')}</div></div></div>`],
+    ], go);
+  }
+
   /* v226 (JODIO: "make the pregame animation like the XI reveal and everything FC27 does"): FC-style pre-match show before kick-off.
      Match-up card with both crests, then each Starting XI revealed card by card on a pitch (team rating, formation), the players to watch,
      and a KICK OFF flash. About 11 s; any key, tap or the Skip button jumps straight to the match. Not used online or in training. */
@@ -2294,7 +2384,7 @@ bringClub(t); }, true);
     const ucl = /champions league/i.test(o.tag || '');
     const trophy = '<svg viewBox="0 0 100 140"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".5" stop-color="#aab8d8"/><stop offset="1" stop-color="#e6ecff"/></linearGradient></defs><path d="M30 8h40c0 30-4 52-20 58C34 60 30 38 30 8z" fill="url(#tg)"/><path d="M30 14c-14 0-20 8-18 18s12 16 22 16M70 14c14 0 20 8 18 18s-12 16-22 16" fill="none" stroke="#d0d9f0" stroke-width="5" stroke-linecap="round"/><rect x="45" y="64" width="10" height="34" fill="url(#tg)"/><path d="M32 124h36l-6-26H38z" fill="url(#tg)"/><rect x="26" y="124" width="48" height="10" rx="3" fill="#8e9cc4"/></svg>';
     const scenes = [
-      ...(ucl ? [[2100, `<div class="pm-ucl">${trophy}<h2>UEFA CHAMPIONS LEAGUE</h2><p>${esc(o.home.name)} v ${esc(o.away.name)}</p></div>`]] : []),
+      ...(ucl && !o.preview ? [[2100, `<div class="pm-ucl">${trophy}<h2>UEFA CHAMPIONS LEAGUE</h2><p>${esc(o.home.name)} v ${esc(o.away.name)}</p></div>`]] : []),
       [1900, `<div class="pm-vs"><p class="pm-comp">${tag}</p><div class="pm-teams">${crest(o.home, 'h')}<div class="pm-name">${esc(o.home.name)}<small>OVR ${ovr(H)}</small></div><span class="pm-v">VS</span><div class="pm-name">${esc(o.away.name)}<small>OVR ${ovr(A)}</small></div>${crest(o.away, 'a')}</div></div>`],
       [3300, pitch(A, o.away, 'Starting 7 · Away')],
       [3300, pitch(H, o.home, 'Starting 7 · Home')],
@@ -2316,6 +2406,7 @@ bringClub(t); }, true);
   /* v370 (JODIO): the pre-match show is full 3D now (js/intro3d.js): stadium, tunnel, both teams walking out in their kits, a 3D board with the XI cards,
      one look per competition. Phones / Lite mode and any 3D failure fall back to the flat show above. */
   function preMatch(o, wrap, go) {
+    if (o.preview && o.preview.leg !== 2 && !o._pv) { o._pv = 1; uclPreview(o, wrap, () => (o.rush ? go() : preMatch(o, wrap, go))); return; }      // v455
     const ok = t => (t && t.cards || []).filter(Boolean).length >= 7;
     if (!ok(o.home) || !ok(o.away)) { go(); return; }
     if (window.RUT_LITE || SET.intro3d === false || !RUT.Intro3D || !RUT.load3D) { preMatchFlat(o, wrap, go); return; }
@@ -2372,7 +2463,7 @@ bringClub(t); }, true);
       e.stopPropagation(); const b = e.target.closest('[data-sp]'); if (!b) return; const k = +b.dataset.k;
       if (b.dataset.sp === 'close') { pop.remove(); m.paused = S.wasPaused; return; }
       if (b.dataset.sp === 'out') outSlot = outSlot === k ? null : k;
-      if (b.dataset.sp === 'in' && outSlot != null) { const c = S.pool[k]; if (m.substitute(0, outSlot, c)) { S.pool.splice(k, 1); S.used++; toast(c.name + ' comes on', 'good'); } outSlot = null; }
+      if (b.dataset.sp === 'in' && outSlot != null) { const c = S.pool[k], ov = capOver(m.players.filter(p => p.team === 0 && !p.dummy && p.slot !== outSlot).map(p => p.card).concat([c])).find(q => q.k === capOf(c)); if (ov) toast('Only ' + CAP_N + ' ' + capName(ov.k) + ' cards can play at once', 'bad'); else if (m.substitute(0, outSlot, c)) { S.pool.splice(k, 1); S.used++; toast(c.name + ' comes on', 'good'); } outSlot = null; }
       draw();
     });
     draw();
@@ -2413,8 +2504,11 @@ bringClub(t); }, true);
   function runMatch(o) {
     if (App.rushOnce && !o.online && !o.training && !o.duel) { App.rushOnce = false; o.rush = true; o.pitch = RUSH_PITCH; o.halfSeconds = 60; o.noIntro = true; o.tag = (o.tag ? o.tag + ' · ' : '') + 'Rush 5v5'; }   // v323: Rush buttons next to Play / Watch everywhere
     if (o.rush && !o._rushSet && !o.online && o.home && o.home.name === D().clubName) { rushSetup(o, () => { o._rushSet = true; runMatch(o); }); return; }   // v329: pick positions and movement first
+    if (!o._capOk && !o.online && !o.training && !o.duel && o.home && o.home.name === D().clubName) {      // v455: the 3 card limit
+      const hc = (o.home.cards || []).filter(Boolean), on = !o.rush ? hc : o.rushSetup ? [hc[0]].concat(o.rushSetup.map(r => r.card)) : [hc[0]].concat(hc.slice(1).sort((a, b) => b.rating - a.rating).slice(0, 4));
+      if (capOver(on).length) { capCheck(on, () => { o._capOk = true; runMatch(o); }); return; } }
     if (seven(o)) { o.n7 = true; o.pitch = Engine.PITCH7; ['home', 'away'].forEach((k, i) => { const t = o[k]; if (t && t.cards && t.cards.length > 7) o[k] = Object.assign({}, t, { cards: Engine.pick7(t.cards, Engine.form7((o.styles || [])[i], t.cards)) }); }); }
-    if (!o.online && !o.training && RUT.MenuFX) RUT.MenuFX.enter();   // v328: "Entering the grounds"
+    if (!o.online && !o.training && !o.agg && RUT.MenuFX) RUT.MenuFX.enter();   // v328: "Entering the grounds"
     const humans = o.humans || [], two = humans.length > 1 && !o.online;
     const canTac = humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush;      // v113: tactic changes during the match (by button / keys 1-9) and the auto coach
     const btnTac = canTac ? '<button class="btn sm y" data-mact="tac">Tactics</button>' : '';
@@ -2456,12 +2550,12 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 23 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 24 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
       home: sm(o.home), away: sm(o.away), tacGain: own ? [CLUB_GAIN, 0] : undefined, coach: own ? [coachK(), null] : undefined, train: own ? [trainBoost(), null] : undefined, autoCoach: false ? [humans[0] === 0, humans[0] === 1] : undefined, plays: (own && !humans.length && !o.online && !o.training && !o.duel && (D().plays || []).some(pl => pl.on)) ? [playsCfg(), null] : undefined, humans, halfSeconds: (o.halfSeconds || App.halfSeconds) * (humans.length && !o.online && !o.training && !o.duel ? (o.rush ? RUSH_TEMPO / 1.2 : o.n7 ? TEMPO7 / 1.1 : TEMPO / 1.1) : 1),      // v425: the faster pace gives more football, not a shorter match
-      setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, knockout: o.knockout || !!o.shootout || (humans.length === 1 && !o.online && !o.training && !o.duel),      // v430 (JODIO): a tied match always goes to a shootout
+      setPieces: (!o.online && !o.training && !o.duel && humans.length === 1 && humans[0] === 0) ? [spCfg(), null] : undefined, agg: o.agg || undefined, leg: o.leg1 ? 1 : undefined, knockout: o.leg1 ? false : o.knockout || !!o.shootout || (humans.length === 1 && !o.online && !o.training && !o.duel),      // v430 (JODIO): a tied match always goes to a shootout
       extraTime: !!o.extraTime || (humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush && !o.shootout), camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => (o.shootout ? shootout3D(mm, wrap, humans[0], cb, o.shootout === 'fk') : askPens(mm, wrap, humans[0], cb)) : undefined,
       long: o.long || undefined,      // v434: seconds a half, for the long matches
@@ -2828,6 +2922,7 @@ bringClub(t); }, true);
     }
   }
   function onlineStartSession(role, code, transport, quick) {
+    if (!duelMode() && capOver(State.squadCards()).length) { capCheck(State.squadCards(), () => onlineStartSession(role, code, transport, quick)); return; }      // v455
     if (!Net) { toast('Online play is not available in this build.', 'bad'); return; }
     if (transport) code = 'DIRECT';
     else { code = Net.normCode(code); if (code.length < 4) { toast('Enter the game code.', 'bad'); return; }
@@ -2889,6 +2984,7 @@ bringClub(t); }, true);
     if (SET.net === 'offline') { if (kind) { toast('Offline mode: you face an AI rival.', 'good'); rivalsAI(kind, gm); } else toast('Offline mode is on. Switch to Online mode in Settings to play online.', 'bad'); return; }   // v198
     if (kind && duelMode()) { SET.onlineMode = 'club'; saveSet(); }               // Rivals and Champions are always Club XI
     if (!duelMode() && !onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad → Auto-build.', 'bad'); return; } }
+    if (!duelMode() && capOver(State.squadCards()).length) { capCheck(State.squadCards(), () => quickSearch(skip, kind, gm)); return; }      // v455
     if (App.quick && App.quick.q) App.quick.q.close();
     const duel = duelMode(), Q = App.quick = { status: 'Searching for an opponent...', online: 1, skip: skip || [], q: null, t0: Date.now(), kind: kind || null, gm };
     if (kind) Q.ai = setTimeout(() => { if (App.quick !== Q) return; clearTimeout(Q.wide); Q.q.close(); App.quick = null; toast('No player free right now: you face an AI rival.', 'good'); rivalsAI(kind, gm); }, RIV_WAIT * 1000);
@@ -2930,11 +3026,13 @@ bringClub(t); }, true);
   }
   function frCopy(name, code) { const t = 'Hi ' + name + ', join my FC Retro 27 match! Open the game, go to Play > Online, tap Join a game and type the code ' + code + '. Club: ' + D().clubName; try { navigator.clipboard.writeText(t).then(() => toast('Invite message copied. Send it to ' + name, 'good'), () => toast(t)); } catch (e) { toast(t); } }
   const onLoss = win => { const t = chargeCoins(Math.round(win * LOSS_CUT), 'Online match lost'); updateHeader(); return t ? `<p class="bad">Defeat: -${fmt(t)} coins</p>` : ''; };
+  const onGa = n => { const t = n > 0 ? chargeCoins(n * goalCut(INCOME * 60 * EARN), 'Goals conceded') : 0; updateHeader(); return t ? `<p class="bad">Goals conceded: -${fmt(t)} coins</p>` : ''; };
   function onlineResult(res, home, away, me) {
     const st2 = res.stats, ps9 = penScore(res), mine = ps9[me], theirs = ps9[1 - me], O = App.online;
-    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs'; let c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs) * rivK(O.quick.gm)) * State.weekendK()); if (mine > theirs) c = winFloor(c); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : mine < theirs ? onLoss(winFloor(rivCoins(1, 0) * rivK(O.quick.gm) * State.weekendK())) : '') + rivRecord(O.quick.kind, mine, theirs); State.save(); }
+    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs'; let c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs) * rivK(O.quick.gm)) * State.weekendK()); if (mine > theirs) c = winFloor(c); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : (mine < theirs ? onLoss(winFloor(rivCoins(1, 0) * rivK(O.quick.gm) * State.weekendK())) : '') + onGa(theirs)) + rivRecord(O.quick.kind, mine, theirs); State.save(); }
     else if (O && O.quick && mine > theirs && winFloor(0)) { const c = winFloor(0); State.addCoins(c, 'Online win'); rv = `<p class="gold">+${fmt(c)} coins</p>`; State.save(); }
     else if (O && O.quick && mine < theirs && winFloor(0)) { rv = onLoss(winFloor(0)); State.save(); }
+    if (O && O.quick && !O.quick.kind && theirs > 0) { rv += onGa(theirs); State.save(); }
     let frH = ''; if (O && O.theirClub && RUT.Friends && !(O.quick && O.quick.kind)) { const f = RUT.Friends.record(O.theirClub, mine, theirs); frH = f ? `<p class="gold" style="font-size:9px">Friend ${esc(f.name)}: W${f.w} D${f.d} L${f.l}</p>` : `<p><button class="btn sm c" id="fr-addopp" data-act="fr-addopp">Add ${esc(O.theirClub)} as a friend</button></p>`; }
     modal(`<h1>${mine > theirs ? 'YOU WIN!' : mine < theirs ? 'YOU LOSE' : 'DRAW'}</h1>${frH}
       <h2>${esc(home.name)} ${res.score[0]} - ${res.score[1]} ${esc(away.name)}</h2>
@@ -2957,7 +3055,7 @@ bringClub(t); }, true);
   const withShape = st => { st = String(st || ''); if (st.indexOf('@') >= 0) return st; const k = (st.split('|')[1] || ''), f = Engine.SYS_FORM[k]; return f == null ? st : st + '@' + f; };
   const rivLearn = r => { try { T5().learnFrom(r.scout); } catch (e) { /* the rivals just do not remember this one */ } };   // v262: Rivals / Champions / Champions League sides remember how you play
   // v207 (JODIO): each Champions match pays and costs 40% more than any other mode: win 56K and goal 14K (Champions League 40K / 10K, both before the +30%), goal conceded 21K (Top 5 15K), defeat 14K (10K), quitting 28K (20K). A draw counts as a defeat.
-  const CH_PAY = { win: 1000000 / EARN, goal: 100000 / EARN, conceded: 21000, loss: 14000, quit: 28000 };
+  const CH_PAY = { win: 1000000 / EARN, goal: 100000 / EARN, get conceded() { return goalCut(100000); }, get loss() { return goalCut(1000000); }, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
     const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(Math.round(winFloor(champPay(1, 0) * EARN * State.weekendK()) * LOSS_CUT), 'Champions: defeat'));
@@ -3006,7 +3104,7 @@ bringClub(t); }, true);
     away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }      // v434 (JODIO): the round-by-round strength is for the Champions League only
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
     runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals' + (gm === '11' ? '' : ' · ' + RIV_GM[gm][0]), home, away, humans: [0], knockout: true, extraTime: gm === '11', noSpeed: true, pitch: gm === 'rush' ? RUSH_PITCH : 'huge', rush: gm === 'rush', shootout: gm === 'pens' || gm === 'fk' ? gm : undefined, noIntro: gm !== '11', long: kind === 'champs' ? CH_HALF : undefined, halfSeconds: 90, styles: [myTac(), RV0[1]],
-      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) * rivK(gm) / EARN,
+      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, noGa: kind === 'champs', coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) * rivK(gm) / EARN,
         after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1) }),
       onQuit: () => quitMatch(kind === 'champs' ? CH_PAY.quit : null) });
   }
@@ -3152,6 +3250,7 @@ bringClub(t); }, true);
   }
 
   /** Coin fees (v90): abandoning a match costs 20,000, losing one costs 10,000 (never more than you have). */
+  const goalCut = g => Math.round(g * LOSS_CUT * State.weekendK());      // v455 (JODIO): a goal against you costs 75% of what a goal you score pays
   const QUIT_FEE = 20000, LOSS_CUT = 0.75;      // v437 (JODIO): a defeat costs 75% of what a 1-0 win in that match would have paid
   function chargeCoins(n, why) { const d = D(), t = Math.max(0, Math.min(n, d.coins)); if (t) State.addCoins(-t, why); return t; }
   function quitMatch(fee) {
@@ -3181,12 +3280,15 @@ bringClub(t); }, true);
     try { if (RUT.Progress) { const hg = App.match && App.match.hdrGoals ? App.match.hdrGoals[0] : 0; for (let k = 0; k < hg; k++) RUT.Progress.onHeader(); const pr = RUT.Progress.onMatch(res); setTimeout(() => toast('+' + pr.gain + ' XP' + (pr.lv1 > pr.lv0 ? ' · LEVEL ' + pr.lv1 + '! +' + pr.pay.toLocaleString() + ' coins' : ''), 'good'), 1200); } } catch (e) { console.warn(e); }   // v344
     let winPay = 0; if (!res.won && !res.draw && !(xo && xo.lossFee != null)) { winPay = xo && xo.coins ? xo.coins(Object.assign({}, res, { score: [1, 0], pens: null, won: true, draw: false })) : Math.round(INCOME * mult * (parts.completion + 60 + 150 + parts.corners + parts.possession + 300)); winPay = Math.round(winPay * EARN * State.weekendK()); if (res.human && !(xo && xo.q && xo.q.mode === 'league')) winPay = winFloor(winPay); }
     const lossFee = !res.won && !res.draw ? chargeCoins(xo && xo.lossFee != null ? xo.lossFee : Math.round(winPay * LOSS_CUT), 'Match lost') : 0;
+    let gaFee = 0; if (res.human && res.score[1] > 0 && !(xo && (xo.fees || xo.noGa))) {      // v455: every goal conceded
+      const at = n => xo.coins(Object.assign({}, res, { score: [n, 0], pens: null, won: true, draw: false })), g = xo && xo.goal != null ? xo.goal : xo && xo.coins ? (at(2) - at(1)) * EARN : INCOME * mult * 60 * EARN;
+      gaFee = chargeCoins(res.score[1] * goalCut(g > 0 ? g : INCOME * mult * 60 * EARN), 'Goals conceded'); }
     const evoNotes = Evo.onMatch({ won: res.won, goalsFor: res.score[0], goalsAgainst: res.score[1], players: res.players });
     if (Evo.fsDone && Evo.fsDone.length) { const q = Evo.fsDone.splice(0); setTimeout(() => q.forEach((d, i) => setTimeout(() => fsEvoFX(d), i * 7500)), 900); }   // v358: 3D evolve scene
     try { const qd = Object.assign({ mode: 'friendly', level: App.difficulty }, xo && xo.q); RUT.Quests.event('match', Object.assign(qd, { won: res.won, draw: res.draw, gf: res.score[0], ga: res.score[1] })); } catch (e) { /* quests are optional */ }
     evoNotes.forEach(n => toast(n, 'good'));
     const lgNote = xo && xo.after ? xo.after(res) : '';
-    State.save(); render();
+    State.save(); render(); if (xo && xo.quiet) return { coins, lossFee, gaFee };      // v455: the next leg follows straight away
     const st2 = res.stats;
     modal(`<h1>${res.won ? 'VICTORY!' : res.draw ? 'DRAW' : 'DEFEAT'}</h1>
       <h2>${esc(st.clubName)} ${res.score[0]} - ${res.score[1]} ${esc(away.name)}</h2>
@@ -3195,7 +3297,7 @@ bringClub(t); }, true);
           .map(r => `<div class="row between"><span>${r[1]}</span><span class="dim">${r[0]}</span><span>${r[2]}</span></div>`).join('')}
         ${res.pens ? `<p class="gold">Penalties: ${res.pens.join(' - ')}</p>` : ''}
         <div class="dim" style="font-size:7px">×${mult} skill · completion 400 · goals ${parts.goals} · conceded ${parts.conceded} · clean sheet ${parts.cleanSheet} · corners ${parts.corners} · possession ${parts.possession} · result ${parts.win}${dnfPenalty ? ' · DNF −' + dnfPenalty : ''}</div>
-        <p class="gold mt">+${fmt(coins)} coins</p>${lossFee ? `<p class="bad">Defeat: -${fmt(lossFee)} coins</p>` : ''}${xo && xo.fees && xo.fees() ? `<p class="bad">Goals conceded: -${fmt(xo.fees())} coins</p>` : ''}${lgNote}${evoNotes.map(n => `<p class="good">${esc(n)}</p>`).join('')}
+        <p class="gold mt">+${fmt(coins)} coins</p>${lossFee ? `<p class="bad">Defeat: -${fmt(lossFee)} coins</p>` : ''}${gaFee ? `<p class="bad">Goals conceded: -${fmt(gaFee)} coins</p>` : ''}${xo && xo.fees && xo.fees() ? `<p class="bad">Goals conceded: -${fmt(xo.fees())} coins</p>` : ''}${lgNote}${evoNotes.map(n => `<p class="good">${esc(n)}</p>`).join('')}
       </div><div><h3>Match events</h3>${res.events.map(e => `<div style="font-size:8px;margin:3px 0">${e.min}' ${esc(e.text)}</div>`).join('')}</div></div>
       ${res.players ? '<h3 class="mt">Your XI: player stats</h3>' + psTable(res.players.filter(x => x.t === 0), false) : ''}
       <div class="row mt"><button class="btn y" data-act="close">Continue</button> <button class="btn" data-act="nav" data-v="pstats">All player stats</button></div>`);
@@ -4133,8 +4235,8 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'agent-play': el => agentMatch(RUT.Agents.find(el.dataset.agent)),
     'agent-chat': el => { const a = RUT.Agents.find(el.dataset.agent); if (a) agentChat(a); },
     'agent-send': el => { const a = RUT.Agents.find(el.dataset.agent), inp = $('#agent-msg'); if (!a || !inp || !inp.value.trim()) return; const all = D().agentChats || (D().agentChats = {}), log = all[a.id] || (all[a.id] = []), text = inp.value.trim(); log.push({ me: 1, text, at: Date.now() }); if (log.length > 40) all[a.id] = log.slice(-40); State.save(); agentChat(a, true); setTimeout(() => { const cur = (D().agentChats || {})[a.id] || []; cur.push({ me: 0, text: RUT.Agents.reply(a, text), at: Date.now() }); if (cur.length > 40) D().agentChats[a.id] = cur.slice(-40); State.save(); if (document.getElementById('agent-chat-' + a.id)) agentChat(a, false); }, 650 + a.seed % 900); },
-    'mom-play': el => { const m = RUT.Moments.get(el.dataset.id); if (!m) return; App.moment = m.id; aiChallenge('Moment: ' + m.name, m, 60, { after: x => { const r = RUT.Moments.finish(m.id, x); return r ? (r.ok ? `<p class="good">Moment complete!${r.first ? ' +' + fmt(r.coins) + ' coins' : ' (already done, no reward)'}</p>` : '<p class="bad">Moment not completed: ' + esc(m.desc) + '</p>') : ''; } }); },
-    'sb-play': el => { const t = RUT.Battles.TIERS.find(x => x.id === el.dataset.t); if (!t) return; aiChallenge('Squad Battles: ' + t.name, t, 90, { after: x => { const r = RUT.Battles.result(t, Object.assign({}, x, { score: penScore(x) })); if (r.win) State.addCoins(t.coins, 'Squad Battles win'); return `<p class="gold">Squad Battles: +${r.pts} points${r.win ? ' and +' + fmt(t.coins) + ' coins' : ''} (this week ${RUT.Battles.state().pts})</p>`; } }); },
+    'mom-play': el => { const m = RUT.Moments.get(el.dataset.id); if (!m) return; App.moment = m.id; aiChallenge('Moment: ' + m.name, m, 60, { after: x => { const r = RUT.Moments.finish(m.id, x); return r ? (r.ok ? `<p class="good">Moment complete!${r.first ? ' +' + fmt(r.coins) + ' coins' : ' (already done, no reward)'}</p>` : '<p class="bad">Moment not completed: ' + esc(m.desc) + (x.won || x.draw ? '' : ' (-' + fmt(chargeCoins(goalCut(m.coins), 'Moment lost')) + ' coins)') + '</p>') : ''; } }); },
+    'sb-play': el => { const t = RUT.Battles.TIERS.find(x => x.id === el.dataset.t); if (!t) return; aiChallenge('Squad Battles: ' + t.name, t, 90, { after: x => { const r = RUT.Battles.result(t, Object.assign({}, x, { score: penScore(x) })); if (r.win) State.addCoins(t.coins, 'Squad Battles win'); return `<p class="gold">Squad Battles: +${r.pts} points${r.win ? ' and +' + fmt(t.coins) + ' coins' : ''}${(f => (f ? ', -' + fmt(f) + ' coins for the ' + (r.win ? 'goals against' : 'result and the goals against') : ''))((x.won || x.draw ? 0 : chargeCoins(goalCut(t.coins), 'Squad Battles defeat')) + chargeCoins(x.score[1] * goalCut(INCOME * 60 * EARN), 'Goals conceded'))} (this week ${RUT.Battles.state().pts})</p>`; } }); },
     'sb-claim': el => { const st = RUT.Battles.claim(+el.dataset.i); if (st) { toast('+' + fmt(st.coins) + ' coins' + (st.pack ? ' and a ' + st.pack + ' pack' : ''), 'good'); updateHeader(); render(); } },
     'so-start': el => soStart(el.dataset.fk === '1'),
     'kit-preset': el => { const K = kitsOf(), p = KIT_PRESETS[+el.dataset.i]; K.home = p.slice(); K.custom = true; State.save(); render(); },

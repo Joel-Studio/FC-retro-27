@@ -111,7 +111,7 @@ vec3 ball(vec3 n){
   c *= .97 + .05 * ns(q.xy * 40. + q.z * 31.); c = mix(c, vec3(.12, .13, .2), seam * .85); c *= 1. - .1 * (1. - smoothstep(.03, .16, gap));
   vec3 w = uBall * normalize(q + (q - pc) * (.35 + .9 * seam)); n = normalize(vec3(w.x, -w.z, w.y));     // every panel is slightly domed and dips into its seam
   float d = dot(n, LD), rim = pow(1. - max(n.z, 0.), 3.), sp = pow(max(dot(reflect(-LD, n), vec3(0., 0., 1.)), 0.), 40.);
-  c *= .5 + .62 * smoothstep(-.35, .8, d); c += vec3(.05, .12, .02) * max(-n.y, 0.); c += sp * .75 * (1. - seam); c *= 1. - .3 * rim;
+  c *= .36 + .8 * smoothstep(-.5, .82, d); c += vec3(.05, .12, .02) * max(-n.y, 0.); c += sp * .75 * (1. - seam); c *= 1. - .5 * rim;      // v455: deeper light and shade, so it reads as a sphere at any size
   return c;
 }
 void main(){

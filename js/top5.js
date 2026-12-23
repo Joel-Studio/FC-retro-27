@@ -451,7 +451,7 @@ window.RUT = window.RUT || {};
     const U = ucl(); if (!U || U.out || U.won) return null;
     if (U.stage === 'lp') { const i = U.opp[U.md]; return { stage: 'lp', club: U.clubs[i], i, home: U.home[U.md], md: U.md }; }
     const tie = (U.ko.rounds[U.stage] || []).find(p => p[0] === -1 || p[1] === -1); if (!tie) return null;
-    const i = tie[0] === -1 ? tie[1] : tie[0]; return { stage: U.stage, club: U.clubs[i], i, home: tie[0] === -1, ko: true };
+    const i = tie[0] === -1 ? tie[1] : tie[0]; return { stage: U.stage, club: U.clubs[i], i, home: tie[0] === -1, ko: true, leg: U.leg && U.leg.st === U.stage ? 2 : 1, agg: U.leg && U.leg.st === U.stage ? U.leg.g.slice() : [0, 0] };
   }
   function uclCanPlay() { const U = ucl(); if (!U) return false; if (U.day.d !== today()) U.day = { d: today(), n: 0 }; return true; }      // v430 (JODIO): no daily limit
   function uclBegin() { const U = ucl(); if (!uclCanPlay()) return false; U.day.n++; RUT.State.save(); return true; }
@@ -485,6 +485,9 @@ window.RUT = window.RUT || {};
       addRes(U.me, gf, ga); addRes(U.tab[nx.i], ga, gf); U.res.push([gf, ga]); uclSimDay(U, rng); U.md++;
       if (U.md >= U.opp.length) { uclDraw(U, rng); out.drawn = true; out.rank = U.ko.rank; out.outNow = U.out; if (!U.out) { out.bonus = U.stage === 'r16' ? UCL.stage.r16 : UCL.stage.po; } }
     } else {
+      // v455 (JODIO): two legs. The first is only written down; the second decides on the goals of both, then on penalties
+      if (nx.leg === 1) { U.leg = { st: nx.stage, g: [gf, ga] }; out.leg = 1; out.agg = [gf, ga]; RUT.State.save(); return out; }
+      gf += nx.agg[0]; ga += nx.agg[1]; U.leg = null; out.agg = [gf, ga];
       const won = gf > ga || (gf === ga && penWin === 0); U.res.push([gf, ga, nx.stage]); uclAdvance(U, rng, nx.stage, won);
       if (!won) { U.out = true; out.out = true; }
       else if (nx.stage === 'f') { U.won = true; out.champion = true; out.bonus = UCL.stage.win; const R = root(); R.uclTitles = (R.uclTitles || 0) + 1; }

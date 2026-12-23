@@ -524,7 +524,7 @@ window.RUT = window.RUT || {};
     this.hx = cfg.hx | 0; if (this.hx >= 3 && !(RUT.Brain && (RUT.Brain.ready() || cfg.brainLog))) this.hx = 2;
     if (this.hx >= 15) this.players.forEach(p => this.psUp(p));
     this.brainLog = cfg.brainLog || null; this.minds = [0, 1].map(i => { const m = (cfg.minds && cfg.minds[i]) || {}; return { w: m.w || (RUT.Brain ? RUT.Brain.BASE : [1]), flair: m.flair != null ? m.flair : 1, adapt: (m.adapt || new Array(18).fill(0)).slice(), trace: [], avg: 0 }; });   // v413: the computer plays like a person (pace changes, a look before the pass, picks a lane and commits). Off in simulated results and in older recordings, so those stay exact
-    this.cam = { x: PW2, y: PH2 }; this.camMode = CAMS[cfg.camera] ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
+    this.cam = { x: PW2, y: PH2 }; this.camMode = CAM_ORDER.includes(cfg.camera) ? cfg.camera : 'tv'; this.gfx = 'auto'; this.tagMode = 2;   // name tags: 0 off, 1 all players, 2 only the ones you control + the ball carrier
     this.speed = 1; this.tempo = 1; this.over = false;
     this.ticker = 'KICK OFF!'; this.tickerT = 3;
     this.training = cfg.training || null;
@@ -1798,7 +1798,7 @@ window.RUT = window.RUT || {};
     if (this.half === 1 && this.added != null && this.t >= endT) { this.added = null; this.t = this.halfSeconds; this.phase = 'halftime'; this.phaseT = this.headless ? 0 : 2; this.say('HALF TIME'); this.event('Half time ' + this.score.join('-'), 'whistle'); return; }
     if (this.half >= 2 && this.added != null && this.t >= endT) {
       // v229 (JODIO): extra time when level after 90 (cfg.extraTime), then penalties (cfg.knockout)
-      if (this.half === 2 && this.cfg.extraTime && this.score[0] === this.score[1] && !this.training) { this.added = null; this.t = regEnd; this.nextHalf = 3; this.phase = 'halftime'; this.phaseT = this.headless ? 0 : 2.5; this.say('EXTRA TIME'); this.event('Extra time ' + this.score.join('-'), 'whistle'); return; }
+      if (this.half === 2 && this.cfg.extraTime && this.isLevel() && !this.training) { this.added = null; this.t = regEnd; this.nextHalf = 3; this.phase = 'halftime'; this.phaseT = this.headless ? 0 : 2.5; this.say('EXTRA TIME'); this.event('Extra time ' + this.score.join('-'), 'whistle'); return; }
       if (this.half === 3) { this.added = null; this.t = regEnd; this.nextHalf = 4; this.phase = 'halftime'; this.phaseT = this.headless ? 0 : 1.5; this.say('EXTRA TIME HALF TIME'); this.event('Extra time half time ' + this.score.join('-'), 'whistle'); return; }
       this.finish(); return;
     }
@@ -2457,10 +2457,79 @@ window.RUT = window.RUT || {};
 
   /** Game management from score and clock: -1 protect a lead late, +1 chase a deficit late, 0 normal. */
   P.gameMode = function (team) {
-    const m = parseInt(this.minute(), 10) || 0, d = this.score[team] - this.score[1 - team];
+    const m = parseInt(this.minute(), 10) || 0, g9 = this.cfg.agg || [0, 0], d = this.score[team] + g9[team] - this.score[1 - team] - g9[1 - team];
     if (d > 0 && m >= 75) return -1;
     if (d < 0 && m >= 70) return 1;
     return 0;
+  };
+  /* ------------------------------ v455 (JODIO): TEAM ORGANISATION ------------------------------
+   * The computer side defends and attacks as one unit, the way real teams measure up on tracking data (scaled to 7v7 and 5v5): one man goes to the ball, one covers
+   * behind him on the inside, everybody else takes one opponent, goal-side and closer the nearer he is to goal, inside a block that slides with the ball. A second man
+   * joins the press only on a trigger: right after losing it, a carrier with his back turned, or one shut in on the touchline. With the ball they hold the width, keep
+   * a man or two at home and give the carrier a triangle. The numbers come from a self-play search (1,141 matches).
+   */
+  const ORG = { cov: 4.9, covIn: 0.5, tight: 1.5, loose: 4.6, lane: 0.125, blockW: 37, shift: 0.55, trig: 2.3, sup: 9.8, supB: 8.4, wide: 0.41, rest: 13, space: 11 };
+  Match.ORG = ORG;
+  /** Who does what when `team` does not have the ball. One plan for the whole side, five times a second. */
+  P.orgPlan = function (team) {
+    const key = '_og' + team, c = this[key]; if (c && this.t - c.t < 0.2 && this.t >= c.t && c.own === this.ball.owner) return c;
+    const b = this.ball, O = this._orgP && this._orgP[team] || ORG, dir = this.teams[team].dir, own = dir > 0 ? 0 : PITCH_W, rs = !!this.cfg.rush, to = b.owner || b.passTo && b.passTo.p.team !== team && b.passTo.p || null, at = to && !b.owner ? { x: to.x + (b.x - to.x) * 0.2, y: to.y + (b.y - to.y) * 0.2 } : b;
+    const m = new Map(), prev = c && c.man || new Map(), man = new Map(), out = { t: this.t, own: b.owner, m, man }, ch = b.owner || !to ? this.chaserFor(team) : null;
+    const us = this.players.filter(p => p.team === team && !p.isGK && p.cool.stun <= 0), them = this.players.filter(o => o.team !== team && !o.isGK && o !== to), dg = Math.hypot(at.x - own, at.y - PH2), ux = (own - at.x) / (dg || 1), uy = (PH2 - at.y) / (dg || 1);
+    let free = us.filter(p => p !== ch && !this.ctlOf(p));
+    // a pass is on its way: the nearest man closes the receiver, on the goal side
+    if (!b.owner && to && free.length) { const x = at.x + ux * 1.3, y = at.y + uy * 1.3; let q = null, bd = 1e9; free.forEach(p => { const d = len(p.x - x, p.y - y); if (d < bd) { bd = d; q = p; } }); m.set(q, { x, y, s: 1, k: 'press' }); out.press = q; free = free.filter(p => p !== q); }
+    const pr = out.press || ch || us.find(p => this.ctlOf(p));
+    // the cover: behind the presser, a little inside. Close to goal he comes tighter; on a trigger he joins in and shuts the other side
+    if (free.length > 1 || free.length && dg < 24) {
+      const cs = b.owner ? len(b.owner.vx, b.owner.vy) : 0, od = -dir, back = b.owner && b.owner.fx * od < -0.25, wall = Math.min(at.y, PITCH_H - at.y) < 6, hot = this.t - this.lostAt[team] < O.trig, beaten = pr && Math.abs(pr.x - own) > Math.abs(at.x - own) + 0.8 && len(pr.x - at.x, pr.y - at.y) > 1.6;
+      const two = b.owner && !b.owner.isGK && !beaten && (hot || back && cs < 4.5 || wall && cs < 5) && pr && len(pr.x - at.x, pr.y - at.y) < 4.5, side = Math.abs(at.y - PH2) > 3 ? (at.y > PH2 ? -1 : 1) : (pr && pr.y > at.y ? -1 : 1);
+      let d = beaten ? Math.min(2.4, dg * 0.2) : clamp(dg * 0.28, 2.4, O.cov * (rs ? 1.15 : 1)), a = beaten ? 0.1 : O.covIn; if (two) { d = 2.1; a = 1.5; }
+      const ca = Math.cos(a), sa = Math.sin(a) * (ux * side >= 0 ? 1 : -1), x = at.x + (ux * ca - uy * sa) * d, y = at.y + (ux * sa + uy * ca) * d;
+      let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - x, p.y - y) - (c && c.cover === p ? 2.5 : 0) + ((p.x - at.x) * dir > 1 ? 4 : 0); if (v < bd) { bd = v; q = p; } });
+      if (q && !(rs && bd > 16)) { out.cover = q; out.two = !!two; m.set(q, { x, y, s: beaten || two || bd > 5, k: two ? 'trap' : 'cover' }); free = free.filter(p => p !== q); }
+    }
+    // everybody else: one opponent each, the most dangerous first
+    const yc = PH2 + (at.y - PH2) * O.shift, hw = O.blockW / 2 * (rs ? 1.12 : 1), top = clamp((at.x - own) * dir + 5, 14, PITCH_W * 0.62);
+    const spot = o => { const l = Math.hypot(own - o.x, PH2 - o.y) || 1, near = clamp(1 - (l - 12) / 30, 0, 1), off = O.loose + (O.tight - O.loose) * near; let x = o.x + (own - o.x) / l * off + (at.x - o.x) * O.lane * (1 - near * 0.6), y = o.y + (PH2 - o.y) / l * off + (at.y - o.y) * O.lane * (1 - near * 0.6);
+      const dp = (x - own) * dir; if (dp > top) x = own + dir * top; if (near < 0.7) y = clamp(y, yc - hw, yc + hw); return { x, y, near }; };
+    const T = them.map(o => { const l = Math.hypot(own - o.x, PH2 - o.y); return { o, w: l + dist(o, at) * 0.25 - (o._lkRun || o._smGo ? 8 : 0), p: spot(o) }; }).sort((a, z) => a.w - z.w);
+    T.forEach(t => { if (!free.length) return; let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - t.p.x, p.y - t.p.y) - (prev.get(p) === t.o ? 4 : 0) + (p.slot >= FORMATIONS[this.tac[team].formation].fwdFrom ? 5 : 0); if (v < bd) { bd = v; q = p; } });
+      man.set(q, t.o); m.set(q, { x: t.p.x, y: t.p.y, s: bd > 3 && (t.p.near > 0.12 || bd > 6), k: 'mark', o: t.o }); free = free.filter(p => p !== q); });
+    // a man over: he guards the space in front of the goal, or waits up the pitch as the way out
+    free.forEach((p, i) => { const up = p.slot >= FORMATIONS[this.tac[team].formation].fwdFrom && dg > 26; m.set(p, up ? { x: clamp(at.x + dir * 9, 8, PITCH_W - 8), y: PH2 + (PH2 - at.y) * 0.3, s: 0, k: 'out' } : { x: own + dir * clamp(dg * 0.45, 9, 26), y: PH2 + (at.y - PH2) * 0.35 + i * 6, s: 1, k: 'zone' }); });
+    // two of them never stand on the same grass
+    const L = [...m.entries()]; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i][1], B = L[j][1], dx = B.x - A.x, dy = B.y - A.y, d = len(dx, dy), S = 3.2; if (d < S && A.k !== 'trap' && B.k !== 'trap') { const k = (S - d) / 2 / (d || 1), ex = d ? dx * k : 0, ey = d ? dy * k : S / 2; if (A.k !== 'press' && A.k !== 'cover') { A.x -= ex; A.y -= ey; } B.x += ex; B.y += ey; } }
+    this[key] = out; return out;
+  };
+  /** Moves one computer player to his place in that plan. True when it had something for him. */
+  P.orgMove = function (p) {
+    const b = this.ball, r = this.orgPlan(p.team).m.get(p); if (!r) return false; const car = b.owner, dq = this.defQ(p), dir = this.teams[p.team].dir;
+    let x = r.x, y = r.y, s = !!r.s;
+    if (r.o) { const o = r.o, k = Math.min(0.35, this.t - this['_og' + p.team].t + 0.12); x += o.vx * k; y += o.vy * k; if (b.passTo && b.passTo.p === o && !car) { x = o.x + (b.x - o.x) * 0.3; y = o.y + (b.y - o.y) * 0.3; s = true; } else if ((o.x - p.x) * dir < -1 && len(o.vx, o.vy) > 5) s = true; }      // his man has got behind him: he turns and runs
+    if (this.eliteT[p.team] < 1 && this.smartT[p.team] < 2 && dist(p, b) > 16) { const w = 1.6 * (1 - clamp(p.iq, 0, 1)); x += Math.sin(this.t * 0.6 + p.slot * 2.1) * w; y += Math.cos(this.t * 0.5 + p.slot * 1.3) * w; }      // the weaker his reading, the looser his place
+    if (r.k === 'cover' && dist(p, b) < 14) this.shout(p, 'COVER!', '#9fd0ff'); else if (r.k === 'trap' && dist(p, b) < 8) this.shout(p, 'TRAP!', '#ffb070');
+    this.seek(p, x, y, s);
+    if (car && (r.k === 'trap' || r.k === 'cover' && dist(p, car) < 2) && p.cool.tackle <= 0 && p.cool.decide <= 0) { p.cool.decide = 0.2 + this.rng() * 0.1; if (dist(p, b) < 1.1 + 0.6 * nrm(p.card.sub.standingTackle) && this.rng() < 0.4 + 0.4 * dq) this.tackle(p, false); }
+    return true;
+  };
+  /** With the ball: where this player belongs. The carrier gets one man each side of him at an angle, the wide men hold the line, somebody stays at home. */
+  P.orgShape = function (p, tx, ty) {
+    const b = this.ball, car = b.owner, O = this._orgP && this._orgP[p.team] || ORG, dir = this.teams[p.team].dir, own = dir > 0 ? 0 : PITCH_W, key = '_oa' + p.team, rs = !!this.cfg.rush; let c = this[key];
+    if (!c || this.t - c.t > 0.3 || this.t < c.t || c.car !== car) {
+      const us = this.players.filter(q => q.team === p.team && !q.isGK && q !== car), adv = (car.x - own) * dir, m = new Map(), old = c || {};
+      // at home: the deepest men stay behind the ball, one more than nobody in 5v5, two in 7v7 once the ball is up the pitch
+      const deep = us.slice().sort((a, z) => (a.x - own) * dir - (z.x - own) * dir + (a.slot - z.slot) * 0.6), nr = rs ? 1 : adv > PITCH_W * 0.45 ? 2 : 1, rest = deep.slice(0, nr);
+      rest.forEach((q, i) => m.set(q, { x: own + dir * clamp(adv - O.rest - i * 1.5, 9, PITCH_W * 0.56), y: PH2 + (car.y - PH2) * 0.35 + (nr > 1 ? (i ? 1 : -1) * 8 * (rest[0].y > rest[1].y ? -1 : 1) : 0), w: 0.75, k: 'rest' }));
+      const oth = us.filter(q => !m.has(q));
+      // support: the two nearest, each on his own side, one ahead and one level or behind
+      const sd = car.y > PH2 ? -1 : 1, pts = [{ x: car.x + dir * O.sup * 0.72, y: car.y + sd * O.sup * 0.72 }, { x: car.x - dir * O.supB * 0.35, y: car.y - (Math.min(car.y, PITCH_H - car.y) > 11 ? sd : -sd) * O.supB }];
+      pts.slice(0, oth.length > 2 ? 2 : 1).forEach((q0, i) => { let q = null, bd = 1e9; oth.forEach(o => { if (m.has(o)) return; const v = len(o.x - q0.x, o.y - q0.y) - (old['s' + i] === o ? 3 : 0); if (v < bd) { bd = v; q = o; } }); if (q) { old['s' + i] = q; m.set(q, { x: clamp(q0.x, 4, PITCH_W - 4), y: clamp(q0.y, 3.5, PITCH_H - 3.5), w: i ? 0.5 : 0.42, k: 'sup' }); } });
+      // the far side stays wide
+      const far = oth.filter(o => !m.has(o)).sort((a, z) => (z.y - a.y) * (car.y < PH2 ? 1 : -1))[0]; if (far) m.set(far, { x: null, y: PH2 + (car.y < PH2 ? 1 : -1) * PITCH_H * O.wide * (adv > PITCH_W * 0.72 ? 0.5 : 1), w: 0.55, k: 'wide' });
+      c = this[key] = { t: this.t, car, m, s0: old.s0, s1: old.s1 };
+    }
+    const r = c.m.get(p); if (!r) return null; return { x: r.x == null ? tx : tx + (r.x - tx) * r.w, y: ty + (r.y - ty) * r.w, k: r.k };
   };
   P.aiThink = function (p, dt) {
     const b = this.ball, dir = this.teams[p.team].dir, iq = clamp(p.iq, 0, 1);
@@ -2491,7 +2560,7 @@ window.RUT = window.RUT || {};
       }
     }
     const weHave = b.owner && b.owner.team === p.team;
-    const theyHave = b.owner && b.owner.team !== p.team;
+    const theyHave = b.owner && b.owner.team !== p.team, org = this.hx >= 24 && (this.n7 || !!this.cfg.rush) && !this.training && !(this._noOrg && this._noOrg[p.team]);
     // communication: a team-mate close to the carrier warns him when a man is on him (one voice at a time)
     if (weHave && b.owner !== p && !b.owner.isGK && dist(p, b.owner) < 14 && this.t - (b.owner._manOn || -9) > 2.5) {
       let n = 1e9; this.players.forEach(o => { if (o.team !== p.team) n = Math.min(n, dist(o, b.owner)); });
@@ -2519,6 +2588,12 @@ window.RUT = window.RUT || {};
       const car = b.owner, ux = own - car.x, uy = PH2 - car.y, ul = len(ux, uy) || 1;
       const gap = this.hx >= 6 ? 3.4 : 6.5; this.seek(p, car.x + ux / ul * gap, car.y + uy / ul * gap, dist(p, car) > (this.hx >= 6 ? 6 : 12));               // contain: stay goal-side, never lunge
       return;
+    }
+    // v455: one plan for the whole side (hx 24)
+    if (org && !p.isGK && !weHave) {
+      const ours = !theyHave && b.passTo && b.passTo.p.team === p.team && !b.shot;
+      if (ours && b.passTo.p !== p && p.plan) { this.seek(p, p.plan.x, p.plan.y, false); return; }      // our own pass is rolling: everybody keeps his place, only the receiver goes to the ball
+      if (!ours && (p !== chaser || !theyHave && b.passTo && b.passTo.p.team !== p.team) && !(kclaim && !theyHave) && this.orgMove(p)) return;
     }
     if (theyHave && p !== chaser && zoneOK && !p.isGK) {
       const nP = Math.min(5, TC.press + (cpress ? 1 : 0));
@@ -2791,7 +2866,7 @@ window.RUT = window.RUT || {};
         }
       }
       // v444 (JODIO): 7v7 plays like 5v5: everybody comes towards the ball and offers a short pass, the last man covers, and the free men keep swapping pockets
-      if (this.n7 && b.owner && b.owner.team === p.team && b.owner !== p && !b.owner.isGK && !p.isGK) {
+      if (this.n7 && !org && b.owner && b.owner.team === p.team && b.owner !== p && !b.owner.isGK && !p.isGK) {
         const car = b.owner; let last = null, rank = 0; const dp = dist(p, car); for (const o of this.players) if (o.team === p.team && !o.isGK && o !== car) { if (!last || (o.x - last.x) * dir < 0) last = o; if (o !== p && dist(o, car) < dp) rank++; }
         if (p !== last) { const sd = Math.sign(p.y - car.y) || (p.slot % 2 ? 1 : -1), w = rank < 2 ? 0.42 : 0.22, R = rank < 2 ? 12 : 19; tx += (car.x + dir * (rank === 0 ? 5 : rank === 1 ? 1 : 11) - tx) * w; ty += (clamp(car.y + sd * R + Math.sin(this.t * 0.8 + p.slot * 2.1) * 3, 3, PITCH_H - 3) - ty) * w; }
       }
@@ -2857,6 +2932,11 @@ window.RUT = window.RUT || {};
           if (mk) { tx = mk.x - dir * 1.8; ty = mk.y + (PH2 - mk.y) * 0.15; }      // goal side of the striker, a step inside
         } else tx -= dir * 6;                                                        // in possession they hold back for the counter
       } }
+    if (org && weHave && b.owner !== p && !b.owner.isGK && !p.isGK && !this.ctlOf(p)) {      // v455: his place in the attack, then room round every team-mate
+      const q = this.orgShape(p, tx, ty); if (q) { tx = q.x; ty = q.y; }
+      if (!q || q.k !== 'rest') for (const o of this.players) { if (o === p || o.team !== p.team || o.isGK) continue; const ox = o.plan && o !== b.owner && o.slot < p.slot ? o.plan.x : o.x, oy = o.plan && o !== b.owner && o.slot < p.slot ? o.plan.y : o.y, dx = tx - ox, dy = ty - oy, d = len(dx, dy), S = o === b.owner ? 7.5 : (this._orgP && this._orgP[p.team] || ORG).space; if (d < S) { const k = (S - d) * 0.6 / (d || 1); tx += (d ? dx : dir) * k; ty += (d ? dy : (p.slot % 2 ? 1 : -1)) * k; } }
+      const l9 = this.offsideLine(p.team); if (l9 != null && !this.cfg.rush && (l9 - b.x) * dir > 0 && (tx - l9) * dir > -0.4) tx = l9 - dir * 0.4;
+    }
     if ((tx - own) * dir < 7) tx = own + dir * 7;                                                    // never inside the keeper's six-yard box
     tx = clamp(tx, 2, PITCH_W - 2); ty = clamp(ty, 2, PITCH_H - 2);
     p.plan = { x: tx, y: ty, sprint: len(tx - p.x, ty - p.y) > (!weHave && p.tr.has('rec') ? 5 : 9) };
@@ -4836,8 +4916,10 @@ window.RUT = window.RUT || {};
     return { sc, kicks };
   };
 
+  /** v455: level? In the second leg of a tie the goals of the first one count too. */
+  P.isLevel = function () { const g = this.cfg.agg || [0, 0]; return this.score[0] + g[0] === this.score[1] + g[1]; };
   P.finish = function () {
-    if (this.cfg.knockout && this.score[0] === this.score[1] && !this.pens) {
+    if (this.cfg.knockout && this.isLevel() && !this.pens) {
       if (this.net && this.hx >= 11 && !this._sho) { this.shoStart(false); return; }      // v431: online ties are kicked by both players
       const penEv = () => this.event('PENALTIES ' + this.pens.sc.join('-') + ' ' + this.pens.kicks.map(k => k.map(x => (x ? 'O' : 'X')).join('')).join(' / '), 'pens');
       if (this.cfg.penAsk && !this._penAsked) {          // v136: the human takes the shootout kicks (or picks the keeper's dive); main.js shows the kick screen, then hands the result back
@@ -4857,7 +4939,8 @@ window.RUT = window.RUT || {};
       score: this.score.slice(), events: this.events, teams: this.teams.map(t => t.name),
       stats: Object.assign({}, this.stats, { possession: [Math.round(this.stats.possession[0] / tot * 100), Math.round(this.stats.possession[1] / tot * 100)] }),
       pens: this.pens ? this.pens.sc : null, scout: this.learn ? this.scoutProfile(this.learn[1] ? 0 : 1) : null, learnLog: this.learn ? (this.learn[0] || this.learn[1]).log : null,
-      won: this.score[0] > this.score[1] || (this.pens && this.pens.sc[0] > this.pens.sc[1]), draw: this.score[0] === this.score[1] && !this.pens,
+      agg: this.cfg.agg ? [this.score[0] + this.cfg.agg[0], this.score[1] + this.cfg.agg[1]] : undefined,
+      won: this.cfg.agg && this.pens ? this.pens.sc[0] > this.pens.sc[1] : this.score[0] > this.score[1] || (this.pens && this.pens.sc[0] > this.pens.sc[1]), draw: this.score[0] === this.score[1] && !this.pens,
     };
     if (this.cfg.onEnd) this.cfg.onEnd(this.result);
   };
@@ -4882,14 +4965,12 @@ window.RUT = window.RUT || {};
     // v355 (JODIO): the 2D looks use the same on-screen size as the 3D camera. F = 3D pixels per metre at the focus point (view height / (2 tan(fov/2)) / camera distance) x BACK, so a player and the ball are the same size in every graphics mode
     fc: { F: 835, H: 36.7, BACK: 97, ROW: 128, Z: 2.4, FY: 0.5 },
     tv: { F: 1034, H: 29.6, BACK: 97, ROW: 128, Z: 2.4, FY: 0.5 },
-    wide: { F: 625, H: 16.6, BACK: 40, ROW: 150, Z: 1.55, FY: 0.7 },
-    close: { F: 1100, H: 9.95, BACK: 45, ROW: 165, Z: 1.8, FY: 0.7 },
     dyn: { F: 1100, H: 29.6, BACK: 97, ROW: 128, Z: 2.4, FY: 0.6 },        // v419: dynamic, stadium, touchline and end to end
     stadium: { F: 900, H: 40, BACK: 97, ROW: 128, Z: 2.1, FY: 0.4 },
-    low: { F: 1250, H: 24, BACK: 97, ROW: 140, Z: 2.5, FY: 0.6 },
     end: { F: 1034, H: 29.6, BACK: 97, ROW: 128, Z: 2.1, FY: 0.5 },
   };
-  const CAM_ORDER = ['tv', 'dyn', 'fc', 'stadium', 'wide', 'low', 'close', 'end'];
+  const CAM_ORDER = ['tv', 'dyn', 'fc', 'stadium']      // v455 (JODIO): the views that made the players big (Wide, Close, Touchline, End to end) are gone
+ ;
   // Graphics: canvas resolution (share of 1080 lines) per preset. Auto starts high and steps down by itself when frames run long.
   const GFX_Q = { ultra: 1440 / 1080, '3d': 1, high: 1, med: 0.67, low: 0.5, potato: 0.34 }, Q_STEPS = [1, 0.83, 0.67, 0.5, 0.34];
   const GFX_ORDER = ['3d', 'high', 'med', 'low', 'potato', 'auto'];   // v360 (JODIO): the in-game Gfx button cycles every look again (it was stuck on 3D)
@@ -5417,7 +5498,7 @@ void main(){
 
   /** Player = the shared pixel figure (js/pixelart.js, same art as the cards), scaled by depth so the pixels stay chunky. */
   /** On-screen size from the body: height (cm) with a little for strength, so a 195 cm target man towers over a 168 cm winger. */
-  P._camK = function () { return this._cine ? 0.82 : this.camMode === 'fc' ? 0.82 : this.camMode === 'close' || this.camMode === 'wide' ? 1.08 : 0.95; };      // v447 (JODIO): bigger again, so the moves can be seen   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
+  P._camK = function () { return this._cine ? 0.82 : this.camMode === 'fc' ? 0.82 : 0.95; };      // v447 (JODIO): bigger again, so the moves can be seen   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
   P._sizeOf = function (p) {
     if (!p._size) { const h = (p.card.details && p.card.details.height) || 180, st = (p.card.sub && p.card.sub.strength) || 60;
       p._size = clamp(0.9 + 0.2 * clamp((h - 165) / 35, 0, 1) + 0.04 * (nrm(st) - 0.5), 0.88, 1.12); }
@@ -5827,6 +5908,14 @@ void main(){
     const u = ((o.gait || 0) - 0.47 + 1) % 1, e1 = q => q * q * (3 - 2 * q), f = u < 0.2 ? e1(u / 0.2) : 1 - e1((u - 0.2) / 0.8), d = -0.25 + 0.5 * f;
     return { x: b.x + o.fx * d, y: b.y + o.fy * d };
   };
+  /** v455: the side and roof netting between the camera and a ball that lies in the goal. The threads are the cloth itself, so they bulge and swing with it. */
+  P.netOver = function (ctx, proj, X, Y, R) {
+    const net = this.nets && this.nets[this.ball.inNet ? 1 : 0]; if (!net) return; const P0 = net.pos; ctx.save(); ctx.beginPath(); ctx.arc(X, Y, R * 1.02, 0, 7); ctx.clip(); ctx.strokeStyle = 'rgba(245,248,255,.78)'; ctx.lineWidth = Math.max(0.35, R * 0.1); ctx.beginPath();
+    for (const pl of net.panels) { if (pl.name !== 'near' && pl.name !== 'roof') continue; const S = 2; const q = (u, v) => { const u0 = Math.min(pl.nu - 1, Math.floor(u)), v0 = Math.min(pl.nv - 1, Math.floor(v)), fu = u - u0, fv = v - v0, g = (a, b) => { const i = pl.at(a, b) * 3; return [P0[i], P0[i + 1], P0[i + 2]]; }, A = g(u0, v0), B = g(u0 + 1, v0), C = g(u0, v0 + 1), D = g(u0 + 1, v0 + 1), o = [0, 1, 2].map(k => (A[k] * (1 - fu) + B[k] * fu) * (1 - fv) + (C[k] * (1 - fu) + D[k] * fu) * fv); return proj(o[0], o[1], o[2]); };
+      const near = (a, b) => Math.min(a.x, b.x) < X + R && Math.max(a.x, b.x) > X - R && Math.min(a.y, b.y) < Y + R && Math.max(a.y, b.y) > Y - R;
+      for (let v = 0; v <= pl.nv * S; v++) for (let u = 0; u <= pl.nu * S; u++) { const a = q(u / S, v / S); if (u < pl.nu * S) { const c = q((u + 1) / S, v / S); if (near(a, c)) { ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); } } if (v < pl.nv * S) { const c = q(u / S, (v + 1) / S); if (near(a, c)) { ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); } } } }
+    ctx.stroke(); ctx.restore();
+  };
   P.drawBall3D = function (ctx, b, proj, G3, depth) {
     // dribbling (drawn only, physics keep the ball at the feet): each stride the right foot pushes it ahead and the player runs onto it
     const { x: bx, y: by } = this.ballDrawPos();
@@ -5836,7 +5925,8 @@ void main(){
       void rr; void pulse;   // v167 (JODIO): no yellow ring round the ball any more
     }
     const n = Math.max(Math.round(11 * SC / 3), Math.round(1.05 * Math.min(s.k, 3 * 12.5 * ZOOM / (PLAYER_BIG * SC)) / ZOOM * ACTOR_BIG * BALL_BIG * 0.36 * SC)   /* v183: capped like the player sprites (close set-piece camera) */);      // about 14% of a player's height: never above the knee    // device pixels: the ball is rendered at true 720p size
-    const near3 = G3 && this._cam3 && (this._cine || this.camMode !== 'end') ? Math.max(Math.round((this._cine ? 15 : 11) * SC / 3), Math.round(s.k / ZOOM / 12.5 * PLAYER_BIG * 0.82 * SC * (this._cine ? 6.8 : this._so || this.penaltyKick || b.shot && b.shot.pen || this._spK && this._spK.c.pen ? 5.8 : 5.0) / 0.4725)) : 0;      // v419: at free kicks, corners, penalties and in replays the ball is big enough to follow
+    // v455 (JODIO): one size for the ball in every view, a fixed share of the players' size. It only gets smaller with distance, smoothly, and it is always the same solid
+    let near3 = 0; if (G3) { const sp9 = this._cine || this._so || this.penaltyKick || this._spK, w9 = this._cine ? 1.14 : sp9 ? 1.08 : 1.26, k9 = this._bk == null ? w9 : this._bk + (w9 - this._bk) * (1 - Math.exp(-(this._rdt || 0.0167) / 0.22)); this._bk = k9; near3 = Math.hypot(k9 * s.k / ZOOM * SC, 7.4 * SC / 3); }
     // roll: rotate about the horizontal axis perpendicular to the velocity (screen: x right, y down = toward camera, z up)
     let M = this._ballM || [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const sp = len(b.vx, b.vy);
@@ -5870,11 +5960,13 @@ void main(){
         }
       }
       if (this._bown !== own) { this._bown = own; B.t = 0; } B.t = (B.t || 0) + dt; const k = 1 - Math.exp(-dt / (own && B.t < 0.16 ? 0.06 : tau)); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.z += (z - B.z) * (1 - Math.exp(-dt / 0.03));
-      { const ex = B.x / (g0.k * SC), ey = B.y / (g0.k * SC * 0.42), wx = b.x + ex * ca + ey * sa, wy = b.y - ex * sa + ey * ca, gx = wx - B.wx, gy = wy - B.wy, dx = gx * ca - gy * sa, dy = gx * sa + gy * ca, d = Math.hypot(dx, dy); B.wx = wx; B.wy = wy; M = this._bM || [1, 0, 0, 0, 1, 0, 0, 0, 1]; if (d > 1e-4 && d < 3) M = rotM(M, -dy / d, dx / d, 0, Math.min(0.9, d / (R / (g0.k * SC)))); if (b.spin && !o) M = rotM(M, 0, 0, 1, b.spin * 3 * dt); if (!o && b.trailType === 'pinged' && b.z < 0.6) { const v9 = len(b.vx, b.vy); if (v9 > 3) { M = rotM(M, b.vx / v9, b.vy / v9, 0, 17 * dt); const F9 = this._pgs || (this._pgs = []); F9.push([b.x, b.y, b.z, this.t]); if (F9.length > 16) F9.shift(); } } else if (this._pgs) this._pgs = null; this._bM = M; }      // v447 (JODIO): a pinged pass spins like a drill as it goes over the grass
+      { const ex = B.x / (g0.k * SC), ey = B.y / (g0.k * SC * 0.42), wx = b.x + ex * ca + ey * sa, wy = b.y - ex * sa + ey * ca, gx = wx - B.wx, gy = wy - B.wy, dx = gx * ca - gy * sa, dy = gx * sa + gy * ca, d = Math.hypot(dx, dy); B.wx = wx; B.wy = wy; M = this._bM || [1, 0, 0, 0, 1, 0, 0, 0, 1]; if (d > 1e-4 && d < 3) M = rotM(M, -dy / d, dx / d, 0, Math.min(o ? 0.9 : 0.46, d / (R / (g0.k * SC)))); if (b.spin && !o) M = rotM(M, 0, 0, 1, b.spin * 3 * dt); if (!o && b.trailType === 'pinged' && b.z < 0.6) { const v9 = len(b.vx, b.vy); if (v9 > 3) { M = rotM(M, b.vx / v9, b.vy / v9, 0, 17 * dt); const F9 = this._pgs || (this._pgs = []); F9.push([b.x, b.y, b.z, this.t]); if (F9.length > 16) F9.shift(); } } else if (this._pgs) this._pgs = null; this._bM = M; }      // v447 (JODIO): a pinged pass spins like a drill as it goes over the grass
       const X = g1.x * SC + B.x, Y = g1.y * SC + B.y - R * 0.93, held = own && m && (m.clip === 'hold' || m.clip === 'catchb' || m.clip === 'tiready' || !!m.hands), hgt = Math.max(0, b.z) + (held ? 1 : 0), w = R / SC, sX = g0.x + B.x / SC + hgt * 0.17 * g0.k + w * 0.3, sY = held ? m.sy / SC + 1 : g0.y + B.y / SC - hgt * 0.065 * g0.k, al = 0.5 / (1 + hgt * 0.35), gw = 1 + Math.min(1.4, hgt * 0.16);
       ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.5).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX, sY, w * 1.25 * gw, w * 0.5 * gw, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX - w * 0.1, sY, w * 0.8 * gw, w * 0.3 * gw, 0, 0, Math.PI * 2); ctx.fill();
-      G3.ball(X, Y, R, slab, M, clamp(B.z, -40, 40)); return;
+      G3.ball(X, Y, R, slab, M, clamp(B.z, -40, 40));
+      if (b.inNet != null && !(U3 && Math.abs(va) > 0.6)) return () => this.netOver(ctx, proj, X / SC, Y / SC, R / SC);      // v455: he is behind the netting, so the threads run in front of him
+      return;
     }
     const N = n + 2;                                                  // 1 px margin for the soft edge
     if (ballCanvas.n !== N) { ballCanvas.c = document.createElement('canvas'); ballCanvas.c.width = ballCanvas.c.height = N; ballCanvas.g = ballCanvas.c.getContext('2d'); ballCanvas.n = N; }
@@ -6045,6 +6137,7 @@ void main(){
     ctx.fillStyle = '#1b1530'; ctx.fillRect(X + 2 + wA, Y, SW, H);
     this.fcText(ctx, nmOf(T[0]), X + 2 + wA / 2, Y + H / 2, '#14102a', 'center', 9, 800); this.fcText(ctx, nmOf(T[1]), X + 2 + wA + SW + wB / 2, Y + H / 2, '#14102a', 'center', 9, 800);
     this.fcText(ctx, this.score[0] + ' - ' + this.score[1], X + 2 + wA + SW / 2, Y + H / 2, '#ffffff', 'center', 9, 800);
+    if (this.cfg.agg || this.cfg.leg) { const g = this.cfg.agg, t = g ? 'AGG ' + (this.score[0] + g[0]) + ' - ' + (this.score[1] + g[1]) : 'LEG 1 OF 2'; ctx.fillStyle = 'rgba(18,40,120,.92)'; ctx.fillRect(X + W - 52, Y + H, 52, 9); this.fcText(ctx, t, X + W - 26, Y + H + 4.6, '#cfe0ff', 'center', 7, 800); }      // v455: two legs
     ctx.fillStyle = 'rgba(10,10,20,.85)'; ctx.fillRect(X, Y + H, 32, 9); this.fcText(ctx, min, X + 16, Y + H + 4.6, '#ffffff', 'center', 7.5, 700);
     if (this.added != null && this.phase === 'play') { ctx.fillStyle = '#1d8f3e'; ctx.fillRect(X + 32, Y + H, 14, 9); this.fcText(ctx, '+' + this.added, X + 39, Y + H + 4.6, '#ffffff', 'center', 7.5, 700); }
     }
@@ -7081,7 +7174,7 @@ void main(){
       const car = b.owner; if (this.tk % 6 !== ti) continue; const d = this.teams[ti].dir, own = d > 0 ? 0 : PITCH_W;
       if (car && car.team !== ti) {      // without the ball: the hunt and the last line
         this.lkR[ti] = null; if (this.t < this.lkD[ti] || car.isGK) continue; const k = (car.x - own) * d / PITCH_W;
-        const pr = this.t - this.lostAt[ti] < 0.7 && this.lk[ti].find(x => x.l.kind === 'press' && x.men.filter(m => m && dist(m, car) < 24).length >= 2); if (pr) { this.lkD[ti] = this.t + 16; this.lkS[ti] = { x: pr, kind: 'press', t0: this.t, step: 0, car }; this.lkShow(ti, pr, pr.men); continue; }
+        const pr = this.t - this.lostAt[ti] < 0.7 && (this.hx < 24 || (this.lkD[ti] = this.t + 3, this.rng() < 0.35)) && this.lk[ti].find(x => x.l.kind === 'press' && x.men.filter(m => m && dist(m, car) < 24).length >= 2); if (pr) { this.lkD[ti] = this.t + 16; this.lkS[ti] = { x: pr, kind: 'press', t0: this.t, step: 0, car }; this.lkShow(ti, pr, pr.men); continue; }
         const D0 = p => (p.x - own) * d, tp = k > 0.28 && k < 0.62 && this.lk[ti].find(x => x.l.kind === 'trap'); if (tp && tp.men.filter(m => m && D0(m) < D0(car) - 3).length >= 2) { const back = Math.min(...this.players.filter(p => p.team === ti && !p.isGK && !p.dummy).map(D0)); const rn = this.players.filter(p => p.team !== ti && p !== car && !p.isGK && !p.dummy && D0(p) < back + 11 && D0(p) > back - 1.5).sort((p, q) => D0(p) - D0(q))[0]; if (rn) { this.lkD[ti] = this.t + 20; this.lkS[ti] = { x: tp, kind: 'trap', t0: this.t, step: 0, rn }; if (!this.ctlOf(rn)) rn._lkRun = { x: clamp(rn.x - d * 3, 3, PITCH_W - 3), y: rn.y, until: this.t + 1.9, late: 1 }; tp.men.forEach(m => { if (m) m._lkD = this.t + 3; }); this.lkShow(ti, tp, tp.men); continue; } }      // v452: a runner waits on the line
         const gt = k < 0.27 && Math.abs(car.y - PH2) < 24 && this.lk[ti].find(x => x.l.kind === 'gate'); if (gt) { this.lkD[ti] = this.t + 34; this.lkS[ti] = { x: gt, kind: 'gate', t0: this.t, step: 0 }; gt.men.forEach(m => { if (m) m._lkD = this.t + 4.5; }); this.lkShow(ti, gt, gt.men); }
         continue;
@@ -7089,7 +7182,10 @@ void main(){
       if (!car || this.t < this.lkNext[ti] || car.isGK) { this.lkR[ti] = null; continue; }
       let best = null; for (const x of this.lk[ti]) { if (x.l.kind === 'cor' || x.l.kind === 'press' || x.l.kind === 'gate' || x.l.kind === 'trap') continue; const c = this.lkCast(x, car); if (c && this.lkFits(x, c) && (!best || x.n > best.x.n || x.n === best.x.n && x.l.k !== this._lkLast && best.x.l.k === this._lkLast)) best = { x, c }; }
       if (best) best.t = this.t; else { const o = this.lkR[ti]; if (o && this.ctlOf(car) && o.c.a === car && this.t - o.t < (this.hx >= 20 ? 1.4 : 0.8) && (!o.c.w || o.c.w.cool.stun <= 0)) best = o; }      // the hint stays up a moment, so there is time to press
-      this.lkR[ti] = best; if (best && !this.ctlOf(car) && this.t - (b.gotT || 0) > 0.25) this.lkBegin(ti, best);      // the computer plays it at once, you play it with PASS
+      this.lkR[ti] = best; if (best && !this.ctlOf(car) && this.t - (b.gotT || 0) > 0.25) {      // the computer plays it, you play it with PASS
+        if (this.hx < 24) this.lkBegin(ti, best);
+        else { const w9 = car._lkW; if (!w9 || w9.g !== b.gotT || w9.k !== best.x.l.k) { const gX = d > 0 ? PITCH_W : 0, f9 = best.c.f || best.c.w, near = f9 ? clamp(1 - Math.hypot(gX - f9.x, PH2 - f9.y) / 45, 0, 1) : 0.4, pr = this.pressure(car); car._lkW = { g: b.gotT, k: best.x.l.k, y: this.rng() < 0.2 + 0.16 * near + (pr > 4 ? 0.05 : -0.04) + 0.02 * this.lvl[ti] }; }      // v455 (JODIO): he chooses to, about one chance in three or four, more often when it can end in a goal
+          if (car._lkW.y) this.lkBegin(ti, best); } }
     }
   };
   /** You press a pass button while the play is ready. */
