@@ -4969,7 +4969,7 @@ window.RUT = window.RUT || {};
     stadium: { F: 900, H: 40, BACK: 97, ROW: 128, Z: 2.1, FY: 0.4 },
     end: { F: 1034, H: 29.6, BACK: 97, ROW: 128, Z: 2.1, FY: 0.5 },
   };
-  const CAM_ORDER = ['tv', 'dyn', 'fc', 'stadium']      // v455 (JODIO): the views that made the players big (Wide, Close, Touchline, End to end) are gone
+  const CAM_ORDER = ['tv', 'dyn', 'fc', 'stadium', 'low', 'end'];      // v462 (JODIO): Touchline and End to end are back; Wide and Close stay out
  ;
   // Graphics: canvas resolution (share of 1080 lines) per preset. Auto starts high and steps down by itself when frames run long.
   const GFX_Q = { ultra: 1440 / 1080, '3d': 1, high: 1, med: 0.67, low: 0.5, potato: 0.34 }, Q_STEPS = [1, 0.83, 0.67, 0.5, 0.34];

@@ -195,7 +195,7 @@
   const SET = Object.assign({ net: 'online', lang: 'en', assist: 'semi', surface: 'dry', ballModel: 'match', gfx: null, camera: null, touch: 'auto' }, (function () { try { return JSON.parse(localStorage.getItem(SETKEY) || '{}') || {}; } catch (e) { return {}; } })());
   const saveSet = () => { try { localStorage.setItem(SETKEY, JSON.stringify(Object.assign({}, SET, { difficulty: App.difficulty, halfSeconds: App.halfSeconds, style: App.style, oppStyle: App.oppStyle, knockout: !!App.knockout, pitch: App.pitch }))); } catch (e) { /* storage blocked */ } };
   (function loadApp() { let o = {}; try { o = JSON.parse(localStorage.getItem(SETKEY) || '{}') || {}; } catch (e) { /* ignore */ }
-    ['difficulty', 'halfSeconds', 'style', 'oppStyle', 'knockout', 'pitch'].forEach(k => { if (o[k] != null) App[k] = o[k]; }); if (/^(wide|close|low|end)$/.test(SET.camera)) SET.camera = 'tv'; if (/^(wide|close|low|end)$/.test(App.camMode)) App.camMode = 'tv'; if (SET.camera) App.camMode = SET.camera; })();
+    ['difficulty', 'halfSeconds', 'style', 'oppStyle', 'knockout', 'pitch'].forEach(k => { if (o[k] != null) App[k] = o[k]; }); if (/^(wide|close)$/.test(SET.camera)) SET.camera = 'tv'; if (/^(wide|close)$/.test(App.camMode)) App.camMode = 'tv'; if (SET.camera) App.camMode = SET.camera; })();
   /** On-screen touch controls: always, never, or (auto) when the main pointer is a finger. */
   const touchOn = () => SET.touch === 'on' || (SET.touch !== 'off' && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 600));      // v431: a phone always gets the buttons
   const physCfg = () => ({ surface: SET.surface, ballModel: SET.ballModel, assist: SET.assist });
@@ -449,7 +449,7 @@ bringClub(t); }, true);
         <label>Graphics</label>
         ${opt('gfx', '3d', [['3d', 'Full 3D (WebGL)'], ['ultra', 'Ultra 1440p'], ['high', 'High'], ['med', 'Medium'], ['low', 'Low'], ['potato', 'Potato'], ['auto', 'Auto']])}
         <label>Camera</label>
-        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['dyn', 'Dynamic', 'moves in near goal'], ['fc', 'FC27'], ['stadium', 'Stadium', 'high, sees most of the pitch']])}
+        ${opt('camera', App.camMode || 'tv', [['tv', 'TV'], ['dyn', 'Dynamic', 'moves in near goal'], ['fc', 'FC27'], ['stadium', 'Stadium', 'high, sees most of the pitch'], ['low', 'Touchline', 'low, close to the grass'], ['end', 'End to end', 'behind your team']])}
         <label>Mobile mode (touch controls)</label>
         ${opt('touch', SET.touch || 'auto', [['auto', 'Auto', 'phones and tablets'], ['on', 'Mobile mode ON', 'stick + buttons, any device'], ['off', 'Off', 'keyboard or gamepad']])}</div>
       <div class="px"><h3>Save</h3>
@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [462, '23 Dec 2026', ['<b>Two views are back:</b> Touchline (low, close to the grass) and End to end (behind your team). Pick them in Settings or with the Camera button in a match.']],
     [461, '23 Dec 2026', ['<b>You are more in control.</b> Players do half as much by themselves: Gametraits and Trickster+ dribbles start on their own half as often. When a pass is on its way and you steer, the receiver follows you and only runs to the ball by himself for the last 8 metres.']],
     [460, '23 Dec 2026', ['<b>Slower game.</b> Matches run almost 30% slower, online too, so you can see what is happening.', '<b>Bigger pitches.</b> Every pitch has 50% more grass: 7v7, 5v5, duels and training.']],
     [459, '23 Dec 2026', ['<b>No card limit any more.</b> Play with as many Team of the Year, Icon or other special cards as you like. The 5M fee is gone.', '<b>Special packs are harder.</b> Special cards are much rarer in every pack that is not guaranteed, and the highest rated ones are rarer in the guaranteed packs too. The chances on each pack are the real ones.', '<b>New card pictures.</b> Realistic, smaller heads and slightly fuller bodies on every card. Haaland has a blond buzz cut, Bellingham has more hair on top and no beard.']],
