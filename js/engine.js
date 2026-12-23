@@ -2153,6 +2153,21 @@ window.RUT = window.RUT || {};
     const D = this._dir; if (!D) return this._rpT * 30; let t = Math.min(this._rpT, D.T - 0.001), i = 0; while (i < D.s.length - 1 && t >= D.s[i].T) t -= D.s[i++].T;
     const q = D.s[i]; if (D.i !== i) { D.i = i; D.c = null; this._cutN = (this._cutN || 0) + 1; this._bv = null; this._wf = null; } D.t = t; this._slow = q.v; return q.f0 + t * 30 * q.v;
   };
+  /** v448 (JODIO): the scorer has reached the corner: the camera goes down on the grass in front of him and swings slowly round. Drawing only. */
+  P.celCam = function (dt) {
+    const c = this.celebration; if (this.phase !== 'goal' || !c || c.run || this.training || this._so || this.headless || !this._u3) return null; c.ot = (c.ot || 0) + (this.paused ? 0 : dt);
+    const p = c.p, u = clamp(c.ot / 4.5, 0, 1), e = u * u * (3 - 2 * u), a = (p.x > PW2 ? -1 : 1) * (0.75 - 1.15 * e), R = 8.6 - 2.2 * e; return { p: [clamp(p.x + Math.sin(a) * R, -6, PITCH_W + 6), Math.min(PITCH_H + 8.5, p.y + Math.cos(a) * R), 2.5 - 1.0 * e], t: [p.x, p.y, 1.35], f: 36 - 5 * e };
+  };
+  /** v448 (JODIO): a goal by a Team or Player of the Year: the floodlights go down, a spotlight finds him, flares in his colours burn all round and paper falls. */
+  P.starShow = function (ctx, proj) {
+    const c = this.celebration; if (this.phase !== 'goal' || !c || !/^(tafc|tpsg|pfty)$/.test(c.p.card.promo || '')) return; const p = c.p, k = p.card.promo, t = c.st = (c.st || 0) + (this.paused ? 0 : 1 / 60), on = clamp(t * 1.6, 0, 1), C = k === 'tafc' ? ['255,48,56', '255,255,255', '255,206,84'] : k === 'tpsg' ? ['52,98,255', '226,22,48', '255,255,255'] : ['64,170,255', '255,206,84', '190,235,255'], s = proj(p.x, p.y, 1), r = Math.max(26, s.k * 3.4);
+    ctx.save(); { const g = ctx.createRadialGradient(s.x, s.y, r * 0.55, s.x, s.y, r * 3.2); g.addColorStop(0, 'rgba(2,3,14,0)'); g.addColorStop(1, 'rgba(2,3,14,' + (0.62 * on).toFixed(3) + ')'); ctx.fillStyle = g; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); }
+    ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const x = s.x + (i - 1) * r * 1.5 + Math.sin(t * 1.3 + i * 2) * r * 0.5, g = ctx.createLinearGradient(x, 0, s.x, s.y); g.addColorStop(0, `rgba(${C[i]},${0.26 * on})`); g.addColorStop(1, `rgba(${C[i]},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 4, -10); ctx.lineTo(x + 4, -10); ctx.lineTo(s.x + r * 0.62, s.y + s.k); ctx.lineTo(s.x - r * 0.62, s.y + s.k); ctx.fill(); }
+    if (!c.run) { const ct = c.fl = (c.fl || 0) + (this.paused ? 0 : 1 / 60), lite = !!window.RUT_LITE, N = lite ? 4 : 7; for (let i = 0; i < N; i++) { const a = Math.PI * (1.02 + 0.96 * i / (N - 1)), fx = p.x + Math.cos(a) * 5.2, fy = p.y + Math.sin(a) * 3.2, col = C[i % 3], q = proj(fx, fy, 0.25), fk = 0.75 + 0.25 * Math.sin(ct * 31 + i * 5); if (q.k < 0.5 || q.k > s.k * 1.25 || Math.abs(q.x - s.x) < s.k * 1.15) continue;
+        const gg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.k * 0.62 * fk); gg.addColorStop(0, 'rgba(255,255,255,.95)'); gg.addColorStop(0.16, `rgba(${col},.85)`); gg.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(q.x, q.y, q.k * 0.62, 0, 7); ctx.fill();
+        for (let j = 0; j < (lite ? 5 : 9); j++) { const u = (ct * 0.42 + j / 9 + i * 0.137) % 1, z = proj(fx + Math.sin(j * 7 + ct * 0.8 + i) * (0.3 + u * 1.3), fy, 0.4 + u * 5.2), R = z.k * (0.35 + u * 1.5), A = 0.24 * (1 - u) * Math.min(1, u * 6) * Math.min(1, ct); const h = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, R); h.addColorStop(0, `rgba(${col},${A.toFixed(3)})`); h.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = h; ctx.beginPath(); ctx.arc(z.x, z.y, R, 0, 7); ctx.fill(); } } }
+    ctx.globalCompositeOperation = 'source-over'; for (let i = 0; i < (window.RUT_LITE ? 30 : 80); i++) { const x = (i * 97.3 + Math.sin(t * 1.6 + i) * 16) % VIEW_W, y = (i * 53.7 + t * (46 + i % 5 * 12)) % (VIEW_H + 20) - 10; ctx.globalAlpha = 0.85 * on; ctx.fillStyle = `rgb(${C[i % 3]})`; ctx.fillRect(x, y, 1 + 2 * Math.abs(Math.cos(t * 5 + i)), 2.2); } ctx.restore();
+  };
   /** Where the camera of the current replay shot stands: { p: [x, y, height], t: [x, y, height], f: field of view }. */
   P.oneView = true;      // v425 (JODIO): every replay is shown from the camera you play with, in one go
   P.cineCam = function (dt) {
@@ -4985,7 +5000,7 @@ window.RUT = window.RUT || {};
       const draw3D = !lowGPU || cameraMoved || this.phase === 'replay' || this.spCamera() || this._spK || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
-      const cine = this.phase === 'replay' ? this.cineCam(dt) : null; let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera(); if (spc && spc.lng) { const o9 = this.ball.owner, c9 = o9 && this.ctlOf(o9), m9 = o9 && this.spMode(o9, c9); if (this.net && c9 !== this.ctls[this.net.me]) spc = null; else if (m9) { const T9 = this.spTarget(m9, { spAim: (c9.spAim || 0) * 0.5, spH: c9.spH });      // the camera turns half as far as the aim, so the cursor settles
+      const cine = this.phase === 'replay' ? this.cineCam(dt) : this.celCam(dt); let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera(); if (spc && spc.lng) { const o9 = this.ball.owner, c9 = o9 && this.ctlOf(o9), m9 = o9 && this.spMode(o9, c9); if (this.net && c9 !== this.ctls[this.net.me]) spc = null; else if (m9) { const T9 = this.spTarget(m9, { spAim: (c9.spAim || 0) * 0.5, spH: c9.spH });      // the camera turns half as far as the aim, so the cursor settles
         spc.gx = T9.x; spc.gy = T9.y; this._lngT = T9; } else if (this._lngT) { spc.gx = this._lngT.x; spc.gy = this._lngT.y; } }      // v419: the set-piece camera stays with the strike for a moment before it lets go
       if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: spc.lng ? 0 : cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
       else if (this._spK && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
@@ -5007,6 +5022,7 @@ window.RUT = window.RUT || {};
       const b = this.ball, tc = G3 ? null : { shot: '#ffffff' }[b.trailType];
       if (tc) b.trail.forEach((q, i) => { const s = proj(q.x, q.y, q.z + 0.11); ctx.globalAlpha = i / b.trail.length * 0.8; ctx.fillStyle = tc; const w = Math.max(2, Math.round(0.25 * s.k / ZOOM)); ctx.fillRect(Math.round(s.x - w / 2), Math.round(s.y - w / 2), w, w); });
       ctx.globalAlpha = 1;
+      this.starShow(ctx, proj);
       this.drawOverlay(ctx, proj, false);
       return true;
     } catch (e) {
@@ -5092,7 +5108,7 @@ void main(){
       GFX.standsEnd = buildStands(PITCH_H + GMY_FAR + GMY_NEAR, 11);
       GFX.sprite = document.createElement('canvas'); GFX.sprite.width = 32; GFX.sprite.height = 40;
     }
-    this._cine = this.phase === 'replay' && !!this._dir && !this.oneView; if (this.phase === 'replay' && this._cutC !== this._cutN) { this._cutC = this._cutN; const B = this.ball; Object.assign(this.cam, { x: B.x, y: B.y, vx: 0, vy: 0 }); } useCam(this._cine ? 'tv' : this.camMode);
+    this._cine = this.phase === 'replay' && !!this._dir && !this.oneView || this.phase === 'goal' && !!this.celebration && !this.celebration.run && !this.training && !this._so && !!this._u3 && !this._u3Fail; if (this.phase === 'replay' && this._cutC !== this._cutN) { this._cutC = this._cutN; const B = this.ball; Object.assign(this.cam, { x: B.x, y: B.y, vx: 0, vy: 0 }); } useCam(this._cine ? 'tv' : this.camMode);
     const b = this.ball;
     // ---- camera: follows the ball, leads it a little
     const ft = this.phase === 'goal' && this.celebration ? this.celebration.p : b;   // after a goal the camera follows the scorer to the corner
@@ -5535,7 +5551,7 @@ void main(){
   };
   const weakSty = (s, k) => k && k.weak ? Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 0.94, follow: ((s && s.follow) || 1) * 0.94, arms: ((s && s.arms) || 1) * 1.2 }) : s || null;      // off the weaker foot: a shorter, more careful swing with the arms out
   const PASS_STY = { back: 1.2, follow: 1.2, arms: 1.12 }, bigSty = s => Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 1.1, follow: ((s && s.follow) || 1) * 1.08, arms: ((s && s.arms) || 1) * 1.08 });      // v447: bigger swings, so passes and shots read from the stands
-  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|knuckle|snap|place|curl|power|lowdr|stretch)$/;
+  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|knuckle|bike|snap|place|curl|power|lowdr|stretch)$/;
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167) * (this._slow || 1), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0, cut: this._cutN });
@@ -5543,7 +5559,7 @@ void main(){
     const anim0 = anim, left = this.leftFoot(p), b0 = this.ball, st = PA.playerStyle(p.card); L.lf = left; let clip = null, cu = 0, mir = left, sty = null, runPh = null;
     { // which whole-body clip is he in? (v416) a strike runs on its own clock, so the follow-through is never cut short
       const k = p.cool.kick || 0; if (dt > 0 && b0.last === p && k > (m.ck || 0) + 0.06) { const v = Math.hypot(b0.vx, b0.vy, b0.vz), kt = p.kickType, up = b0.vz / Math.max(1, v), wide = Math.abs(p.y - PH2) > 17 && (p.x - PW2) * this.teams[p.team].dir > 12;
-        let n = m.ti != null && this.t - m.ti < 0.4 ? 'tithrow' : p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : b0.shot && b0.shot.kn && b0.shot.kn.big ? 'knuckle' : this.shotClip(p, v, st)) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 29 ? 'drive' : this.t - (p._gotAt || -9) < 0.45 ? 'pass1' : 'pass';
+        let n = m.ti != null && this.t - m.ti < 0.4 ? 'tithrow' : p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? ((b0.trailType === 'shot' || kt === 'shot') && (p.pf['Acrobatic'] || p.card.promo && p.card.rating >= 94) && (p.card.sub.agility || 60) > 74 ? 'bike' : 'volley') : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : b0.shot && b0.shot.kn && b0.shot.kn.big ? 'knuckle' : this.shotClip(p, v, st)) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 29 ? 'drive' : this.t - (p._gotAt || -9) < 0.45 ? 'pass1' : 'pass';
         if (m.lcl && m.lcl !== n && (PASSY.test(n) && PASSY.test(m.lcl) || SHOTTY.test(n) && SHOTTY.test(m.lcl))) n = m.lcl;      // the leg is already on its way: finish the swing he started
         const c = PA.clipInfo(n), same = m.lcl === n && m.lcu != null, kf = p._kf, sty = SHOTTY.test(n) ? bigSty(weakSty(st.sty, kf)) : PASS_STY;
         m.act = { n, d: c.d, c: c.c, u: clamp(m.lcu != null && m.lcl === n ? m.lcu : 0, PASSY.test(n) ? c.c - 0.01 : c.c - 0.1 / c.d, PASSY.test(n) ? c.c : c.c - 0.035 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty, mir: same ? m.mir : p.isGK || !kf ? left : kf.left, pass: PASSY.test(n) }; } m.ck = k;
@@ -5983,7 +5999,7 @@ void main(){
     if (this.goalFlash > 0) {
       this.goalFlash -= 1 / 60;
       const cols = ['#ff3030', '#ffe600', '#30ff60', '#30c0ff', '#ff40ff'];
-      this.fcText(ctx, 'GOAL!', VIEW_W / 2, 108 + VOFF, cols[Math.floor(this.goalFlash * 12) % cols.length], 'center', 40, 900);
+      this.fcText(ctx, 'GOAL!', this._cine ? VIEW_W * 0.2 : VIEW_W / 2, this._cine ? VIEW_H * 0.3 : 108 + VOFF, cols[Math.floor(this.goalFlash * 12) % cols.length], 'center', 40, 900);
     }
     if (this.phase === 'halftime') this.fcText(ctx, 'HALF TIME', VIEW_W / 2, 118 + VOFF, '#ffffff', 'center', 26, 900);
     if (this.phase === 'end') this.fcText(ctx, 'FULL TIME', VIEW_W / 2, 118 + VOFF, '#ffe14a', 'center', 26, 900);
