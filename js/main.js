@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [466, '23 Dec 2026', ['<b>Computer players play their position.</b> The striker is a poacher: he stays on the shoulder of the last defender, does not run back to defend, and moves into the box for the cross. Defenders stay at home, midfielders do the work in between, the winger on the far side stays high and wide for the counter.', '<b>Knockout matches:</b> every club thinks faster, plays more as a team and reads you sooner than in the league phase.']],
     [465, '23 Dec 2026', ['<b>Fast and dynamic again:</b> matches run about 25% faster than in the last versions.', '<b>The same speed on every computer.</b> On a slower computer or phone the match could go into slow motion. It keeps its speed now, and the picture gets lighter sooner when the machine cannot keep up.', '<b>Champions League:</b> the big clubs are smarter. They decide faster, pass truer, play more as a team and learn sooner how you play. The bigger the club, the stronger.']],
     [464, '23 Dec 2026', ['<b>Smaller players</b> in every match view.', '<b>No more close-ups.</b> The camera no longer zooms in on a shot, goals and replays are shown from your match view, and set pieces, Touchline and End to end are filmed from further away.']],
     [463, '23 Dec 2026', ['<b>The ball is 50% faster:</b> passes, shots and crosses fly the same path in less time.', '<b>You decide when your keeper rushes out.</b> Without the ball press Q or SPACE; on a phone press KEEPER. He stays in his goal otherwise. Only the Sweeper Keeper Gametrait makes a keeper come out by himself. Computer keepers follow the same rule.']],
@@ -2537,7 +2538,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 26 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 27 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer

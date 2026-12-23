@@ -2473,6 +2473,14 @@ window.RUT = window.RUT || {};
    */
   const ORG = { cov: 4.9, covIn: 0.5, tight: 1.5, loose: 4.6, lane: 0.125, blockW: 37, shift: 0.55, trig: 2.3, sup: 9.8, supB: 8.4, wide: 0.41, rest: 13, space: 11 };
   Match.ORG = ORG;
+  /** v466 (JODIO: play by their position, a striker is a poacher). The man of a team who stays up front: its most central striker. */
+  P.poacher = function (team) {
+    const K = '_poa' + team, c = this[K]; if (c && this.t - c.t < 1 && this.t >= c.t) return c.p; const F = FORMATIONS[this.tac[team].formation]; let q = null, bs = -1e9;
+    this.players.forEach(p => { if (p.team !== team || p.isGK || p.dummy) return; const k = p.card.position, st = k === 'ST' || k === 'CF', fw = p.slot >= F.fwdFrom; if (!st && !fw) return; const v = (fw ? 10 : 0) + (st ? 8 : 0) - Math.abs((F.pts[p.slot] || [0, 34])[1] - 34) * 0.1; if (v > bs) { bs = v; q = p; } });
+    this[K] = { t: this.t, p: q }; return q;
+  };
+  /** How deep a man of this position works when the other side has the ball (share of the pitch from his own goal). */
+  P.homeDepth = function (p) { const F = FORMATIONS[this.tac[p.team].formation], k = p.card.position; return p.slot >= F.fwdFrom ? (k === 'LW' || k === 'RW' || k === 'LM' || k === 'RM' ? 0.46 : 0.55) : p.slot <= F.nDef ? 0.2 : k === 'CAM' ? 0.42 : k === 'CDM' ? 0.29 : 0.36; };
   /** Who does what when `team` does not have the ball. One plan for the whole side, five times a second. */
   P.orgPlan = function (team) {
     const key = '_og' + team, c = this[key]; if (c && this.t - c.t < 0.2 && this.t >= c.t && c.own === this.ball.owner) return c;
@@ -2480,8 +2488,15 @@ window.RUT = window.RUT || {};
     const m = new Map(), prev = c && c.man || new Map(), man = new Map(), out = { t: this.t, own: b.owner, m, man }, ch = b.owner || !to ? this.chaserFor(team) : null;
     const us = this.players.filter(p => p.team === team && !p.isGK && p.cool.stun <= 0), them = this.players.filter(o => o.team !== team && !o.isGK && o !== to), dg = Math.hypot(at.x - own, at.y - PH2), ux = (own - at.x) / (dg || 1), uy = (PH2 - at.y) / (dg || 1);
     let free = us.filter(p => p !== ch && !this.ctlOf(p));
+    // v466: the striker does not come back to defend. He waits on the last defender's shoulder, on the side away from the ball, ready for the counter
+    const pos9 = this.hx >= 27; if (pos9) { const q = this.poacher(team); if (q && free.includes(q)) { let ln = own + dir * PITCH_W * 0.52; const ds = this.players.filter(o => o.team !== team && !o.isGK).map(o => (o.x - own) * dir).sort((a, z) => z - a)[0]; if (ds != null) ln = own + dir * clamp(ds - 0.8, PITCH_W * 0.5, PITCH_W * 0.7);
+      m.set(q, { x: ln, y: PH2 + (at.y > PH2 ? -1 : 1) * PITCH_H * 0.1, s: Math.abs(q.x - ln) > 14, k: 'out' }); free = free.filter(p => p !== q); }
+      // the winger on the far side stays high and wide as well; the one on the ball's side helps
+      const Fw = FORMATIONS[this.tac[team].formation], wg = free.filter(p => p.slot > Fw.nDef && (/^[LR][WM]$/.test(p.card.position) || p.slot >= Fw.fwdFrom)).sort((a, z) => Math.abs(z.y - at.y) - Math.abs(a.y - at.y))[0];
+      if (wg && free.length > (rs ? 2 : 3) && Math.abs(wg.y - at.y) > PITCH_H * 0.18) { const x = own + dir * clamp((at.x - own) * dir + 12, PITCH_W * 0.42, PITCH_W * 0.6); m.set(wg, { x, y: PH2 + (at.y > PH2 ? -1 : 1) * PITCH_H * 0.36, s: Math.abs(wg.x - x) > 14, k: 'out' }); free = free.filter(p => p !== wg); } }
+    const cost9 = (p, x) => pos9 ? Math.abs(this.homeDepth(p) * PITCH_W - (x - own) * dir) * 0.3 : 0;
     // a pass is on its way: the nearest man closes the receiver, on the goal side
-    if (!b.owner && to && free.length) { const x = at.x + ux * 1.3, y = at.y + uy * 1.3; let q = null, bd = 1e9; free.forEach(p => { const d = len(p.x - x, p.y - y); if (d < bd) { bd = d; q = p; } }); m.set(q, { x, y, s: 1, k: 'press' }); out.press = q; free = free.filter(p => p !== q); }
+    if (!b.owner && to && free.length) { const x = at.x + ux * 1.3, y = at.y + uy * 1.3; let q = null, bd = 1e9; free.forEach(p => { const d = len(p.x - x, p.y - y) + cost9(p, x) * 0.5; if (d < bd) { bd = d; q = p; } }); m.set(q, { x, y, s: 1, k: 'press' }); out.press = q; free = free.filter(p => p !== q); }
     const pr = out.press || ch || us.find(p => this.ctlOf(p));
     // the cover: behind the presser, a little inside. Close to goal he comes tighter; on a trigger he joins in and shuts the other side
     if (free.length > 1 || free.length && dg < 24) {
@@ -2489,7 +2504,7 @@ window.RUT = window.RUT || {};
       const two = b.owner && !b.owner.isGK && !beaten && (hot || back && cs < 4.5 || wall && cs < 5) && pr && len(pr.x - at.x, pr.y - at.y) < 4.5, side = Math.abs(at.y - PH2) > 3 ? (at.y > PH2 ? -1 : 1) : (pr && pr.y > at.y ? -1 : 1);
       let d = beaten ? Math.min(2.4, dg * 0.2) : clamp(dg * 0.28, 2.4, O.cov * (rs ? 1.15 : 1)), a = beaten ? 0.1 : O.covIn; if (two) { d = 2.1; a = 1.5; }
       const ca = Math.cos(a), sa = Math.sin(a) * (ux * side >= 0 ? 1 : -1), x = at.x + (ux * ca - uy * sa) * d, y = at.y + (ux * sa + uy * ca) * d;
-      let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - x, p.y - y) - (c && c.cover === p ? 2.5 : 0) + ((p.x - at.x) * dir > 1 ? 4 : 0); if (v < bd) { bd = v; q = p; } });
+      let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - x, p.y - y) - (c && c.cover === p ? 2.5 : 0) + ((p.x - at.x) * dir > 1 ? 4 : 0) + cost9(p, x); if (v < bd) { bd = v; q = p; } });
       if (q && !(rs && bd > 16)) { out.cover = q; out.two = !!two; m.set(q, { x, y, s: beaten || two || bd > 5, k: two ? 'trap' : 'cover' }); free = free.filter(p => p !== q); }
     }
     // everybody else: one opponent each, the most dangerous first
@@ -2497,7 +2512,7 @@ window.RUT = window.RUT || {};
     const spot = o => { const l = Math.hypot(own - o.x, PH2 - o.y) || 1, near = clamp(1 - (l - 12) / 30, 0, 1), off = O.loose + (O.tight - O.loose) * near; let x = o.x + (own - o.x) / l * off + (at.x - o.x) * O.lane * (1 - near * 0.6), y = o.y + (PH2 - o.y) / l * off + (at.y - o.y) * O.lane * (1 - near * 0.6);
       const dp = (x - own) * dir; if (dp > top) x = own + dir * top; if (near < 0.7) y = clamp(y, yc - hw, yc + hw); return { x, y, near }; };
     const T = them.map(o => { const l = Math.hypot(own - o.x, PH2 - o.y); return { o, w: l + dist(o, at) * 0.25 - (o._lkRun || o._smGo ? 8 : 0), p: spot(o) }; }).sort((a, z) => a.w - z.w);
-    T.forEach(t => { if (!free.length) return; let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - t.p.x, p.y - t.p.y) - (prev.get(p) === t.o ? 4 : 0) + (p.slot >= FORMATIONS[this.tac[team].formation].fwdFrom ? 5 : 0); if (v < bd) { bd = v; q = p; } });
+    T.forEach(t => { if (!free.length) return; let q = null, bd = 1e9; free.forEach(p => { const v = len(p.x - t.p.x, p.y - t.p.y) - (prev.get(p) === t.o ? 4 : 0) + (p.slot >= FORMATIONS[this.tac[team].formation].fwdFrom ? 5 : 0) + cost9(p, t.p.x); if (v < bd) { bd = v; q = p; } });
       man.set(q, t.o); m.set(q, { x: t.p.x, y: t.p.y, s: bd > 3 && (t.p.near > 0.12 || bd > 6), k: 'mark', o: t.o }); free = free.filter(p => p !== q); });
     // a man over: he guards the space in front of the goal, or waits up the pitch as the way out
     free.forEach((p, i) => { const up = p.slot >= FORMATIONS[this.tac[team].formation].fwdFrom && dg > 26; m.set(p, up ? { x: clamp(at.x + dir * 9, 8, PITCH_W - 8), y: PH2 + (PH2 - at.y) * 0.3, s: 0, k: 'out' } : { x: own + dir * clamp(dg * 0.45, 9, 26), y: PH2 + (at.y - PH2) * 0.35 + i * 6, s: 1, k: 'zone' }); });
@@ -2522,8 +2537,11 @@ window.RUT = window.RUT || {};
     if (!c || this.t - c.t > 0.3 || this.t < c.t || c.car !== car) {
       const us = this.players.filter(q => q.team === p.team && !q.isGK && q !== car), adv = (car.x - own) * dir, m = new Map(), old = c || {};
       // at home: the deepest men stay behind the ball, one more than nobody in 5v5, two in 7v7 once the ball is up the pitch
-      const deep = us.slice().sort((a, z) => (a.x - own) * dir - (z.x - own) * dir + (a.slot - z.slot) * 0.6), nr = rs ? 1 : adv > PITCH_W * 0.45 ? 2 : 1, rest = deep.slice(0, nr);
+      const po = this.hx >= 27 ? this.poacher(p.team) : null, F9 = FORMATIONS[this.tac[p.team].formation], rl = q => po ? (q === po ? 200 : q.slot > F9.nDef ? 60 * this.homeDepth(q) : 0) : 0;      // v466: the defenders stay at home, not whoever happens to be deep
+      const deep = us.slice().sort((a, z) => rl(a) - rl(z) + (a.x - own) * dir - (z.x - own) * dir + (a.slot - z.slot) * 0.6), nr = rs ? 1 : adv > PITCH_W * 0.45 ? 2 : 1, rest = deep.slice(0, nr);
       rest.forEach((q, i) => m.set(q, { x: own + dir * clamp(adv - O.rest - i * 1.5, 9, PITCH_W * 0.56), y: PH2 + (car.y - PH2) * 0.35 + (nr > 1 ? (i ? 1 : -1) * 8 * (rest[0].y > rest[1].y ? -1 : 1) : 0), w: 0.75, k: 'rest' }));
+      // v466: the striker lives between the last two defenders and moves across the goal, never square with the carrier
+      if (po && po !== car && !m.has(po)) { const ln = this.offsideLine(p.team), gX = own + dir * PITCH_W, near = Math.abs(car.x - gX) < 32, wideC = Math.abs(car.y - PH2) > PITCH_H * 0.24, x = near ? gX - dir * (wideC ? 7.5 : 10) : ln != null && !rs ? ln - dir * 0.8 : car.x + dir * 20; m.set(po, { x: clamp(dir > 0 ? Math.max(x, car.x + (near ? -4 : 8)) : Math.min(x, car.x - (near ? -4 : 8)), 6, PITCH_W - 6), y: PH2 + (car.y > PH2 ? -1 : 1) * (wideC ? 3.2 : 5.5), w: 0.85, k: 'poach' }); }
       const oth = us.filter(q => !m.has(q));
       // support: the two nearest, each on his own side, one ahead and one level or behind
       const sd = car.y > PH2 ? -1 : 1, pts = [{ x: car.x + dir * O.sup * 0.72, y: car.y + sd * O.sup * 0.72 }, { x: car.x - dir * O.supB * 0.35, y: car.y - (Math.min(car.y, PITCH_H - car.y) > 11 ? sd : -sd) * O.supB }];
@@ -3217,11 +3235,12 @@ window.RUT = window.RUT || {};
     let best = null, bd = 1e9;
     const bp = { x: b.x + b.vx * 0.3, y: b.y + b.vy * 0.3 };
     const bt = this._beat;
-    this.players.forEach(p => { if (p.team !== team || p.isGK || p.cool.stun > 0) return; if (bt && bt.p === p && this.t - bt.t < 1.8) return; const d = dist(p, bp) + (b.owner && b.owner.team !== team ? (p.tr.has('lzy') ? 14 : 0) + (p.tr.has('iso') && p.isoT > 5 ? 8 : 0) - (p.tr.has('wrk') ? 3 : 0) - (p.tr.has('stp') ? 1.5 : 0) : 0); if (d < bd) { bd = d; best = p; } });
+    const own9 = this.teams[team].dir > 0 ? b.x : PITCH_W - b.x, po9 = this.hx >= 27 && !(b.last && b.last.team === team && !b.owner) && own9 < PITCH_W * 0.5 ? this.poacher(team) : null;      // v466: the striker only presses in the other half
+    this.players.forEach(p => { if (p.team !== team || p.isGK || p.cool.stun > 0) return; if (bt && bt.p === p && this.t - bt.t < 1.8) return; const d = dist(p, bp) + (p === po9 && dist(p, b) > 5 ? 30 : 0) + (b.owner && b.owner.team !== team ? (p.tr.has('lzy') ? 14 : 0) + (p.tr.has('iso') && p.isoT > 5 ? 8 : 0) - (p.tr.has('wrk') ? 3 : 0) - (p.tr.has('stp') ? 1.5 : 0) : 0); if (d < bd) { bd = d; best = p; } });
     if (b.owner && b.owner.team !== team && this.tac[team].defSmart) { const rz = this.rushMap(team).inv.get(b.owner); if (rz) best = rz; }   // a carrier inside the rush zone: his rusher is the one pressing
     // defend one at a time: the man already pressing the carrier keeps the job unless a team-mate is clearly closer
     this.presser = this.presser || [null, null];
-    const cur = this.presser[team];
+    const cur = po9 && this.presser[team] === po9 && best !== po9 ? null : this.presser[team];
     if (!b.owner && cur && cur !== best && cur.cool.stun <= 0 && !cur.isGK && dist(cur, bp) < bd + 3.5) best = cur;   // loose ball: the man already going for it keeps going until someone gets it
     if (b.owner && b.owner.team !== team && cur && cur !== best && cur.cool.stun <= 0 && !cur.isGK && !(bt && bt.p === cur && this.t - bt.t < 1.8) && dist(cur, bp) < bd + 2.2) best = cur;
     this.presser[team] = best;
