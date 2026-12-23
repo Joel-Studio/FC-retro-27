@@ -7117,7 +7117,10 @@ void main(){
     roll: (m, p, X) => !!m.smMan(p, X, (q, l) => l > 7 && l < 34 && m.smFree(q) > 5 && !m.laneBlocked(p, q, true), q => m.smFree(q)), throw: (m, p, X) => !!SMF.thr(m, p, X), thr: (m, p, X) => m.smMan(p, X, (q, l) => l > 14 && l < 48 && (q.x - p.x) * X.d > 10 && m.smFree(q) > 4, (q, l) => (q.x - p.x) * X.d * 0.3 + Math.min(10, m.smFree(q))), punt: (m, p, X) => !!SMF.pnt(m, p, X), pnt: (m, p, X) => m.smMan(p, X, (q, l) => l > 34 && l < 78 && (X.off == null || (q.x - X.off) * X.d < 0.5), (q, l) => (q.x - p.x) * X.d * 0.4 + Math.min(8, m.smFree(q))),
   };
   /** The moments that fit p right now. */
-  P.smFits = function (p, L) {
+  /** v471 (JODIO: no shots from half court): how far from goal, in metres, each shooting move may start; and no shot of a moment at all from more than 28. */
+  const SM_MAX = { cutf: 28, cutl: 23, outs: 24, fakes: 21, far: 26, knuck: 27, low: 18, near: 15, chip: 18, first: 17, vol: 17, head: 12 };
+  P.smFits = function (p, L) { const F = this.smFits0(p, L); if (this.hx < 31 || !F.length) return F; const T = this.ball.owner === p ? p : this.ball.passTo && this.ball.passTo.p === p ? this.ball.passTo : p, d = len((this.teams[p.team].dir > 0 ? PITCH_W : 0) - T.x, PH2 - T.y); return F.filter(m => !SM_MAX[m.k] || d <= SM_MAX[m.k]); };
+  P.smFits0 = function (p, L) {
     const b = this.ball, car = b.owner, own = this.teams[p.team].dir > 0 ? 0 : PITCH_W, out = [];
     if (car === p) { if (p.cool.kick > 0 || p.cool.stun > 0) return out; const X = this.smCtx(p); for (const m of L) if (m.on === (p.isGK ? 'g' : 'o') && SMF[m.k](this, p, X)) out.push(m); return out; }
     if (p.isGK) { const gd = Math.abs(b.x - own), foe = car ? car.team !== p.team : b.last && b.last.team !== p.team; if (!foe) return out; const cd = car ? dist(car, p) : 99, bx = car && this.inBox(car, p.team), one = car && !this.players.some(q => q.team === p.team && !q.isGK && !q.dummy && Math.abs(q.x - own) < Math.abs(car.x - own) - 0.5 && dist(q, car) < 14);
@@ -7206,7 +7209,7 @@ void main(){
   };
   /** A shot of a moment: the stick picks the corner, else the far one (near = the near one). */
   P.smShot = function (S, type, o) {
-    const p = S.p, X = this.smCtx(p), A = this.smAim(p); o = o || {}; let side = o.near ? X.sd : -X.sd; if (X.wide < 2.5 && X.gk) side = X.gk.y > PH2 ? -1 : 1; if (A.l && Math.abs(A.y) > 0.55 && !o.near) side = Math.sign(A.y);
+    const p = S.p, X = this.smCtx(p), A = this.smAim(p); if (this.hx >= 31 && X.dg > 28) { this.smEnd(p.team); return; } o = o || {}; let side = o.near ? X.sd : -X.sd; if (X.wide < 2.5 && X.gk) side = X.gk.y > PH2 ? -1 : 1; if (A.l && Math.abs(A.y) > 0.55 && !o.near) side = Math.sign(A.y);
     const ty = PH2 + side * (GOAL_HALF - (o.near ? 0.55 : 0.5)); if (S.ok) this.shoot(p, 0, o.pow || 0.9, null, { auto: true, assist: 'full', type, ty, onFrame: true, long: !!o.long, gte: 2 }); else this.shoot(p, side * 0.8, o.pow || 0.9, null, { auto: true, assist: 'full', type });
     if (this.hx >= 29 && this.ball.shot && this.ball.shot.by === p) { const b = this.ball, h = b.shot; h.sm = S.ok ? 1 : 2; h.far9 = false; this._smLast = { t: this.t, m: S.m, p, ok: S.ok, top: b.trailType === 'finesse' }; if (!S.ok) { const r = this.rng(), k = X.gk, w = Math.hypot(b.vx, b.vy), ty = r < 0.45 && k ? k.y : r < 0.8 ? PH2 + side * (GOAL_HALF + 0.8 + 2 * this.rng()) : null; if (ty != null) { const a = Math.atan2(ty - b.y, X.gx - b.x); b.vx = Math.cos(a) * w; b.vy = Math.sin(a) * w; b.spin *= 0.15; h.curl = 0; h.aimY = ty; if (r < 0.45) h.far9 = true; } } }      // v469: a perfect moment beats the keeper most of the time, a badly timed one rarely
     S.step = 9; S.ts = this.t;
