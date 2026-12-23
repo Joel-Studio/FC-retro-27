@@ -199,3 +199,14 @@
 .pk-wait { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-color: #ffd36a; }
 @media (max-width: 900px), (max-height: 560px) { .pks { justify-content: flex-start; gap: 10px; } .pks-r { gap: 8px; } .pks-c { zoom: .72; } .pks.n5 .pks-c { zoom: .6; } .pks-h h2 { font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .pks-in { transition: none; } .pks-c.top .pks-in { animation: none; } }
+
+/* v471: switches for moments and connections */
+.mv-sw { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; margin-top: 6px; padding: 3px 9px 3px 4px; border: 0; border-radius: 99px; background: #2b3354; color: #cdd5f2; font: 700 12px Barlow, system-ui, sans-serif; cursor: pointer; }
+.mv-sw i { position: relative; width: 36px; height: 20px; border-radius: 99px; background: #0c1126; } .mv-sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #97a3cf; transition: left .15s; }
+.mv-sw[aria-checked="true"] { background: #1c7a43; color: #fff; } .mv-sw[aria-checked="true"] i::after { left: 19px; background: #fff; } .mv-sw:focus-visible { outline: 2px solid #ffd36a; outline-offset: 2px; }
+.lk .mv-sw { margin: 0 0 0 auto; align-self: center; flex: none; } .smo .mv-sw { display: flex; width: max-content; } .smo > div:has([aria-checked="false"]) b { opacity: .7; }
+.mv-all { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 12px; color: #ffd36a; } .mv-all span { flex: 1 1 200px; }
+
+.mv-pic { display: block; width: 100%; height: auto; margin: 8px 0 6px; border-radius: 6px; background: #35994a; }
+.mv-dl { margin: 0; font-size: 12.5px; line-height: 1.45; } .mv-dl dt { margin-top: 5px; font-weight: 800; color: #9ff0ff; } .mv-dl dd { margin: 0; color: #e8edff; }
+.smo { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; } .smo b { font-size: 14px; } .lk { flex-wrap: wrap; } .lk > span:nth-child(2) { flex: 1 1 0; min-width: 0; } .lk-info { flex: 1 1 100%; } .lk-info .mv-pic { max-width: 420px; }

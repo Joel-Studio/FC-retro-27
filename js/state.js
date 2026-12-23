@@ -284,10 +284,15 @@ window.RUT = window.RUT || {};
     },
 
     /** Starting XI as the match engine sees it: chemistry styles applied by each player's chem. */
+    /* v471 (JODIO): the moments and connections of your own club start OFF. moves = { sm: { 'cardId|kind': 1 }, lk: { connection: 1 } }: only these come up in your matches. */
+    movesOn() { const d = this.data, m = d.moves && typeof d.moves === 'object' ? d.moves : (d.moves = {}); m.sm = m.sm || {}; m.lk = m.lk || {}; return m; },
+    setMove(kind, key, on) { const m = this.movesOn()[kind]; if (on) m[key] = 1; else delete m[key]; this.save(); },
+    /** A card for a match, with what is switched on for it. A card without these lists (a computer team) uses everything. */
+    tagMoves(c) { if (!c) return c; const S = RUT.SM && RUT.SM.of(c), L = RUT.Links ? RUT.Links.of(c) : []; if (!S && !L.length) return c; const m = this.movesOn(); return Object.assign({}, c, { smx: (S || []).filter(x => m.sm[c.id + '|' + x.k]).map(x => x.k), lkx: L.filter(l => m.lk[l.k]).map(l => l.k) }); },
     matchCards() {
       const cards = this.squadCards();
       const chem = RUT.SBC.chemistry(cards);
-      return cards.map((c, i) => { if (!c) return c; const m = RUT.DB.applyChemStyle(c, this.data.items[this.data.squad.slots[i]].chemStyle, chem.perPlayer[i]), r = this.slotRole(i), od = this.data.items[this.data.squad.slots[i]].order; return (r || od) ? Object.assign({}, m, r ? { role: r } : {}, od ? { order: od } : {}) : m; });
+      return cards.map((c, i) => { if (!c) return c; const m = RUT.DB.applyChemStyle(c, this.data.items[this.data.squad.slots[i]].chemStyle, chem.perPlayer[i]), r = this.slotRole(i), od = this.data.items[this.data.squad.slots[i]].order; return this.tagMoves((r || od) ? Object.assign({}, m, r ? { role: r } : {}, od ? { order: od } : {}) : m); });
     },
     /** The role chosen for the player in XI slot i (null = Auto, the best fit). A role that doesn't belong to the slot's position group is ignored. */
     slotRole(i) {
