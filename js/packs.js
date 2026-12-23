@@ -82,6 +82,12 @@ window.RUT = window.RUT || {};
                odds: ['PFTY card: 40% (not guaranteed)', 'Featured PFTY cards twice as likely', '87+ player: 100%', '88+ player: about 35% a slot'] },
   };
 
+  // v446 (JODIO): TEAM OF THE YEAR club packs, a little cheaper than Players of the Year
+  [['tafc', 'Arsenal', 'afc'], ['tpsg', 'PSG', 'psg']].forEach(([pr, club, a]) => {
+    PACKS['ty' + a + 'g'] = { id: 'ty' + a + 'g', name: 'TOTY ' + club + ' Guaranteed Pack', price: 6500000, count: 6, tier: 'toty', anim: a, guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, team: { promo: pr, chance: 1 }, odds: ['1 Team of the Year ' + club + ' card: 100%', '87+ player: 100%', '88+ player: about 40% a slot', 'TOTY cards are untradeable'] };
+    PACKS['ty' + a] = { id: 'ty' + a, name: 'TOTY ' + club + ' Pack', price: 600000, count: 5, tier: 'toty', anim: a, guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, team: { promo: pr, chance: 0.09 }, odds: ['TOTY card: 9% (not guaranteed)', '85+ player: 100%', '88+ player: about 10% a slot', 'TOTY cards are untradeable'] };
+  });
+
   /** v409: which PFTY pick (1-based) a pack gives: higher overalls are rarer; `pool` 'featured' keeps to the 13 Featured cards. */
   function pftyPick(r, cfg) {
     const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
@@ -116,9 +122,10 @@ window.RUT = window.RUT || {};
     }
     ['topChance', 'nlpofmChance', 'clChance', 'nlstarChance', 'fstarChance', 'promoChance'].forEach(k => { if (p[k]) p[k] = Math.min(1, p[k] * LUCK); });
     if (p.pfty) p.pfty.chance = Math.min(1, p.pfty.chance * LUCK);
+    if (p.team) p.team.chance = Math.min(1, p.team.chance * LUCK);
     const T = p.bands.reduce((a, b) => a + b[2], 0), from = n => Math.round(p.bands.filter(b => b[0] >= n).reduce((a, b) => a + b[2], 0) / T * 1000) / 10, pc = v => Math.round(v * 1000) / 10 + '%';
     if (p.odds) p.odds = p.odds.map(t => t.replace(/^(8[78])\+ player: (?:about )?(?!100)[\d.]+%( a slot)?$/, (m, n) => `${n}+ player: about ${from(+n)}% a slot`)
-      .replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card|PFTY card): [\d.]+%/, (m, n) => { const v = /^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : /^Fut/.test(n) ? p.fstarChance : p.pfty.chance; return n + ': ' + pc(v); }));
+      .replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card|PFTY card|TOTY card): [\d.]+%/, (m, n) => { const v = /^TOTY/.test(n) ? p.team.chance : /^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : /^Fut/.test(n) ? p.fstarChance : p.pfty.chance; return n + ': ' + pc(v); }));
   });
 
   function pickBand(bands, r) {
@@ -178,7 +185,7 @@ window.RUT = window.RUT || {};
   function open(packId, opts) {
     opts = opts || {};
     const st = RUT.State.data; let def = PACKS[packId];
-    PACK_CAP = PACKS[packId] && (PACKS[packId].tier === 'bdor' || PACKS[packId].tier === 'pfty') ? 99 : 90;   // v409: PFTY packs reach the PFTY overalls
+    PACK_CAP = PACKS[packId] && (PACKS[packId].tier === 'bdor' || PACKS[packId].tier === 'pfty' || PACKS[packId].tier === 'toty') ? 99 : 90;   // v409: PFTY packs reach the PFTY overalls
     if (!def) return { ok: false, isValid: false, msg: 'Pack Failed: unknown pack.' };
     if (def.tier === 'bdor') return { ok: false, isValid: false, msg: 'This event has ended. Your owned players are kept.' };
     // v193 (JODIO): after 7 packs opened in a day (any pack, bought or owned) each further one costs a 200,000 fee
@@ -244,8 +251,12 @@ window.RUT = window.RUT || {};
     if (def.awardChance && RUT.DB.AWARD_IDS && (!RUT.bdorPackable || RUT.bdorPackable()) && r() < def.awardChance) { const ids = RUT.DB.AWARD_IDS; awN = 1 + Math.floor(r() * ids.length); if (ids[awN - 1]) cards.forEach((c, i) => { if (i !== bdIdx && (awIdx < 0 || c.rating < cards[awIdx].rating)) awIdx = i; }); }
     let pfIdx = -1, pfN = 0;   // v409 (JODIO): a Players of the Year card takes the place of the weakest pull
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
+    let tyIdx = -1, tyN = 0; if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
+      const T = RUT.TEAM_PROMO[def.team.promo].picks, w = T.map((p, i) => RUT.DB.TEAM_IDS[def.team.promo][i] ? (p.rating >= 97 ? 0.5 : p.rating >= 96 ? 0.85 : 1.2) : 0); let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
+      if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }
     const ut = !!def.untradeable;
     const items = cards.map((c, i) => {
+      if (i === tyIdx) { const k = def.team.promo, baseId = RUT.DB.TEAM_IDS[k][tyN - 1], card = RUT.DB.registerPromo(baseId, k, tyN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: k, boost: tyN }, untradeable: true }); }
       if (i === pfIdx) { const baseId = RUT.DB.PFTY_IDS[pfN - 1], card = RUT.DB.registerPromo(baseId, 'pfty', pfN); if (card) return RUT.State.newItem(card.id, { promo: { baseId, type: 'pfty', boost: pfN }, untradeable: true }); }
       if (i === awIdx) { const baseId = RUT.DB.AWARD_IDS[awN - 1], card = RUT.DB.registerPromo(baseId, 'award', awN); return RUT.State.newItem(card.id, { promo: { baseId, type: 'award', boost: awN }, untradeable: true }); }
       if (i === bdIdx) { const baseId = RUT.DB.BDOR_IDS[bdRank - 1], card = RUT.DB.registerPromo(baseId, 'bdor', bdRank); return RUT.State.newItem(card.id, { promo: { baseId, type: 'bdor', boost: bdRank  }, untradeable: ut || !!def.bdorUntradeable }); }

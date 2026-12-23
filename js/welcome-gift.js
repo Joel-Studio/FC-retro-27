@@ -6,7 +6,7 @@
     grant() {
       const user = RUT.Auth && RUT.Auth.user, state = RUT.State, d = state.data;
       if (!user || String(user.name).trim().toLowerCase() !== 'jnoe2' || !d || (d.gifts && d.gifts[key])) return false;
-      const allowed = new Set(['nlpofm', 'nlstar', 'clpromo', 'lpotw', 'lpotm', 'bdor', 'award', 'fstar', 'toty', 'tots']);
+      const allowed = new Set(['nlpofm', 'nlstar', 'clpromo', 'lpotw', 'lpotm', 'bdor', 'award', 'fstar', 'toty', 'tots', 'tafc', 'tpsg']);
       const pool = RUT.DB.all.filter(c => allowed.has(c.promo) && c.rating >= 89 && c.rating <= 92 && c.baseId && /_\d+$/.test(c.id));
       // Shuffle before selecting distinct footballers, including across promo editions.
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }

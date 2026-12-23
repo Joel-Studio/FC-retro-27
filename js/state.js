@@ -15,7 +15,7 @@ window.RUT = window.RUT || {};
   'use strict';
   let KEY = 'retro_ut_99_save';                       // per account once logged in (RUT.Auth)
   const VERSION = 1;
-  const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm'];   // v299: these can never be listed or sold
+  const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'tafc', 'tpsg'];   // v299: these can never be listed or sold
   const BASE_FORMATION = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW']; // 4-3-3 (attack): the formation every AI side's cards are picked for
   const XI = 7;                                        // v444 (JODIO): the game is 7v7, keeper included
   const FORMATION = ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
@@ -117,7 +117,7 @@ window.RUT = window.RUT || {};
       if (!d.tradeFix162) { d.tradeFix162 = true; Object.values(d.items).forEach(it => { it.untradeable = false; }); }   // one-off: every card owned before v162 stays tradeable
       Object.values(d.items).forEach(it => { const c1 = RUT.DB.get(it.cardId); if (LIMITED_PROMOS.includes((it.promo && it.promo.type) || (c1 && c1.promo))) it.untradeable = true; });   // v299 (JODIO): Ballon d'Or and the other limited edition cards (award, TOTY, TOTS, Future Star, POTW, POTM)   // v188 (JODIO): Ballon d'Or cards are untradeable
       // promo cards (TOTW, TOTS, POTM, flashback...) no longer exist: every owned one becomes that player's basic gold card
-      { let n = 0; Object.values(d.items).forEach(it => { if (it.promo && (it.promo.type === 'nlpofm' || it.promo.type === 'nlstar' || it.promo.type === 'clpromo' || it.promo.type === 'lpotw' || it.promo.type === 'lpotm' || it.promo.type === 'bdor' || it.promo.type === 'award' || it.promo.type === 'fstar' || it.promo.type === 'toty' || it.promo.type === 'tots' || it.promo.type === 'pfty')) {   /* v361: Future Star (and TOTY/TOTS) were missing here, so every load turned them into plain gold cards */ if (!RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId); } else if (it.promo) { if (RUT.DB.get(it.promo.baseId)) { it.cardId = it.promo.baseId; n++; } delete it.promo; } });
+      { let n = 0; Object.values(d.items).forEach(it => { if (it.promo && (it.promo.type === 'nlpofm' || it.promo.type === 'nlstar' || it.promo.type === 'clpromo' || it.promo.type === 'lpotw' || it.promo.type === 'lpotm' || it.promo.type === 'bdor' || it.promo.type === 'award' || it.promo.type === 'fstar' || it.promo.type === 'toty' || it.promo.type === 'tots' || it.promo.type === 'pfty' || it.promo.type === 'tafc' || it.promo.type === 'tpsg')) {   /* v361: Future Star (and TOTY/TOTS) were missing here, so every load turned them into plain gold cards */ if (!RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId); } else if (it.promo) { if (RUT.DB.get(it.promo.baseId)) { it.cardId = it.promo.baseId; n++; } delete it.promo; } });
         if (n) this.log('Promo cards removed: ' + n + ' card(s) swapped for their basic gold versions'); }
       // one-off (v426, JODIO): PFTY cards won in the too easy v425 SBCs are taken back and those SBCs open again with the strict rules. A PFTY card from a pack stays (with two copies only one goes, a copy outside the squad first)
       if (!d.pftySbc426) { d.pftySbc426 = true; let n = 0; const inXI = id => ((d.squad && d.squad.slots) || []).includes(id);

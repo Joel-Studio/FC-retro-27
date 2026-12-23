@@ -13,7 +13,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const PHYSICS_VERSION = 21;   // v416: the neural brain, device-independent maths, adaptive input delay
+  const PHYSICS_VERSION = 22;   // v416: the neural brain, device-independent maths, adaptive input delay
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
   const FACE = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];
@@ -41,6 +41,7 @@
     Object.keys(rs).filter(k => /^[A-Za-z]{2,20}$/.test(k)).sort().slice(0, 48).forEach(k => { c.sub[k] = cap(rs[k], base && base.sub ? base.sub[k] : 60); });
     const d = raw.details && typeof raw.details === 'object' ? raw.details : {};
     c.details = { skillMoves: num(d.skillMoves, 1, 5, 2), weakFoot: num(d.weakFoot, 1, 5, 2), workRates: str(d.workRates, 12, 'Med/Med'), height: num(d.height, 150, 210, 180), foot: d.foot === 'Left' ? 'Left' : 'Right', number: num(d.number, 1, 99, 10), age: num(d.age, 15, 50, 25) };
+    if (base && base.promo) c.promo = base.promo;      // v446: his Gametraits and Team Connections work online too
     if (raw.role && RUT.ROLE_BY && RUT.ROLE_BY[raw.role]) c.role = raw.role;
     return c;
   }

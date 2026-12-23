@@ -39,32 +39,36 @@
   function ofBase(c) {
     if (!c || !c.sub) return [];
     if (c._gt && c._gt.r === c.rating && c._gt.n === (c.playStyles || []).length) return c._gt.l;
-    const pfty = c.promo === 'pfty';   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
+    const pfty = c.promo === 'pfty', club = c.promo === 'tafc' || c.promo === 'tpsg';   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
     const n = (c.playStyles || []).filter(x => /\+$/.test(x)).length;
     let cnt = n ? (special(c) ? n : Math.ceil(n * 2 / 3)) : 0;
     if (c.rating >= 90 && c.promo !== 'fstar') cnt++;
-    cnt = Math.min(3, cnt); if (pfty) cnt = 2;
+    cnt = Math.min(3, cnt); if (pfty || club) cnt = 2;
     const pos = c.position;
     const BIAS = { crash: 7, pincr: 5, shadow: 5, ghost: 4, lane: 3, switch: 2 };
     // v258: a repeat card (gtVar 1, 2) never reuses the Gametraits of its earlier versions
     const skip = new Set(); for (let v = 0; v < (c.gtVar || 0); v++) of(Object.assign({}, c, { gtVar: v, _gt: null })).forEach(o => skip.add(o.k));
     const cand = LIST.filter(t => t.pos.indexOf(pos) >= 0 && !skip.has(t.k)).map(t => ({ t, sc: avg(c.sub, t.stat) + (BIAS[t.k] || 0) + (c.id ? ((c.id.length * 7 + t.k.length * 3) % 5) * 0.3 : 0) })).sort((a, b) => b.sc - a.sc);
     const out = [];
-    for (const x of cand) { if (out.length >= cnt) break; if (x.sc < 60) continue; if (out.some(o => BY[o.k].cat === x.t.cat && out.length < 2 && BY[o.k].cat !== 'gk')) { /* spread over categories first */ continue; } out.push({ k: x.t.k, lv: pfty || c.rating >= 92 ? 2 : 1 }); }
-    for (const x of cand) { if (out.length >= cnt) break; if ((x.sc >= 60 || pfty) && !out.some(o => o.k === x.t.k)) out.push({ k: x.t.k, lv: pfty || c.rating >= 92 ? 2 : 1 }); }
+    for (const x of cand) { if (out.length >= cnt) break; if (x.sc < 60) continue; if (out.some(o => BY[o.k].cat === x.t.cat && out.length < 2 && BY[o.k].cat !== 'gk')) { /* spread over categories first */ continue; } out.push({ k: x.t.k, lv: pfty ? 3 : c.rating >= 92 ? 2 : 1 }); }
+    for (const x of cand) { if (out.length >= cnt) break; if ((x.sc >= 60 || pfty) && !out.some(o => o.k === x.t.k)) out.push({ k: x.t.k, lv: pfty ? 3 : c.rating >= 92 ? 2 : 1 }); }
     const fin = capPlus(out);
     c._gt = { r: c.rating, n: (c.playStyles || []).length, l: fin };
     return fin;
   }
 
+  /** v446 (JODIO): what the gold version does. It waits for the moment that hurts, and then it always comes off. */
+  const D3 = { timef: 'Waits until the goal is open, then places it where the keeper is not.', range: 'Only when the lane is clear: a strike on target every time.', crash: 'Goes the moment the ball goes wide and is in the box before his marker.', perfp: 'Sees the run before it starts: the ball always arrives.', pincr: 'He sends the striker to the box himself, then bends a wicked cross onto his head.', switch: 'Finds the free man on the far side every time.', burst: 'Goes when there is grass and nobody catches him.', escape: 'Turns out of two men and is gone.', ghost: 'Runs in behind exactly when the passer looks up.', charge: 'Wins the ball off every loose touch near him.', shadow: 'Sticks to his man and never lets go.', lane: 'Reads the pass before it is played.', ditch: 'The last man who does not miss.', sweep: 'Already there when the through ball comes.', wall: 'Saves the ones that were in.' };
   /* ---- the red round logo (drawn once per symbol, cached) ---- */
   const cache = {};
+  /* v446 (JODIO): plus = 3 is the GOLD Gametrait of a Player of the Year: half red, half gold, a gold rim and a small star */
   function canvas(k, plus) {
-    const key = k + (plus ? '+' : ''); if (cache[key]) return cache[key];
+    const gold = plus === 3, key = k + (gold ? '*' : plus ? '+' : ''); if (cache[key]) return cache[key];
     const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), m = S / 2;
     const rg = g.createRadialGradient(m - 10, m - 12, 4, m, m, m); rg.addColorStop(0, plus ? '#ff6b5e' : '#ee4438'); rg.addColorStop(1, plus ? '#a50f10' : '#8c1511');
     g.beginPath(); g.arc(m, m, m - 3, 0, 7); g.fillStyle = rg; g.fill();
-    g.lineWidth = plus ? 5 : 3; g.strokeStyle = plus ? '#ffd45a' : '#ffb3a8'; g.stroke();
+    if (gold) { g.save(); g.clip(); const gg = g.createLinearGradient(14, 4, 54, 62); gg.addColorStop(0, '#fff3b4'); gg.addColorStop(0.45, '#ffc933'); gg.addColorStop(1, '#9a6208'); g.fillStyle = gg; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 64); g.lineTo(4, 64); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 0); g.lineTo(4, 64); g.stroke(); g.restore(); g.beginPath(); g.arc(m, m, m - 3, 0, 7); }
+    g.lineWidth = gold ? 6 : plus ? 5 : 3; g.strokeStyle = gold ? '#ffe28a' : plus ? '#ffd45a' : '#ffb3a8'; g.stroke(); if (gold) { g.lineWidth = 1.5; g.strokeStyle = '#7a4a00'; g.stroke(); g.shadowColor = 'rgba(60,20,0,.9)'; g.shadowBlur = 4; }
     g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 4.5; g.lineCap = 'round'; g.lineJoin = 'round';
     const sym = (BY[k] || {}).sym, P = (...a) => { g.beginPath(); a.forEach((v, i) => { if (i % 2 === 0) g[i === 0 ? 'moveTo' : 'lineTo'](v, a[i + 1]); }); };
     const cx = m, cy = m;
@@ -90,8 +94,8 @@
     return (cache[key] = c);
   }
   const urls = {};
-  const url = (k, plus) => { const key = k + (plus ? '+' : ''); return urls[key] || (urls[key] = canvas(k, plus).toDataURL()); };
+  const url = (k, plus) => { const key = k + (plus === 3 ? '*' : plus ? '+' : ''); return urls[key] || (urls[key] = canvas(k, plus).toDataURL()); };
 
   window.RUT = window.RUT || {};
-  RUT.GT = { LIST, BY, CATS, of, canvas, url, PLUS_MAX };
+  RUT.GT = { D3, LIST, BY, CATS, of, canvas, url, PLUS_MAX };
 })();

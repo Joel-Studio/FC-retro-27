@@ -29,7 +29,7 @@
   }
   const mineList = () => Object.keys(S().data.items).filter(id => !whyNot(id)).map(id => ({ id, c: DB().get(S().data.items[id].cardId) })).sort((x, y) => y.c.rating - x.c.rating || worth(y.c) - worth(x.c));
   const pack = id => { const it = S().data.items[id]; return { i: id, c: it.cardId, p: it.promo ? { b: it.promo.baseId, t: it.promo.type, n: it.promo.boost } : null, s: it.chemStyle || 'basic' }; };
-  const LOCKED = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'pfty'];
+  const LOCKED = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'pfty', 'tafc', 'tpsg'];
   /** A card described by the other side, rebuilt from OUR database: made-up cards and stats do not get in. */
   function unpack(x) {
     if (!x || typeof x.c !== 'string' || x.c.length > 60) return null; let c = DB().get(x.c), promo = null;

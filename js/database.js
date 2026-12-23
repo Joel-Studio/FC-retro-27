@@ -1227,22 +1227,23 @@ window.RUT = window.RUT || {};
       card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * 2.0);
       byId[id] = card; all.push(card); return card;
     }
-    if (promo === 'pfty') {   // v409 (JODIO): Players of the Year. boost = 1-based place in RUT.PFTY_DATA.picks: the given overall, endgame key stats, a 2025/26 form tilt, 4 PlayStyles+ (2 Gametraits+ in gametrait.js)
-      const P = RUT.PFTY_DATA || { picks: [] }, pk = P.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 6), base.rating, 99), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+    if (promo === 'pfty' || promo === 'tafc' || promo === 'tpsg') {   // v446: the club Team of the Year cards are built the same way, with 3 PlayStyles+
+      const TP = promo === 'pfty' ? null : (RUT.TEAM_PROMO || {})[promo], NP = TP ? 3 : 4;   // v409 (JODIO): Players of the Year. boost = 1-based place in RUT.PFTY_DATA.picks: the given overall, endgame key stats, a 2025/26 form tilt, 4 PlayStyles+ (2 Gametraits+ in gametrait.js)
+      const P = TP || RUT.PFTY_DATA || { picks: [] }, pk = P.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 6), base.rating, 99), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
       const pos = pk.pos || base.position, gk = pos === 'GK', move = (g, d) => { if (!d) return; face[g] = clamp(face[g] + d, 1, 99); if (gk) { if (sub[GK_SUB[g]] != null) sub[GK_SUB[g]] = clamp(sub[GK_SUB[g]] + d, 1, 99); } else (SUB_MAP[g] || []).forEach(s => { if (sub[s] != null) sub[s] = clamp(sub[s] + d, 1, 99); }); };
       const KEY = { ST: ['sho', 'pac', 'dri'], CF: ['sho', 'dri', 'pas'], LW: ['pac', 'dri', 'sho'], RW: ['pac', 'dri', 'sho'], LM: ['pac', 'dri', 'pas'], RM: ['pac', 'dri', 'pas'], CAM: ['pas', 'dri', 'sho'], CM: ['pas', 'dri'], CDM: ['def', 'pas', 'phy'], CB: ['def', 'phy'], LB: ['pac', 'def', 'pas'], RB: ['pac', 'def', 'pas'], LWB: ['pac', 'def', 'pas'], RWB: ['pac', 'def', 'pas'], GK: ['pac', 'dri', 'phy'] };
       (KEY[pos] || []).forEach((g, i) => { const floor = target - (i === 0 ? 0 : 2); if (face[g] < floor) move(g, floor - face[g]); });   // 'endgame' key stats, like a TOTY item
       Object.keys(pk.form || {}).forEach(g => move(g, pk.form[g]));                                                                     // 2025/26 form
       const b2 = Object.assign({}, base, { position: pos }), ps = base.playStyles.slice();
-      for (let n = 0; n < 6 && ps.filter(x => /\+$/.test(x)).length < 4; n++) { const nw = newStylesFor(Object.assign({}, b2, { playStyles: ps }), sub); if (!nw) break; ps.push(nw); }
+      for (let n = 0; n < 6 && ps.filter(x => /\+$/.test(x)).length < NP; n++) { const nw = newStylesFor(Object.assign({}, b2, { playStyles: ps }), sub); if (!nw) break; ps.push(nw); }
       const alts = pos !== base.position ? Array.from(new Set([base.position].concat(base.altPositions || []))).filter(x => x !== pos) : base.altPositions;
-      let pls = psGate(target, sub, ps, base.playStyles, 4);
+      let pls = psGate(target, sub, ps, base.playStyles, NP);
       const EXTRA = { GK: ['Far Reach+', 'Footwork+', 'Deflector+', 'Cross Claimer+', 'Far Throw+'], CB: ['Block+', 'Slide Tackle+', 'Aerial Fortress+', 'Bruiser+', 'Jockey+', 'Long Ball Pass+'], LB: ['Jockey+', 'Whipped Pass+', 'Relentless+', 'Intercept+'], RB: ['Jockey+', 'Whipped Pass+', 'Relentless+', 'Intercept+'],
         CDM: ['Intercept+', 'Bruiser+', 'Long Ball Pass+', 'Press Proven+'], CM: ['Tiki Taka+', 'Incisive Pass+', 'Press Proven+', 'Long Ball Pass+'], CAM: ['Incisive Pass+', 'Technical+', 'Finesse Shot+', 'First Touch+'], LW: ['Trickster+', 'Technical+', 'Finesse Shot+', 'First Touch+'], RW: ['Trickster+', 'Technical+', 'Finesse Shot+', 'First Touch+'], ST: ['Power Shot+', 'Low Driven Shot+', 'Acrobatic+', 'First Touch+'] };
-      for (const x of (EXTRA[pos] || EXTRA.CM)) { if (pls.filter(n => /\+$/.test(n)).length >= 4) break; if (!pls.some(n => n.replace(/\+$/, '') === x.replace(/\+$/, ''))) pls = pls.filter(n => n !== x.replace(/\+$/, '')).concat([x]); }   // v409: every PFTY card has 4 PlayStyles+
+      for (const x of (EXTRA[pos] || EXTRA.CM)) { if (pls.filter(n => /\+$/.test(n)).length >= NP) break; if (!pls.some(n => n.replace(/\+$/, '') === x.replace(/\+$/, ''))) pls = pls.filter(n => n !== x.replace(/\+$/, '')).concat([x]); }   // v409: every PFTY card has 4 PlayStyles+
       const card = Object.assign({}, base, { id, rating: target, position: pos, altPositions: alts, rarity: 'promo', promo, face, sub, rare: true, baseId, pickIdx: boost, pftySet: pk.set, pftyCeleb: pk.celeb || '', pftyFace: { first: pk.first, last: pk.last, nat: pk.nat, club: pk.club, sm: pk.sm, wf: pk.wf, wrs: pk.wrs, ns: pk.ns, img: pk.id }, seasonInfo: { label: P.label, why: pk.why }, playStyles: pls });
-      card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * 2.4);
+      card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * (TP ? 2.1 : 2.4));
       byId[id] = card; all.push(card); return card;
     }
     if (promo === 'fstar') {   // v351 (JODIO): Future Star, boost = 1-based place in RUT.FSTAR.picks. Flat +1% (at least +1 OVR), no PlayStyles, `pot` = the most evolutions can reach
@@ -1395,6 +1396,9 @@ window.RUT = window.RUT || {};
   // v409 (JODIO): Players of the Year cards exist from the start, so packs, the club and saves can find them. PFTY_IDS[i] is the base id of pick i+1.
   const PFTY_IDS = []; try { ((RUT.PFTY_DATA || {}).picks || []).forEach((p, i) => { const c = all.find(x => !x.promo && x.id === p.id) || all.find(x => !x.promo && x.name === p.name); if (!c) { console.warn('PFTY: missing ' + p.name); PFTY_IDS.push(null); return; } PFTY_IDS.push(c.id); registerPromo(c.id, 'pfty', i + 1); }); } catch (e) { /* optional data */ }
   Object.assign(RUT.DB, { PFTY_IDS });
+  // v446 (JODIO): Team of the Year Arsenal ('tafc') and PSG ('tpsg'). TEAM_IDS[promo][i] is the base id of pick i+1.
+  const TEAM_IDS = {}; try { Object.keys(RUT.TEAM_PROMO || {}).forEach(k => { const T = RUT.TEAM_PROMO[k]; TEAM_IDS[k] = T.picks.map((p, i) => { const c = all.find(x => !x.promo && x.name === p.name && x.club === T.club); if (!c) { console.warn('TOTY: missing ' + p.name); return null; } registerPromo(c.id, k, i + 1); return c.id; }); }); } catch (e) { /* optional data */ }
+  Object.assign(RUT.DB, { TEAM_IDS });
   // v257: Team of the Year / Team of the Season cards exist from their release time on
   const SEASON_IDS = { toty: [], tots: [] }, seasonLive = k => { const S = window.RUT && RUT.SEASON_DATA && RUT.SEASON_DATA[k]; return !!(S && Date.parse(S.release) <= Date.now()); };
   try { ['toty', 'tots'].forEach(k => { if (!seasonLive(k)) return; const S = RUT.SEASON_DATA[k], seen = {}; S.picks.forEach((p, i) => { const c = all.find(x => !x.promo && x.name === p.name); if (!c || seen[c.id]) return; seen[c.id] = 1; if (registerPromo(c.id, k, i + 1)) SEASON_IDS[k].push(c.id); }); }); } catch (e) { /* optional */ }
