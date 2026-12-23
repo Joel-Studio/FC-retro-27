@@ -3751,7 +3751,7 @@ bringClub(t); }, true);
     else if (goat) { res.walkout = true; res.best = goat; }
     else { const fsb = pk.filter(c => c && c.promo === 'fstar').sort((a, b) => b.rating - a.rating)[0]; if (fsb) { res.walkout = true; res.best = fsb; } }   // v355 (JODIO): any Future Star card in a pack gets the pink Future Star walkout
     const def = Packs.PACKS[packId]; res.packId = packId;   // v162: every walkout from the Ballon d'Or pack gets the golden 3D plaques
-    if (pfb && pfb.rating >= 94 && def.tier === 'pfty' && RUT.TOTYFX) { packFX(def, () => RUT.TOTYFX.show('pfty', pk, Object.assign({}, def, { _best: pfb }), () => walkout(res)), pfb, pk); return; }      // v447 (JODIO): a Player of the Year (94+) inside: the long show, worst to best
+    if (pfb && def.tier === 'pfty' && RUT.TOTYFX) { packFX(def, () => RUT.TOTYFX.show('pfty', pk, Object.assign({}, def, { _best: pfb }), () => walkout(res)), pfb, pk); return; }      // v447 (JODIO): a Player of the Year (94+) inside: the long show, worst to best
     if (def.tier === 'pfty' && RUT.PFTY && RUT.PFTY.reveal) { packFX(def, () => RUT.PFTY.reveal(pk, cardHTML, () => (goat && !pfb ? walkout(res) : revealPack(res, def))), pfb || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]); return; }      // v429 (JODIO): lowest to highest, one by one
     packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)), res.best || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0], pk);
   }
@@ -4015,7 +4015,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     closeModal();
     const c = res.best;
     {      // v456 (JODIO): every special card gets his own film; with the opening before it, 40 seconds or more
-      const def = Packs.PACKS[res.packId] || {}, sp = c && (c.promo === 'pfty' || TPR[c.promo] || /^(bdor|award|fstar|clpromo|toty|tots|icon|hero)$/.test(c.promo || '')), pre = c && (c.promo === 'pfty' && c.rating >= 94 && def.tier === 'pfty' ? 30 : TPR[c.promo] && def.tier === 'toty' ? (c.rating >= 93 ? 23 : 15) : 7);
+      const def = Packs.PACKS[res.packId] || {}, sp = c && (c.promo === 'pfty' || TPR[c.promo] || /^(bdor|award|fstar|clpromo|toty|tots|icon|hero)$/.test(c.promo || '')), pre = c && (c.promo === 'pfty' && def.tier === 'pfty' ? (c.rating >= 93 ? 30 : 22) : TPR[c.promo] && def.tier === 'toty' ? (c.rating >= 93 ? 23 : 15) : 7);
       if (sp && RUT.TOTYFX && RUT.TOTYFX.film) { const nx = () => revealPack(res, Packs.PACKS[res.packId]); try { if (RUT.TOTYFX.film(res, cardHTML, nx, pre)) return; } catch (e) { console.warn('film', e); } } }
     if (c && TPR[c.promo] && RUT.TOTYFX) return RUT.TOTYFX.walkout(res, cardHTML, () => revealPack(res, Packs.PACKS[res.packId]));
     if (c && c.promo === 'pfty' && RUT.PFTY) return RUT.PFTY.walkout(res, cardHTML, () => revealPack(res, Packs.PACKS[res.packId]));   // v409: the PFTY walkout
