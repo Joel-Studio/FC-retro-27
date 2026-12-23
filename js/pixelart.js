@@ -344,8 +344,8 @@ window.RUT = window.RUT || {};
       ? (lum(shirt) > 0.55 && lum(pc) > 0.55 ? '#151515' : '#ffffff')
       : (lum(shirt) > 0.55 ? (lum(second) < 0.45 ? second : '#151515') : (lum(second) > 0.6 ? second : '#ffffff'));
     return {
-      fseed: hashStr(name + '#face'),
-      key: [skin, hair, cut || '', tips || '', style, eye || '', beard ? 1 : 0, full ? 1 : 0, band || '', bw.toFixed(2), star ? star.id : '', shirt, pattern, pc, shorts, socks, boots, isGK ? 1 : 0, number].join('|'),
+      fseed: hashStr(name + '#face'), hq: headShape(name), fx: RUT.FACE && RUT.FACE[name] || null, beardC: x && x.beardC || null,
+      key: [name, skin, hair, cut || '', tips || '', style, eye || '', beard ? 1 : 0, full ? 1 : 0, band || '', bw.toFixed(2), star ? star.id : '', shirt, pattern, pc, shorts, socks, boots, isGK ? 1 : 0, number].join('|'),
       eye, full, band, bw, star, cut, tips, skin, skinL: shade(skin, 0.2), skinD: shade(skin, -0.24),
       hair, hairL: shade(hair, 0.32), hairD: shade(hair, -0.35), style, beard,
       shirt, pat: makePattern(pattern, shirt, pc), pattern,
@@ -1205,12 +1205,22 @@ window.RUT = window.RUT || {};
     smoothL = sm;
   }
 
-  /** v416: a head, not a ball: full at the back, flat at the temples, cheekbones, then a jaw that narrows to a chin. Same formula as skull() in figgl.js. */
-  function skullAt(l) { const st = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, jaw = st(0.05, -0.95, l.y), f = st(-0.2, 0.8, l.z);
-    return V(l.x * (0.935 - 0.17 * jaw + 0.035 * st(0.45, 0.0, Math.abs(l.y + 0.12)) * f), l.y * (l.y < 0 ? 1.13 : 1.02), l.z * (l.z < 0 ? 1.03 - 0.3 * jaw : 0.97 - 0.1 * jaw) + 0.1 * st(-0.45, -0.95, l.y) * f); }
+  /** v416, v457: a head, not a ball: a flatter crown and temples, cheekbones, then a jaw that is his own. Same formula as skull() in figgl.js. q = headShape(): w jaw width, p pointed, f face length, each -1..1. */
+  const Q0 = { w: 0, p: 0, f: 0 };
+  function skullAt(l, q) { q = q || Q0; const st = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, jaw = st(0.05, -0.95, l.y), f = st(-0.2, 0.8, l.z), cor = Math.exp(-Math.pow((l.y + 0.62) / 0.36, 2)), crown = Math.exp(-Math.pow((l.y - 0.62) / 0.3, 2));
+    return V(l.x * (0.92 - (0.16 - 0.05 * q.w) * jaw + (0.085 + 0.07 * q.w) * cor - 0.1 * Math.max(0, q.p) * st(-0.35, -0.95, l.y) + 0.05 * crown + 0.045 * st(0.45, 0.0, Math.abs(l.y + 0.12)) * f - 0.035 * q.f), l.y * (l.y < 0 ? 1.11 + 0.07 * q.f + 0.02 * Math.max(0, q.p) : 1.01 + 0.03 * q.f), l.z * (l.z < 0 ? 1.03 - 0.3 * jaw : 0.95 - 0.08 * jaw) + (0.09 + 0.02 * q.w) * st(-0.45, -0.95, l.y) * f); }
+  /** v457: the head of one player: jaw, face length and hairline (hf = how far up the forehead it starts, rt = how far it goes back at the temples, rd = rounded, pk = a small peak in the middle). */
+  function headShape(name) {
+    const c = RUT.SHAPE && RUT.SHAPE[name], r = rng(hashStr(name + '#skull')), j = (a, b) => a + (b - a) * r(), pick = s => s[Math.floor(r() * s.length)], H = c ? c[0] : pick('SSSDDRRHLL'), J = c ? c[1] : pick('ssspprnnw'), F = c ? c[2] : pick('LLOOOOR');
+    const o = { w: { s: 0.75, r: 0.1, p: -0.35, n: -0.75, w: 1 }[J] + j(-0.15, 0.15), p: { s: -0.2, r: 0, p: 0.9, n: 0.45, w: -0.3 }[J], f: { L: 0.8, O: 0.05, R: -0.7 }[F] + j(-0.15, 0.15), hf: { S: 0.1, D: 0.12, R: 0.15, H: 0.21, L: 0.02 }[H] + j(-0.025, 0.025), rt: { S: 0.03, D: 0, R: 0.3, H: 0.14, L: 0 }[H] + j(0, 0.05), rd: { S: 0, D: 0.2, R: 0.02, H: 0.06, L: 0.1 }[H], pk: H === 'R' ? j(0.03, 0.08) : r() < 0.2 ? 0.05 : 0 };
+    o.k = [Math.round(clamp(o.w * 7 + 8, 0, 15)), Math.round(clamp(o.p * 7 + 8, 0, 15)), Math.round(clamp(o.f * 7 + 8, 0, 15))]; o.w = (o.k[0] - 8) / 7; o.p = (o.k[1] - 8) / 7; o.f = (o.k[2] - 8) / 7; o.e = 1 + o.k[0] + 16 * o.k[1] + 256 * o.k[2]; return o;
+  }
   /** Hair coverage: the scalp is hair above this height (local unit sphere), by how far round the head we are. */
   const HAIRLINE = { afro: [-0.55, -0.1, 0.34], bun: [-0.45, 0.05, 0.5], slick: [-0.45, 0.2, 0.5], mohawk: [-0.5, 0.2, 0.47], dreads: [-0.55, -0.05, 0.4], short: [-0.36, 0.2, 0.5], fade: [0.15, 0.35, 0.52], buzz: [-0.36, 0.2, 0.47], curly: [-0.55, -0.05, 0.34], curlfade: [0.12, 0.32, 0.42], long: [-1.1, -0.3, 0.44] };
-  function hairline(style, lz, lx) { const h = HAIRLINE[style], b = lz > 0 ? mix(h[1], h[2], lz) : mix(h[1], h[0], -lz); return lx === undefined ? b : b + 0.045 * Math.sin(lx * 12 + lz * 2) - (style === 'slick' || style === 'short' ? 0.07 * Math.exp(-lx * lx * 9) * Math.max(0, lz) : 0); }   // v268: a natural, uneven hairline with a little widow's peak
+  function hairline0(style, lz, lx) { const h = HAIRLINE[style], b = lz > 0 ? mix(h[1], h[2], lz) : mix(h[1], h[0], -lz); return lx === undefined ? b : b + 0.045 * Math.sin(lx * 12 + lz * 2) - (style === 'slick' || style === 'short' ? 0.07 * Math.exp(-lx * lx * 9) * Math.max(0, lz) : 0); }   // v268: a natural, uneven hairline with a little widow's peak
+  const hsm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  /** The same line on one player's head. */
+  function hairlineOf(q, style, lz, lx) { const b = hairline0(style, lz, lx); if (!q) return b; const f = Math.max(0, lz), ax = lx === undefined ? 0 : Math.abs(lx); return b + q.hf * f + (lx === undefined ? 0 : f * (q.rt * hsm(0.16, 0.46, ax) * (1 - 0.75 * hsm(0.62, 0.86, ax)) - q.rd * ax * ax - q.pk * Math.exp(-lx * lx * 40))); }
   /** Pixel digit lookup for numbers printed on the kit. u, v in units from the number box's top-left. */
   function digitAt(ds, u, v, cs) {
     const row = Math.floor(v / cs); if (row < 0 || row > 4) return false;
@@ -1408,14 +1418,15 @@ window.RUT = window.RUT || {};
       [1, -1].forEach(sg => ellipsoid(R, vadd(J.neck, vmul(view(V(sg * 3.6, -0.9, 0)), 1)), 3.5, 1.9, () => L.pat(0, 2, 'body'), ID.body));
       ellipsoid(R, vadd(J.neck, V(0, -1.6, 0.6)), 4.4, 2.4, () => L.trim, ID.body);                                  // collar ring round the base of the neck
     }
-    const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: TR ? fr() * 0.05 - 0.035 : fr() * 0.16, bw: (0.034 + fr() * 0.034) * (TR ? 0.72 : 1), mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 };   // v268: every player gets his own face proportions
+    const fr = rng(L.fseed || 1), FV = { ex: 0.30 + fr() * 0.12, ey: -0.02 + fr() * 0.1, ew: 0.14 + fr() * 0.06, eh: 0.06 + fr() * 0.025, by: 0.24 + fr() * 0.08, bt: TR ? fr() * 0.05 - 0.035 : fr() * 0.16, bw: (0.034 + fr() * 0.034) * (TR ? 0.72 : 1), mw: 0.18 + fr() * 0.09, lu: 0.04 + fr() * 0.03, ll: 0.055 + fr() * 0.04, my: -0.47 - fr() * 0.07, nw: 0.045 + fr() * 0.04, nrx: 0.9 + fr() * 0.5, nry: 0.9 + fr() * 0.4, hw: fr(), hh: fr(), jaw: 0.64 + fr() * 0.18 }; if (TR) { FV.eh += 0.018; FV.by += 0.03; FV.bt = -0.03 - 0.09 * (FV.hw); FV.bw *= 0.85; } if (L.fx) Object.assign(FV, L.fx);      // v457: a calm look (the brows no longer slant down to the nose), and the features of the players in RUT.FACE
+    const bdC = L.beardC || L.hairD;   // v268: every player gets his own face proportions
     const hc = J.headC, hr = B.headR * (0.96 + FV.hw * 0.08), hry = hr * (1.02 + FV.hh * 0.08);   // v271 (JODIO): the old round head, with a little per-player width and height
     const hyaw = TR && TR.bake ? 0 : yaw + S.headYaw, hp = TR && TR.bake ? 0 : S.headPitch, ch = Math.cos(hyaw), sh = Math.sin(hyaw), cp = Math.cos(hp), sp = Math.sin(hp);
     const toLocal = n => { const lx = n.x * ch - n.z * sh, lz0 = n.x * sh + n.z * ch; return V(lx, n.y * cp + lz0 * sp, -n.y * sp + lz0 * cp); };
     const toView = l => { const y = l.y * cp - l.z * sp, z0 = l.y * sp + l.z * cp; return V(l.x * ch + z0 * sh, y, -l.x * sh + z0 * ch); };
     trYaw = hyaw; trPitch = hp;
-    const skull = l => TR ? skullAt(l) : l;
-    const style = L.style;
+    const skull = l => TR ? skullAt(l, L.hq) : l;
+    const style = L.style, HQ = L.hq || null, hairline = (s9, z, x) => hairlineOf(HQ, s9, z, x);
     const mixHex = (a, b, k) => { const x = rgb(a), y = rgb(b); return '#' + [0, 1, 2].map(i => Math.round(x[i] + (y[i] - x[i]) * k).toString(16).padStart(2, '0')).join(''); };
     const gpu = !!TR;                                                                           // colours are read after the trace, so remember who asked
     const smo2 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -1426,8 +1437,8 @@ window.RUT = window.RUT || {};
         if (ear && dn < fd && l.y > -0.42) return mixHex(L.hairD, sk, 0.5 + 0.5 * dn / fd);
         if ((L.beard || L.full) && l.z > -0.05) {                                                  // beard: a line from the ear down along the jaw, a clear cheek, a moustache joining it round the mouth
           const ax = Math.abs(l.x), edge = -0.52 + 0.34 * smo2(0.42, 0.98, ax), mou = ax < 0.33 && l.y > -0.46 && l.y < -0.33 - ax * 0.12, lipz = ax < 0.2 && l.y > -0.62 && l.y < -0.43 && l.z > 0.5;
-          const k = L.beard === 'tache' ? (mou ? 0.55 : 0) : mou ? 0.8 : lipz ? 0 : clamp((edge - l.y) * 9, 0, 1) * (L.full ? 0.94 : 0.78) * clamp((l.z + 0.05) * 8, 0, 1);
-          if (k > 0.02) return mixHex(sk, L.hairD, k);
+          const k = L.beard === 'tache' ? (mou ? 0.55 : 0) : L.beard === 'goatee' ? Math.max(mou ? 0.6 : 0, lipz ? 0 : 0.82 * clamp((0.34 - ax) * 9, 0, 1) * clamp((-0.62 - l.y) * 10, 0, 1) * clamp(l.z * 6, 0, 1), 0.3 * clamp((edge - 0.1 - l.y) * 6, 0, 1) * clamp((l.z + 0.05) * 8, 0, 1)) : mou ? 0.86 : lipz ? 0 : clamp((edge - l.y) * 9, 0, 1) * (L.full ? 0.94 : 0.78) * clamp((l.z + 0.05) * 8, 0, 1);
+          if (k > 0.02) return mixHex(sk, bdC, k);
         }
         return sk;
       }
@@ -1441,7 +1452,7 @@ window.RUT = window.RUT || {};
       return sk;
     };
     if (false) cylinder(R, vadd(hc, V(0, -hry, 0)), vadd(hc, V(0, hry, 0)), hyaw, hr * FV.jaw, hr, hr, (bx, bz, tt) => headCol({ x: bx / hr, y: tt * 2 - 1, z: bz / hr }), ID.head, 2);   // v266: the round Roblox head
-    else ellipsoid(R, hc, hr, hry, n => headCol(toLocal(n)), ID.head, 'head');
+    else { ellipsoid(R, hc, hr, hry, n => headCol(toLocal(n)), ID.head, 'head'); }
     const hairVol = true;   // v267: hair keeps its volume on the round R6 head
     if (style !== 'bald') {                                                                  // hair volume above the scalp
       const grow = style === 'afro' ? 3.6 : style === 'curly' ? 1.8 : style === 'curlfade' ? 1.5 : style === 'dreads' ? 1.4 : style === 'buzz' ? 0.3 : style === 'fade' ? 0.5 : style === 'slick' ? 0.7 : 0.9;
@@ -1449,11 +1460,11 @@ window.RUT = window.RUT || {};
       const hairSpec = JOINTS && !TR ? (n, c) => { if (!c) return c; const sp = -0.45 * n.x + 0.65 * n.y + 0.6 * n.z; return sp > 0.93 && c !== L.hairD ? shade(L.hairL, 0.14) : c; } : (n, c) => c;   // v408: glossy band where the light hits the top-left
       // v413 hair shape: [height on top, how much of it is left at the sides, extra lift at the front, extra at the back]. The cap is thickest on top and tapers to nothing at the hairline, so it grows out of the head instead of sitting on it like a helmet
       const fs2 = (L.fseed || 1) % 4, cut = L.cut || { fade: ['crop', 'quiff', 'crop', 'sidepart'][fs2], short: (lum(sk) < 0.5 ? ['crop', 'curlfade', 'twists', 'crop'] : ['sidepart', 'quiff', 'crop', 'slickback'])[fs2], buzz: 'buzz', curly: 'curly', curlfade: ['curlfade', 'twists', 'curlfade', 'curlfringe'][fs2], afro: 'afro', dreads: 'locs', slick: 'slickback', long: 'long', bun: 'tied', mohawk: 'mohawk' }[style] || 'crop';
-      const HS = { crop: [0.6, 0.3, 0.12, 0], buzz: [0.32, 0.75, 0, 0], quiff: [1.5, 0.12, 1.25, 0], sidepart: [1.55, 0.2, 0.7, 0.1], mop: [1.9, 0.5, 0.65, 0.35], slickback: [1.25, 0.3, 0.9, 0.35], long: [1.5, 0.75, 0.5, 0.7], tied: [0.7, 0.8, 0.15, 0.1], cornrows: [0.3, 1, 0, 0], locs: [1.2, 0.8, 0.2, 0.3], twists: [1.1, 0.12, 0.2, 0], curlfade: [1.35, 0.08, 0.3, 0], curlfringe: [1.7, 0.1, 0.75, 0], curly: [1.9, 0.6, 0.5, 0.35], afro: [3.6, 1, 0, 0.4], mohawk: [0.5, 0.5, 0, 0] }[cut];
+      const HS = { crop: [0.6, 0.3, 0.12, 0], buzz: [0.32, 0.75, 0, 0], quiff: [1.5, 0.12, 1.25, 0], sidepart: [1.55, 0.2, 0.7, 0.1], mop: [1.9, 0.5, 0.65, 0.35], slickback: [1.25, 0.3, 0.9, 0.35], long: [1.5, 0.75, 0.5, 0.7], tied: [0.7, 0.8, 0.15, 0.1], halfup: [1.15, 0.7, 0.6, 0.6], coil: [0.75, 0.1, 0.12, 0], swept: [1.35, 0.1, 1.15, 0], bigcurl: [2.2, 0.8, 0.5, 0.9], cornrows: [0.3, 1, 0, 0], locs: [1.2, 0.8, 0.2, 0.3], twists: [1.1, 0.12, 0.2, 0], curlfade: [1.35, 0.08, 0.3, 0], curlfringe: [1.7, 0.1, 0.75, 0], curly: [1.9, 0.6, 0.5, 0.35], afro: [3.6, 1, 0, 0.4], mohawk: [0.5, 0.5, 0, 0] }[cut];
       const smo = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
       const thick = l => { const h = l.y - hairline(style, l.z); return 0.12 + HS[0] * smo(0, 0.55, h) * mix(HS[1], 1, smo(0.1, 0.95, l.y)) + HS[2] * smo(0.2, 0.75, l.z) * smo(0.35, 0.7, l.y) + HS[3] * smo(0.2, 0.8, -l.z) * smo(-0.5, 0.2, h); };
       const shortSides = /^(crop|buzz|quiff|sidepart|mop|slickback|twists|curlfade|curlfringe)$/.test(cut), cardLine = l => hairline(style, l.z, l.x) + 0.1 * smo2(0.35, 0.8, l.z) + (cut === 'mop' || cut === 'curlfringe' ? -0.06 : 0.07 * smo2(0.25, 0.6, Math.abs(l.x)) * smo2(0.2, 0.6, l.z));   // temples go back a little
-      if (TR) TR.prim(0, { a: hc, r1: hr, r2: hry, id: ID.hair, yaw: hyaw, pitch: hp, shell: true, hs: HS, hl: HAIRLINE[style], col: l => (l.y <= hairline(style, l.z, l.x) || (style === 'mohawk' && Math.abs(l.x) > 0.3) ? null : l.y < hairline(style, l.z) + 0.06 ? shade(L.hair, -0.18) : L.hair) });
+      if (TR) TR.prim(0, { a: hc, r1: hr, r2: hry, id: ID.hair, yaw: hyaw, pitch: hp, shell: true, hs: HS, hl: HQ ? [HAIRLINE[style][0], HAIRLINE[style][1], HAIRLINE[style][2] + HQ.hf] : HAIRLINE[style], sk: HQ ? HQ.e : 0, col: l => (l.y <= hairline(style, l.z, l.x) || (style === 'mohawk' && Math.abs(l.x) > 0.3) ? null : l.y < hairline(style, l.z) + 0.06 ? shade(L.hair, -0.18) : L.hair) });
       else if (L.flat) ellipsoid(R, hc, hr + 0.35 + HS[0] * 0.35, hry + 0.35 + HS[0] * 0.55, n => { const l = toLocal(n), ax = Math.abs(l.x), hl = cardLine(l); if (l.y <= hl || (style === 'mohawk' && ax > 0.3)) return null;
         if (shortSides && ax > 0.5) { const k = smo2(0.5, 0.74, ax) * (1 - smo2(0.42, 0.72, l.y)); if (k > 0.05) return mixHex(L.hair, sk, 0.42 * k + 0.16 * k * smo2(0.25, 0, l.y - hl)); }              // trimmed sides, fuller on top
         return cut === 'buzz' ? shade(mixHex(L.hair, sk, 0.2), -0.12) : l.y < hl + 0.05 ? shade(L.hair, -0.1) : L.hair; }, ID.hair, 'shell');   // v417: the card heads: a thin cap that follows the hairline, with real locks on top instead of a helmet
@@ -1485,14 +1496,15 @@ window.RUT = window.RUT || {};
         if (style !== 'buzz' && style !== 'fade' && style !== 'long') ellipsoid(R, vadd(hc, vmul(toView(V(0, -0.2, -0.8)), hr)), hr * 0.6, 2.0, () => L.hair, ID.hair);   // hair down the back of the neck
       }
       if (TR || L.flat) {                                                                     // v413: real locks on top of the cap, each one following the head the way that cut is combed
-        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = (L.flat ? thick(n) * 1.2 + 0.15 : thick(n)) + (up || 0), k = TR ? skullAt(n) : n; return vadd(hc, toView(V(k.x * hr + n.x * t, k.y * hry + n.y * t, k.z * hr + n.z * t))); };
+        const rr = rng((L.fseed || 1) ^ 0x51ed), at = (l, up) => { const n = vnorm(l), t = (L.flat ? thick(n) * 1.2 + 0.15 : thick(n)) + (up || 0), k = TR ? skullAt(n, HQ) : n; return vadd(hc, toView(V(k.x * hr + n.x * t, k.y * hry + n.y * t, k.z * hr + n.z * t))); };
         const tone = i => L.flat ? (i % 3 === 0 ? shade(L.hair, lum(L.hair) < 60 ? 0.1 : 0.16) : i % 3 === 1 ? L.hair : shade(L.hair, -0.22)) : (i % 3 === 0 ? shade(L.hair, 0.06) : i % 3 === 1 ? L.hair : shade(L.hair, -0.12));
         const comb = (dirs, w, c, sink) => { const N = 6, P = []; for (let i = 0; i <= N; i++) { const u = i / N * (dirs.length - 1), j = Math.min(dirs.length - 2, Math.floor(u)), k = u - j, e = i / N; P.push(at(vadd(vmul(vnorm(dirs[j]), 1 - k), vmul(vnorm(dirs[j + 1]), k)), (sink || 0) - 0.42 * w - 0.35 * e * e)); } for (let i = 0; i < N; i++) { const wa = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, i / N + 0.2))) * (1 - 0.45 * (i / N) ** 2), wb = w * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, (i + 1) / N + 0.2))) * (1 - 0.45 * ((i + 1) / N) ** 2); capsule(R, P[i], P[i + 1], wa, wb, () => c, ID.hair); } };   // a strand combed over the head: it follows the surface and sinks into it at the tip
+        const root = (x, z) => { let y = 0.5; for (let i = 0; i < 4; i++) { const q = 1 / Math.hypot(x, y, z); y = (hairline(style, z * q, x * q) + 0.06) / q; } return y; };      // v457: where his hair starts, so the strands follow his own hairline
         const lock = (pts, w0, w1, c) => { for (let i = 0; i < pts.length - 1; i++) { const n = pts.length - 1; capsule(R, pts[i], pts[i + 1], mix(w0, w1, i / n), mix(w0, w1, (i + 1) / n), () => c, ID.hair); } };
         const hang = (a, y0, ln, w0, w1, c, out) => { const sx = Math.sin(a), cz = Math.cos(a), o = out || 1.04; lock([at(V(sx * 0.9, y0 + 0.25, cz * 0.9), -0.25), at(V(sx, y0 - 0.1, cz), 0.15), vadd(hc, vmul(toView(V(sx * o, y0 - 0.1 + ln * 0.55, cz * o)), hr)), vadd(hc, vmul(toView(V(sx * o * 0.95, y0 - 0.1 + ln, cz * o * 0.97)), hr))], w0, w1, c); };
         const curls = (N, lo, sz0, amp, front) => { for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 1.3, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (rr() - 0.5) * 0.6, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(), h = y - hairline(style, z); if (h < lo || (L.band && z > -0.2 && y < 0.66)) continue;
           const z2 = 0.75 + k * 0.5, lift = -0.42 + k * amp + (front ? front * smo(0.3, 0.8, z) * k : 0); ellipsoid(R, at(V(x, y, z), lift), sz0 * z2, sz0 * z2 * 0.9, () => (L.tips && k > 0.68 && y > 0.3 ? shade(L.tips, k > 0.86 ? -0.08 : -0.38) : tone(i)), ID.hair); } };
-        if (cut === 'curly') curls(120, 0.06, 0.92, 0.75); else if (cut === 'curlfade') curls(84, 0.22, 0.74, 0.45); else if (cut === 'afro') curls(150, 0.06, 0.9, 0.5);
+        if (cut === 'coil') curls(150, 0.16, 0.5, 0.34); else if (cut === 'curly') curls(120, 0.06, 0.92, 0.75); else if (cut === 'curlfade') curls(84, 0.22, 0.74, 0.45); else if (cut === 'afro') curls(150, 0.06, 0.9, 0.5);
         else if (cut === 'curlfringe') { curls(96, 0.2, 0.86, 0.8, 0.5);                                   // loose curls that fall onto the forehead
           for (let i = 0; i < 9; i++) { const u = (i / 8 - 0.5) * 2, j = rr(), x = u * 0.62; for (let e = 0; e < 6; e++) { const f = e / 5, w = Math.sin(e * 2.1 + i) * 0.07; ellipsoid(R, at(V(x * (0.8 + 0.25 * f) + w, 0.84 - f * (0.36 + 0.1 * j), 0.5 + 0.38 * f), 0.35 + 0.25 * Math.cos(e * 2.1 + i)), 0.72 - 0.16 * f, 0.62 - 0.12 * f, () => (L.tips && f > 0.55 && j > 0.45 ? shade(L.tips, -0.2) : tone(i + e)), ID.hair); } } }
         else if (cut === 'twists') for (let i = 0; i < 52; i++) { const y = 1 - (i + 0.5) / 52 * 0.62, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, z = Math.cos(a) * q, x = Math.sin(a) * q, k = rr(); if (y - hairline(style, z) < 0.18) continue; const n = V(x, y, z), g = V(x + (rr() - 0.5) * 0.35, y + 0.05, z + 0.18 * rr()); lock([at(n, -0.7), at(g, 0.1 + k * 0.4)], 0.66, 0.5, tone(i)); }      // short twists standing off the head
@@ -1506,11 +1518,18 @@ window.RUT = window.RUT || {};
         else if (cut === 'sidepart') {                                                                     // a parting on one side, the top swept across and a little back
           const n = 12; for (let i = 0; i < n; i++) { const v = i / (n - 1), z = 0.78 - v * 1.35, j = rr() - 0.5, z0 = Math.max(-0.75, z); comb([V(-0.5, 0.8 - 0.12 * Math.abs(z0), z0 * 0.75), V(-0.02, 0.98, z0 * 0.8 - 0.05), V(0.5, 0.82, z0 * 0.8 - 0.12 + j * 0.06), V(0.8, 0.5 + 0.05 * j, z0 * 0.72 - 0.16)], 0.98 * (1 - 0.2 * v), tone(i), 0.32 * (1 - v * 0.6)); }
           for (let i = 0; i < 5; i++) { const x = -0.42 + i * 0.21, j = rr(); comb([V(-0.45, 0.72, 0.62), V(x, 0.86, 0.58), V(x + 0.34, 0.72, 0.66 - Math.abs(x) * 0.3)], 0.85, tone(i + 1), 0.45 + j * 0.15); } }
-        else if (cut === 'quiff') { const n = 11; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.62, j = rr() - 0.5; comb([V(x * 0.95, 0.6 - Math.abs(u) * 0.05, 0.8 - Math.abs(u) * 0.2), V(x, 0.86, 0.55), V(x * 1.02 + 0.03, 0.98, 0.12 + j * 0.05), V(x * 0.9, 0.88, -0.45)], 0.92, tone(i), 0.5 - Math.abs(u) * 0.25); } }
-        else if (cut === 'slickback' || cut === 'long' || cut === 'tied') {
-          const n = 13, up = cut === 'slickback' ? 0.2 : cut === 'long' ? 0.12 : 0; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.84, part = cut === 'long' ? 0.14 * Math.sign(u || 1) : 0; comb([V(x * 0.82, 0.62 - Math.abs(u) * 0.14, 0.74 - Math.abs(u) * 0.32), V(x * 0.95 + part, 0.95 - Math.abs(u) * 0.22, 0.2), V(x * 0.82 + part, 0.78 - Math.abs(u) * 0.28, -0.62), V(x * 0.6, cut === 'tied' ? 0.55 : 0.05, -0.95)], cut === 'tied' ? 0.6 : 0.88, tone(i), up); }
+        else if (cut === 'swept') {      // v457: styled up off the forehead and over to one side, short at the sides
+          const n = 14; for (let i = 0; i < n; i++) { const u = i / (n - 1), x = -0.62 + u * 1.14, j = rr() - 0.5, z0 = 0.84 - Math.abs(x) * 0.3; comb([V(x, root(x, z0), z0), V(x + 0.16, 0.92, 0.5 + 0.06 * j), V(x * 0.7 + 0.34, 0.98, 0.05 + 0.1 * j), V(x * 0.6 + 0.42, 0.84, -0.42)], 0.8, tone(i), 0.62 - Math.abs(x) * 0.3 + 0.2 * j); }
+          for (let i = 0; i < 9; i++) { const x = -0.5 + i * 0.13, j = rr() - 0.5; comb([V(x * 0.8, 0.95, 0.1), V(x * 0.9 + 0.14, 0.92, -0.35), V(x + 0.12, 0.62 + 0.05 * j, -0.75)], 0.8, tone(i + 1), 0.15); } }
+        else if (cut === 'quiff') { const n = 11; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.62, j = rr() - 0.5; comb([V(x * 0.95, root(x * 0.95, 0.8 - Math.abs(u) * 0.2), 0.8 - Math.abs(u) * 0.2), V(x, 0.9, 0.55), V(x * 1.02 + 0.03, 0.98, 0.12 + j * 0.05), V(x * 0.9, 0.88, -0.45)], 0.92, tone(i), 0.5 - Math.abs(u) * 0.25); } }
+        else if (cut === 'bigcurl') { curls(130, 0.04, 1.05, 0.9); for (let i = 0; i < 46; i++) { const a = Math.PI * (0.36 + (i % 23) / 22 * 1.28), lv = i < 23 ? -0.3 : -0.75, k = rr(); ellipsoid(R, vadd(hc, vmul(toView(V(Math.sin(a) * (1.12 + 0.1 * k), lv - 0.25 * k, Math.cos(a) * (1.1 + 0.1 * k))), hr)), 1.05 + 0.4 * k, 1.0 + 0.3 * k, () => tone(i), ID.hair); } }      // v457: a big head of long curls
+        else if (cut === 'slickback' || cut === 'long' || cut === 'tied' || cut === 'halfup') {
+          const n = 13, up = cut === 'slickback' ? 0.2 : cut === 'halfup' ? 0.16 : cut === 'long' ? 0.12 : 0; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, x = u * 0.84, part = cut === 'long' ? 0.14 * Math.sign(u || 1) : 0; comb([V(x * 0.82, Math.max(0.3, root(x * 0.82, 0.74 - Math.abs(u) * 0.32)), 0.74 - Math.abs(u) * 0.32), V(x * 0.95 + part, 0.95 - Math.abs(u) * 0.22, 0.2), V(x * 0.82 + part, 0.78 - Math.abs(u) * 0.28, -0.62), V(x * 0.6, cut === 'tied' || cut === 'halfup' ? 0.5 : 0.05, -0.95)], cut === 'tied' ? 0.6 : cut === 'halfup' ? 0.8 : 0.88, tone(i), up); }
           if (cut === 'long') for (let i = 0; i < 15; i++) hang(Math.PI * (0.5 + i / 14), 0.25, -0.95 - rr() * 0.3, 1.15, 0.5, tone(i), 1.06);
           if (cut === 'slickback') for (let i = 0; i < 9; i++) hang(Math.PI * (0.68 + i / 8 * 0.64), 0.0, -0.5 - rr() * 0.18, 0.85, 0.4, tone(i), 1.0);
+          if (cut === 'halfup') {      // v457: the top is tied at the crown, the rest falls behind the ears to the shoulders
+            for (let i = 0; i < 17; i++) hang(Math.PI * (0.56 + i / 16 * 0.88), 0.22, -1.2 - rr() * 0.28, 1.05, 0.5, tone(i), 1.05); for (let i = 0; i < 9; i++) hang(Math.PI * (0.66 + i / 8 * 0.68), 0.3, -1.05 - rr() * 0.2, 1.0, 0.55, tone(i + 1), 1.18);
+            const K = at(V(0, 0.6, -0.86), 0.9), K2 = at(V(0, 0.62, -0.9), 2.1); capsule(R, K, K2, 1.0, 1.25, () => shade(L.hair, -0.3), ID.hair); ellipsoid(R, vadd(K2, toView(V(0, 0.4, -0.6))), 1.9, 1.75, () => L.hair, ID.hair); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; lock([vadd(K2, toView(V(Math.cos(a) * 1.1, Math.sin(a) * 1.0 + 0.4, 0.2))), vadd(K2, toView(V(Math.cos(a + 0.9) * 1.6, Math.sin(a + 0.9) * 1.4 + 0.4, -0.9)))], 0.8, 0.5, tone(i)); } }
           if (cut === 'tied') { ellipsoid(R, at(V(0, 0.72, -0.8), 1.5), 2.1, 1.9, () => L.hair, ID.hair); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; lock([at(V(0, 0.72, -0.8), 0.6), vadd(at(V(0, 0.72, -0.8), 1.9), toView(V(Math.cos(a) * 1.7, Math.sin(a) * 1.5, -0.2)))], 0.8, 0.5, tone(i)); } } }
         else if (cut === 'mohawk') for (let i = 0; i < 12; i++) { const th = -0.9 + i / 11 * 2.3; lock([at(V((rr() - 0.5) * 0.2, Math.cos(th), -Math.sin(th)), -0.4), at(V((rr() - 0.5) * 0.2, Math.cos(th), -Math.sin(th)), 1.7)], 1.0, 0.5, tone(i)); }
       }
@@ -1569,7 +1588,7 @@ window.RUT = window.RUT || {};
         area(ex - 0.2, ex + 0.2, ey + 0.06, ey + 0.16, (x, y) => (Math.abs(x - ex) < 0.19 ? skC : null));                                 // eye socket shadow
         area(ex - FV.ew, ex + FV.ew, ey - FV.eh, ey + FV.eh, (x, y) => { const u = (x - ex) / FV.ew, v = (y - ey) / FV.eh; if (u * u + v * v > 1) return null;
           const r = Math.hypot((x - ex) / 0.075, (y - ey) / 0.075); return r < 0.45 ? '#0c0808' : r < 0.82 ? iris : r < 1 ? shade(iris, -0.4) : '#f2efe8'; });                // white, iris with a darker limbal ring, pupil
-        area(ex - 0.18, ex + 0.18, ey + 0.06, ey + 0.1, (x, y) => (Math.abs(x - ex) < 0.18 ? '#20140f' : null));                          // upper lid line and lashes
+        area(ex - 0.2, ex + 0.2, ey + 0.01, ey + 0.15, (x, y) => { const u = (x - ex) / (FV.ew + 0.02), yc = ey + FV.eh * 1.02 * Math.sqrt(Math.max(0, 1 - u * u * 0.92)); return Math.abs(u) < 1 && Math.abs(y - yc) < 0.02 ? '#20140f' : null; });                          // upper lid line and lashes
         dot(ex - sg * 0.03, ey + 0.03, '#ffffff');                                                                                          // catch light
         area(ex - 0.24, ex + 0.24, 0.16, 0.44, (x, y) => { const u = (x - ex) / 0.24; const yc = FV.by + 0.05 * (1 - u * u) + sg * (x - ex) * FV.bt; return Math.abs(u) <= 1 && Math.abs(y - yc) < FV.bw + 0.02 * (1 - Math.abs(u)) ? browC : null; });   // eyebrow, thicker in the middle
       });

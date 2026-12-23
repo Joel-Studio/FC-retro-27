@@ -39,6 +39,7 @@
   function ofBase(c) {
     if (!c || !c.sub) return [];
     if (c._gt && c._gt.r === c.rating && c._gt.n === (c.playStyles || []).length) return c._gt.l;
+    if (c.promo === 'icon' || c.promo === 'hero') { const x = LIST.filter(t => t.pos.indexOf(c.position) >= 0).map(t => ({ k: t.k, s: avg(c.sub, t.stat) + ((c.id.charCodeAt(4) * 7 + t.k.length * 3) % 7) })).sort((a, b) => b.s - a.s)[0]; return x ? [{ k: x.k, lv: 2 }] : []; }      // v458 (JODIO): one Gametrait+ at most
     const pfty = c.promo === 'pfty', club = !!(RUT.TEAM_PROMO || {})[c.promo];   // v409: Players of the Year cards carry exactly 2 Gametraits, both plus
     const n = (c.playStyles || []).filter(x => /\+$/.test(x)).length;
     let cnt = n ? (special(c) ? n : Math.ceil(n * 2 / 3)) : 0;

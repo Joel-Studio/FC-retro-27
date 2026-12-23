@@ -69,6 +69,7 @@ window.RUT = window.RUT || {};
     });
     const perPlayer = cards.map((c, i) => {
       if (!c || !onPos[i]) return 0;
+      if (c.promo === 'icon' || c.promo === 'hero') return 3;      // v458: Icons and Heroes fit into every team
       return Math.min(3,
         pts(count.club[c.club], TH.club) +
         pts(count.nation[c.nation], TH.nation) +

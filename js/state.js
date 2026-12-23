@@ -15,7 +15,7 @@ window.RUT = window.RUT || {};
   'use strict';
   let KEY = 'retro_ut_99_save';                       // per account once logged in (RUT.Auth)
   const VERSION = 1;
-  const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'tafc', 'tpsg', 'lmci', 'lfcb', 'lint', 'lbay', 'llen', 'lgal', 'potl'];   // v299: these can never be listed or sold
+  const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'tafc', 'tpsg', 'lmci', 'lfcb', 'lint', 'lbay', 'llen', 'lgal', 'potl', 'icon', 'hero'];   // v299: these can never be listed or sold
   const BASE_FORMATION = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW']; // 4-3-3 (attack): the formation every AI side's cards are picked for
   const XI = 7;                                        // v444 (JODIO): the game is 7v7, keeper included
   const FORMATION = ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation

@@ -49,6 +49,8 @@ window.RUT = window.RUT || {};
     EPL: { code: 'EPL', name: 'Premier League', short: 'PL' },
     LAL: { code: 'LAL', name: 'LALIGA', short: 'LAL' },
     SEA: { code: 'SEA', name: 'Serie A', short: 'SA' },
+    ICN: { code: 'ICN', name: 'Icons', short: 'ICN' },
+    HER: { code: 'HER', name: 'Heroes', short: 'HERO' },
     TUR: { code: 'TUR', name: 'Süper Lig', short: 'TSL' },
     BUN: { code: 'BUN', name: 'Bundesliga', short: 'BL' },
     L1:  { code: 'L1',  name: 'Ligue 1', short: 'L1' },
@@ -63,6 +65,7 @@ window.RUT = window.RUT || {};
 
   // club: [league, primary kit, secondary kit]
   const CLUBS = {
+    'Icons': ['ICN', '#f7f3e6', '#c9a13b'], 'Heroes': ['HER', '#5b1fa6', '#ff8a2a'],
     'Man City': ['EPL', '#6cabdd', '#ffffff'], 'Liverpool': ['EPL', '#c8102e', '#f6eb61'],
     'Arsenal': ['EPL', '#ef0107', '#ffffff'], 'Chelsea': ['EPL', '#034694', '#ffffff'],
     'Man Utd': ['EPL', '#da291c', '#000000'], 'Tottenham': ['EPL', '#ffffff', '#132257'],
@@ -1129,7 +1132,13 @@ window.RUT = window.RUT || {};
     return buildCard('p' + String(i + 1).padStart(3, '0'), name, club, nation, pos, ovr, [a, b, c, d, e, f], ps, false, true);
   });
   const reserves = generateReserves();
-  const all = players.concat(reserves);
+  // v458 (JODIO): Icons and Heroes. Real ratings; the six numbers come from the kind of player he was. They only come from their own packs.
+  const ARCH = { p: [1, 0, -9, -2, -52, -10], t: [-7, 1, -10, -5, -46, -1], f: [-5, -1, -2, 1, -48, -12], w: [2, -5, -4, 1, -50, -15], k: [-3, -5, -1, -1, -30, -12], a: [-6, -3, 0, 1, -40, -15], c: [-14, -9, 1, -1, -16, -16], b: [-8, -6, -2, -4, -8, -3], d: [-10, -17, -9, -8, -1, -2], v: [-5, -38, -16, -13, 1, -3], s: [-15, -30, -16, -19, 0, -1], l: [0, -14, -5, -3, -7, -7], r: [-4, -24, -8, -7, -1, -8], g: [1, -1, -9, 1, -35, 0] };
+  const ASIL = { p: ['cs', 'ld', 'ft'], t: ['ph', 'ps', 'ac'], f: ['ft', 'ip', 'cs'], w: ['qs', 'fs', 'wp'], k: ['wp', 're', 'fs'], a: ['ip', 'te', 'fs'], c: ['tt', 'pp', 'pr'], b: ['re', 'pp', 'ps'], d: ['in', 'sl', 'pp'], v: ['jo', 'qs', 'in'], s: ['bl', 'br', 'jo'], l: ['wp', 're', 'jo'], r: ['jo', 'in', 'sl'], g: ['df', 'cc', 'fr'] };
+  const legends = []; Object.keys(RUT.LEGENDS || {}).forEach(k => RUT.LEGENDS[k].split('\n').forEach((ln, i) => { const q = ln.split('|'), o = +q[3], A = ARCH[q[4]]; let h = 7; for (const ch of q[0]) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const j = n => ((h >>> (n * 4)) % 5) - 2, gold = q[5].split(',').slice(0, o >= 88 ? 2 : 1), sil = ASIL[q[4]].filter(x => !gold.includes(x.toUpperCase())).slice(0, 3);
+    const c = buildCard((k === 'icon' ? 'ic' : 'he') + String(i + 1).padStart(3, '0'), q[0], k === 'icon' ? 'Icons' : 'Heroes', q[1], q[2], o, A.map((v, n) => clamp(o + v + j(n), 20, 97)), gold.concat(sil).join(','), false, true);
+    c.promo = k; c.rarity = k; c.pickIdx = i + 1; c.baseId = c.id; c.legend = 1; c.playStyles = gold.concat(sil).map(x => PLAYSTYLES[x] && PLAYSTYLES[x].name).filter(Boolean); if (c.details) { c.details.height = +q[7]; c.details.number = +q[8]; } c.value = Math.round((k === 'icon' ? 420000 : 260000) * Math.pow(1.36, o - 85) / 1000) * 1000; legends.push(c); }));
+  const all = players.concat(reserves, legends);
   const byId = {};
   all.forEach(p => { byId[p.id] = p; });
   // v157 (JODIO): every Harry Kane card has 3% better passing; every Lamine Yamal card 2% better shooting and 4% better passing (his base card here, so every promo copy built from it carries it too)
@@ -1242,6 +1251,7 @@ window.RUT = window.RUT || {};
     if (!base) return null;
     const id = newId || (baseId + '_' + promo + '_' + boost);
     if (byId[id]) return byId[id];
+    if (promo === 'icon' || promo === 'hero') return byId[baseId] || null;      // v458: these cards are what they are
     if (promo === 'bdor') {   // boost = the nominee's rank (1-30)
       const rank = boost, target = bdorRating(rank), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
@@ -1436,7 +1446,7 @@ window.RUT = window.RUT || {};
   const PFTY_IDS = []; try { ((RUT.PFTY_DATA || {}).picks || []).forEach((p, i) => { const c = all.find(x => !x.promo && x.id === p.id) || all.find(x => !x.promo && x.name === p.name); if (!c) { console.warn('PFTY: missing ' + p.name); PFTY_IDS.push(null); return; } PFTY_IDS.push(c.id); registerPromo(c.id, 'pfty', i + 1); }); } catch (e) { /* optional data */ }
   Object.assign(RUT.DB, { PFTY_IDS });
   // v446 (JODIO): Team of the Year Arsenal ('tafc') and PSG ('tpsg'). TEAM_IDS[promo][i] is the base id of pick i+1.
-  const TEAM_IDS = {}; try { Object.keys(RUT.TEAM_PROMO || {}).forEach(k => { const T = RUT.TEAM_PROMO[k]; TEAM_IDS[k] = T.picks.map((p, i) => { const c = all.find(x => !x.promo && x.name === p.name && x.club === (p.club || T.club)); if (!c) { console.warn('TOTY: missing ' + p.name); return null; } registerPromo(c.id, k, i + 1); return c.id; }); }); } catch (e) { /* optional data */ }
+  const TEAM_IDS = {}; try { Object.keys(RUT.TEAM_PROMO || {}).forEach(k => { const T = RUT.TEAM_PROMO[k]; if (T.legend) { TEAM_IDS[k] = legends.filter(c => c.promo === k).map(c => c.id); return; } TEAM_IDS[k] = T.picks.map((p, i) => { const c = all.find(x => !x.promo && x.name === p.name && x.club === (p.club || T.club)); if (!c) { console.warn('TOTY: missing ' + p.name); return null; } registerPromo(c.id, k, i + 1); return c.id; }); }); } catch (e) { /* optional data */ }
   Object.assign(RUT.DB, { TEAM_IDS });
   // v257: Team of the Year / Team of the Season cards exist from their release time on
   const SEASON_IDS = { toty: [], tots: [] }, seasonLive = k => { const S = window.RUT && RUT.SEASON_DATA && RUT.SEASON_DATA[k]; return !!(S && Date.parse(S.release) <= Date.now()); };
