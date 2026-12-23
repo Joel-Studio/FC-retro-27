@@ -871,7 +871,7 @@ window.RUT = window.RUT || {};
       const pp = this.pp = this.pp || [null, null], q = pp[p.team];
       if (q && this.t - q.t < 7 && ((q.a === prev && q.b === p) || (q.a === p && q.b === prev))) { q.n++; q.t = this.t; } else pp[p.team] = { a: prev, b: p, n: 1, t: this.t };
     }
-    if (p.isGK) p._feet = this.hx >= 9 && this.phase === 'play' && (!!(prev && prev !== p && prev.team === p.team && b.passTo) || !this.inBox(p, p.team));      // v426 (JODIO): a team-mate's pass, or a ball outside his box, stays at his feet: no hands
+    if (p.isGK) p._feet = this.hx >= 9 && this.phase === 'play' && (!!(prev && prev !== p && prev.team === p.team && (this.hx >= 16 ? !b.dfl : b.passTo)) || !this.inBox(p, p.team)); b.dfl = false;      // v426 (JODIO): a team-mate's pass, or a ball outside his box, stays at his feet: no hands
     b.airZ = b.owner ? 0 : b.z; b.airT = this.t;   // v332: a ball taken out of the air (a cross) can still be headed at goal for a moment
     p.dribbleTouch = null;
     b.owner = p; b.last = p; b.z = 0; b.vz = 0; b.spin = 0; b.tspin = 0; b.shot = null; b.trailType = null; b.passTo = null; b.cross = null; b.gotT = this.t; b.gotSp = this._inSp || 0;
@@ -936,7 +936,7 @@ window.RUT = window.RUT || {};
   P.kick = function (p, vx, vy, vz, spin, trailType, tspin) {
     const b = this.ball; this._kz = b.z;
     this.contactEvent(p, 'kick', vx, vy);
-    b.owner = null; b.last = p; b.vx = vx; b.vy = vy; b.vz = vz; b.spin = spin || 0; b.tspin = tspin || 0;
+    b.dfl = false; b.owner = null; b.last = p; b.vx = vx; b.vy = vy; b.vz = vz; b.spin = spin || 0; b.tspin = tspin || 0;
     b.noPick = p; b.noPickT = 0.25; b.trailType = trailType || null; b.trail = []; b.passTo = null; b.cross = null;
     p.cool.kick = 0.35; p.kickType = trailType === 'shot' ? 'shot' : vz > 4 ? 'chip' : Math.hypot(vx, vy) > 21 ? 'drive' : 'pass';
     { const sp0 = Math.hypot(vx, vy), dir0 = this.teams[p.team].dir, own = dir0 > 0 ? p.x : PITCH_W - p.x;   // v317: clearances, outside-foot passes (picked by the tick, so online stays in step)
@@ -1621,10 +1621,16 @@ window.RUT = window.RUT || {};
     if (def.cool.fooled > 0 && car && car.team !== def.team) { def.cool.stun = Math.max(def.cool.stun, 0.3); return; }   // wrong-footed: he can't get a foot in
     if (!car || car.team === def.team) return;
     const dsx = def.card.sub, acc = clamp(0.5 * nrm(slide ? dsx.slidingTackle : dsx.standingTackle) + 0.22 * nrm(dsx.defAwareness) + 0.15 * nrm(dsx.interceptions) + 0.13 * clamp(def.iq, 0, 1), 0, 1);   // timing and aim of the challenge
-    const reach = (slide ? 1.5 + 1.0 * nrm(def.card.sub.slidingTackle) + 0.6 * (def.pf['Slide Tackle'] || 0) : 1.05 + 0.6 * nrm(def.card.sub.standingTackle))   /* v184: about 25% shorter (JODIO) */ * (this.ctlOf(def) ? 1.15 : 1);   // v167: control advantage, the man you defend with reaches further
+    const reach = (slide ? 1.5 + 1.0 * nrm(def.card.sub.slidingTackle) + 0.6 * (def.pf['Slide Tackle'] || 0) : 1.05 + 0.6 * nrm(def.card.sub.standingTackle))   /* v184: about 25% shorter (JODIO) */ * (this.ctlOf(def) ? 1.15 : 1) + (this.hx >= 16 && car.isGK ? 0.4 : 0);   // v167: control advantage, the man you defend with reaches further
     if (dist(def, car) > reach) { if (!slide) def.cool.stun = 0.25; return; }
     this.stats.tackles[def.team]++;
     this.ev('tk', def, { car });
+    if (this.hx >= 16 && car.isGK) {      // v439 (JODIO): a keeper who holds the ball can be robbed like anybody else, in his hands or at his feet
+      const front = (def.x - car.x) * car.fx + (def.y - car.y) * car.fy > -0.2, w = clamp((front ? 0.62 : 0.4) + 0.3 * acc - 0.15 * nrm(car.card.sub.strength || 60) - (car._feet ? 0 : 0.12 * nrm(car.card.sub.gkHandling || 60)) + (this.ctlOf(def) ? 0.06 : 0), 0.25, 0.85);
+      if (this.rng() < w) { this.stats.tkWon[def.team]++; this.ev('tkw', def, { car }); this.contactEvent(def, 'tackle', car.x - def.x, car.y - def.y); car.holdT = 0; car._sw = car._pl = null; this.giveBall(def); b.noPick = car; b.noPickT = 0.6; car.cool.stun = Math.max(car.cool.stun, 0.7); if (!this.headless) { this.say(def.name + ' ROBS THE KEEPER!'); this.fx({ type: 'text', x: car.x, y: car.y - 2, text: 'ROBBED!', color: '#ffb040', life: 0.8 }); } }
+      else if (slide && this.rng() < 0.45 * this.tac[def.team].aggro) this.foul(def, car, 'slide on the keeper'); else def.cool.stun = Math.max(def.cool.stun, slide ? 0.7 : 0.45);
+      return;
+    }
     // from behind: a tackle coming up the carrier's back can never win the ball (a slide from behind can still be a foul)
     const behindCar = (def.fx * car.fx + def.fy * car.fy) > 0.35 && ((car.x - def.x) * car.fx + (car.y - def.y) * car.fy) > 0;
     if (behindCar && !slide) { def.cool.stun = Math.max(def.cool.stun, 0.35); if (this.rng() < 0.3) this.say(def.name + ' CANNOT GET IN FROM BEHIND'); return; }
@@ -3570,7 +3576,8 @@ window.RUT = window.RUT || {};
       if (this.hx >= 5 && p.dvT != null) { p.dvT += dt; p.dive = null; if (p.dvT > 1.7) p.dvT = null; p.tx = 0; p.ty = 0; return; }      // v419: he gets up with the ball first
       p.holdT += dt; p.tx = 0; p.ty = 0;
       const keiq = clamp(p.iq, 0, 1);
-      if (p.holdT > 0.45 + 0.6 * (1 - keiq)) {                                   // a sharp keeper gets it away quickly
+      if (p.holdT > 0.45 + 0.6 * (1 - keiq) + (this.hx >= 16 && !p._feet && this.phase === 'play' && !this.sp ? 0.9 : 0)) {      // v439: with the ball in his hands he takes a moment longer, so there is time to go and get it
+                                                                      // a sharp keeper gets it away quickly
         p.holdT = 0;
         let best = null, bs = -1e9;
         this.players.forEach(o => {
@@ -4500,7 +4507,7 @@ window.RUT = window.RUT || {};
     else b.vz = Math.abs(b.vz) * 0.3;                                             // off the legs: stays low
     b.x = p.x + nx * (BODY_R + BALL_R + 0.02); b.y = p.y + ny * (BODY_R + BALL_R + 0.02);
     if (b.shot && b.shot.team !== p.team && !p.isGK) { this.say('BLOCKED!'); b.shot = null; }
-    b.last = p; b.noPick = p; b.noPickT = 0.18; b.trailType = null; b.passTo = null;
+    b.dfl = true; b.last = p; b.noPick = p; b.noPickT = 0.18; b.trailType = null; b.passTo = null;
   };
 
   P.checkBounds = function () {
