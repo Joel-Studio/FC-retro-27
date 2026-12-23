@@ -174,3 +174,7 @@
 .tl-bar { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 3px; } .tl-bar i { display: block; height: 100%; width: 0; background: #ffd76a; }
 @media (orientation: portrait) { .tl-big span { display: block; } .tl-hero, .tl-low { bottom: 18%; } }
 @media (orientation: landscape) and (max-height: 560px) { .tl-photo small { display: none; } .tl-photo b { font-size: 26px; } .tl-photo strong { margin-top: 4px; } .tl-photo { bottom: 8.5%; } }
+/* v437: free kicks on phones: the aiming layer lay on top of the buttons in landscape, so no tap reached them */
+.pt-far .tc, .fk-on:not(.so-fk) .tc { z-index: 4; } .pt-far .tc-zone, .pt-far .tc-home, .pt-far .tc-stick { opacity: 0 !important; pointer-events: none !important; }
+.fk-on:not(.so-fk) .ef-act { opacity: 1 !important; } .fk-on:not(.so-fk) .ef-act .ef-long { opacity: 1 !important; pointer-events: auto !important; } .fk-on.pt-pick:not(.so-fk) .ef-shot { opacity: 0 !important; }
+@media (orientation: portrait) { .fk-on:not(.so-fk) .ef-act .ef-long { right: auto; left: 0; bottom: var(--y); } }

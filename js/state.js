@@ -110,6 +110,13 @@ window.RUT = window.RUT || {};
       if (!d.pftySbc426) { d.pftySbc426 = true; let n = 0; const inXI = id => ((d.squad && d.squad.slots) || []).includes(id);
         Object.keys(d.sbcDone || {}).filter(k => /^pfty_p\d+$/.test(k) && d.sbcDone[k] > 0).forEach(k => { const base = k.slice(5), L = Object.values(d.items).filter(it => it.promo && it.promo.type === 'pfty' && it.promo.baseId === base).sort((x, y) => inXI(x.id) - inXI(y.id)); L.slice(0, d.sbcDone[k]).forEach(it => { this.destroy(it.id); n++; }); delete d.sbcDone[k]; });
         if (n) { d.pftyTaken = n; this.log('Players of the Year SBC cards removed: ' + n + ' (the SBCs are stricter now and open again)'); } }
+      // one-off (v437, JODIO): the 8M Featured pack is gone (one you still hold becomes a Storm Throne Pack), and every 97 Vitinha is swapped for a Players of the Year midfielder below 94
+      if (!d.pfty437) { d.pfty437 = true; const po = d.packsOwned || {}; if (po.pftyg2) po.pftyg1 = (po.pftyg1 || 0) + po.pftyg2; delete po.pftyg2;
+        const P = (RUT.PFTY_DATA || {}).picks || [], ids = RUT.DB.PFTY_IDS || [], v = P.findIndex(p => p.name === 'Vitinha'), pool = ['Jamal Musiala', 'Moisés Caicedo'].map(n => P.findIndex(p => p.name === n)).filter(i => i >= 0 && ids[i]), got = [];
+        if (v >= 0 && pool.length) Object.values(d.items).filter(it => it.promo && it.promo.type === 'pfty' && it.promo.baseId === ids[v]).forEach((it, k) => {
+          const own = i => Object.values(d.items).some(o => o.promo && o.promo.type === 'pfty' && o.promo.baseId === ids[i]), i = pool.find(q => !own(q)), j = i == null ? pool[k % pool.length] : i, card = RUT.DB.registerPromo(ids[j], 'pfty', j + 1); if (!card) return;
+          const at = ((d.squad && d.squad.slots) || []).indexOf(it.id); this.destroy(it.id); const n = this.newItem(card.id, { promo: { baseId: ids[j], type: 'pfty', boost: j + 1 }, untradeable: true }); d.club.push(n.id); if (at >= 0) d.squad.slots[at] = n.id; got.push(card.name + ' ' + card.rating); });
+        if (got.length) { d.vit437 = got; this.log('97 Vitinha removed, replaced by ' + got.join(', ')); } }
       // (nothing left to re-register)
       Object.values(this.data.items).forEach(it => {
         if (it.promo && !RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId);

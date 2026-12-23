@@ -67,8 +67,6 @@ window.RUT = window.RUT || {};
     // v409 (JODIO): PLAYERS OF THE YEAR. Two 8M packs with a guaranteed PFTY card and five packs where a PFTY card is a chance. Each has its own opening scene (js/pfty.js, `anim`).
     pftyg1: { id: 'pftyg1', name: 'PFTY Storm Throne Pack', price: 8000000, count: 6, tier: 'pfty', anim: 'storm', guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, pfty: { chance: 1, pool: 'all' },
                odds: ['1 Players of the Year card: 100% (any of the 43)', '87+ player: 100%', '88+ player: about 40% a slot', 'PFTY cards are untradeable'] },
-    pftyg2: { id: 'pftyg2', name: 'PFTY Eclipse Featured Pack', price: 8000000, count: 6, tier: 'pfty', anim: 'eclipse', guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, pfty: { chance: 1, pool: 'featured' },
-               odds: ['1 Featured PFTY card: 100% (Mbappé, Kane, Olise, Bellingham, Vitinha, Fabián Ruiz, Donnarumma, Pacho, Gabriel, Nuno Mendes, Hakimi, Ronaldo, Messi)', '87+ player: 100%', 'PFTY cards are untradeable'] },
     pftya:  { id: 'pftya', name: 'PFTY Arcade Pack', price: 400000, count: 5, tier: 'pfty', anim: 'arcade', guaranteeMin: 84, bands: [[83, 85, 55], [86, 87, 38], [88, 99, 7]], untradeable: true, pfty: { chance: 0.05, pool: 'all' },
                odds: ['PFTY card: 5% (not guaranteed)', '84+ player: 100%', '88+ player: about 7% a slot'] },
     pftyw:  { id: 'pftyw', name: 'PFTY Hyperwarp Pack', price: 750000, count: 5, tier: 'pfty', anim: 'warp', guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, pfty: { chance: 0.1, pool: 'all' },

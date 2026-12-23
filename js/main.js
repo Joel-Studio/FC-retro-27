@@ -2015,6 +2015,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [437, '22 Dec 2026', ['<b>Free kicks on phones fixed:</b> PASS, THROUGH and LONG BALL work again from far out in landscape, and closer free kicks now have a PASS button too.', 'The 8M PFTY Featured Pack is gone. One you still hold is now a PFTY Storm Throne Pack.', 'Every 97 Vitinha was swapped for a Players of the Year midfielder rated below 94.', 'A defeat now costs 75% of what a win in that match pays.']],
     [436, '22 Dec 2026', ['<b>New match animations:</b> first touches with the foot, thigh and chest, hard stops, shoulder battles, runners who raise an arm for the ball and real two-handed throw-ins.', '<b>More feeling:</b> hands on the head after a near miss, team-mates clapping, a beaten keeper on his knees, and winners and losers at the final whistle.']],
     [435, '22 Dec 2026', ['<b>Win the Champions League and lift the trophy:</b> a full 3D ceremony with your own team, your captain, confetti, flames and fireworks.', '<b>Aim the long ball:</b> hold LONG BALL and move the landing spot with W A S D, the joystick or the cursor, then let go. A quick tap still finds the marked player.']],
     [434, '22 Dec 2026', ['<b>Champions League:</b> win the trophy for 20,000,000 coins. Every round is longer, pays more (1M to 3M a win) and has a stronger, smarter opponent.', '<b>Champions finals:</b> longer matches, 1,000,000 coins a win and up to 8,000,000 at the end.', '<b>Passes:</b> the player your pass will go to is always marked, and the ball goes to him. Fewer passes are cut out.', '<b>Twice the luck in every pack.</b> The new odds are on the packs.', '<b>Penalties:</b> your keeper now dives to the side you pick.']],
@@ -2594,7 +2595,7 @@ bringClub(t); }, true);
       if (!wrap.isConnected) { m.setStick(0, 0, false); return; }
       requestAnimationFrame(paintUI);
       const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
-      const mk = md + (wrap.classList.contains('so-fk') || wrap.classList.contains('fk-on') ? 'f' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (mk === 'attf' && { thru: 'CURL', pass: 'KNUCKLE' }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
+      const mk = md + (wrap.classList.contains('so-fk') || wrap.classList.contains('fk-on') ? 'f' : '') + (wrap.classList.contains('fk-on') && !wrap.classList.contains('so-fk') ? 'c' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (mk.startsWith('attf') && { thru: 'CURL', pass: 'KNUCKLE', long: mk === 'attfc' ? 'PASS' : null }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
       const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.long ? 'long' : held.thru ? 'thru' : 'pass' }[c.hold] : null;
       ['pass', 'thru', 'shot', 'long'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
     };
@@ -2886,10 +2887,12 @@ bringClub(t); }, true);
     setTimeout(go, 400);
   }
   function frCopy(name, code) { const t = 'Hi ' + name + ', join my FC Retro 27 match! Open the game, go to Play > Online, tap Join a game and type the code ' + code + '. Club: ' + D().clubName; try { navigator.clipboard.writeText(t).then(() => toast('Invite message copied. Send it to ' + name, 'good'), () => toast(t)); } catch (e) { toast(t); } }
+  const onLoss = win => { const t = chargeCoins(Math.round(win * LOSS_CUT), 'Online match lost'); updateHeader(); return t ? `<p class="bad">Defeat: -${fmt(t)} coins</p>` : ''; };
   function onlineResult(res, home, away, me) {
     const st2 = res.stats, ps9 = penScore(res), mine = ps9[me], theirs = ps9[1 - me], O = App.online;
-    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs'; let c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs) * rivK(O.quick.gm)) * State.weekendK()); if (mine > theirs) c = winFloor(c); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : '') + rivRecord(O.quick.kind, mine, theirs); State.save(); }
+    let rv = ''; if (O && O.quick && O.quick.kind) { const ch = O.quick.kind === 'champs'; let c = Math.round((ch ? Math.round(champPay(mine, theirs) * EARN) : rivCoins(mine, theirs) * rivK(O.quick.gm)) * State.weekendK()); if (mine > theirs) c = winFloor(c); State.addCoins(c, (ch ? 'Champions' : 'Rivals') + ' match'); rv = `<p class="gold">+${fmt(c)} coins</p>` + (ch ? champFees(mine, theirs) : mine < theirs ? onLoss(winFloor(rivCoins(1, 0) * rivK(O.quick.gm) * State.weekendK())) : '') + rivRecord(O.quick.kind, mine, theirs); State.save(); }
     else if (O && O.quick && mine > theirs && winFloor(0)) { const c = winFloor(0); State.addCoins(c, 'Online win'); rv = `<p class="gold">+${fmt(c)} coins</p>`; State.save(); }
+    else if (O && O.quick && mine < theirs && winFloor(0)) { rv = onLoss(winFloor(0)); State.save(); }
     let frH = ''; if (O && O.theirClub && RUT.Friends && !(O.quick && O.quick.kind)) { const f = RUT.Friends.record(O.theirClub, mine, theirs); frH = f ? `<p class="gold" style="font-size:9px">Friend ${esc(f.name)}: W${f.w} D${f.d} L${f.l}</p>` : `<p><button class="btn sm c" id="fr-addopp" data-act="fr-addopp">Add ${esc(O.theirClub)} as a friend</button></p>`; }
     modal(`<h1>${mine > theirs ? 'YOU WIN!' : mine < theirs ? 'YOU LOSE' : 'DRAW'}</h1>${frH}
       <h2>${esc(home.name)} ${res.score[0]} - ${res.score[1]} ${esc(away.name)}</h2>
@@ -2915,7 +2918,7 @@ bringClub(t); }, true);
   const CH_PAY = { win: 1000000 / EARN, goal: 100000 / EARN, conceded: 21000, loss: 14000, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
-    const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(CH_PAY.loss, 'Champions: defeat'));
+    const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(Math.round(winFloor(champPay(1, 0) * EARN * State.weekendK()) * LOSS_CUT), 'Champions: defeat'));
     updateHeader(); return t ? `<p class="bad">Champions: -${fmt(t)} coins (${ga} conceded${gf > ga ? '' : ', defeat'})</p>` : '';
   }
   function rivWeek() { const n = new Date(), t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()), dow = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - dow * 864e5).toISOString().slice(0, 10); }
@@ -3106,7 +3109,7 @@ bringClub(t); }, true);
   }
 
   /** Coin fees (v90): abandoning a match costs 20,000, losing one costs 10,000 (never more than you have). */
-  const QUIT_FEE = 20000, LOSS_FEE = 10000;
+  const QUIT_FEE = 20000, LOSS_CUT = 0.75;      // v437 (JODIO): a defeat costs 75% of what a 1-0 win in that match would have paid
   function chargeCoins(n, why) { const d = D(), t = Math.max(0, Math.min(n, d.coins)); if (t) State.addCoins(-t, why); return t; }
   function quitMatch(fee) {
     D().dnf++; const t = chargeCoins(typeof fee === 'number' ? fee : QUIT_FEE, 'Match abandoned'); State.save(); updateHeader(); render();
@@ -3133,7 +3136,8 @@ bringClub(t); }, true);
     if (res.won) s.wins++; else if (res.draw) s.draws++; else s.losses++;
     State.addCoins(coins, 'Match ' + res.score.join('-') + ' vs ' + away.name);
     try { if (RUT.Progress) { const hg = App.match && App.match.hdrGoals ? App.match.hdrGoals[0] : 0; for (let k = 0; k < hg; k++) RUT.Progress.onHeader(); const pr = RUT.Progress.onMatch(res); setTimeout(() => toast('+' + pr.gain + ' XP' + (pr.lv1 > pr.lv0 ? ' · LEVEL ' + pr.lv1 + '! +' + pr.pay.toLocaleString() + ' coins' : ''), 'good'), 1200); } } catch (e) { console.warn(e); }   // v344
-    const lossFee = !res.won && !res.draw ? chargeCoins(xo && xo.lossFee != null ? xo.lossFee : LOSS_FEE, 'Match lost') : 0;
+    let winPay = 0; if (!res.won && !res.draw && !(xo && xo.lossFee != null)) { winPay = xo && xo.coins ? xo.coins(Object.assign({}, res, { score: [1, 0], pens: null, won: true, draw: false })) : Math.round(INCOME * mult * (parts.completion + 60 + 150 + parts.corners + parts.possession + 300)); winPay = Math.round(winPay * EARN * State.weekendK()); if (res.human && !(xo && xo.q && xo.q.mode === 'league')) winPay = winFloor(winPay); }
+    const lossFee = !res.won && !res.draw ? chargeCoins(xo && xo.lossFee != null ? xo.lossFee : Math.round(winPay * LOSS_CUT), 'Match lost') : 0;
     const evoNotes = Evo.onMatch({ won: res.won, goalsFor: res.score[0], goalsAgainst: res.score[1], players: res.players });
     if (Evo.fsDone && Evo.fsDone.length) { const q = Evo.fsDone.splice(0); setTimeout(() => q.forEach((d, i) => setTimeout(() => fsEvoFX(d), i * 7500)), 900); }   // v358: 3D evolve scene
     try { const qd = Object.assign({ mode: 'friendly', level: App.difficulty }, xo && xo.q); RUT.Quests.event('match', Object.assign(qd, { won: res.won, draw: res.draw, gf: res.score[0], ga: res.score[1] })); } catch (e) { /* quests are optional */ }
@@ -4370,6 +4374,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     State.save();
     render();
     if (RUT.Hourly) RUT.Hourly.start({ match: () => App.match, toast, changed: () => { if ((App.view === 'home' || App.view === 'store') && !App.match && !document.querySelector('#modal-root .modal')) render(); } });
+    if (D().vit437) { const g = D().vit437; delete D().vit437; State.save(); setTimeout(() => toast('Your 97 Vitinha was removed. You got ' + g.join(' and ') + ' instead.', 'good'), 3500); }
     if (D().pftyTaken) { const n = D().pftyTaken; delete D().pftyTaken; State.save(); setTimeout(() => toast(n + ' Players of the Year card' + (n > 1 ? 's' : '') + ' from the old SBCs removed. The SBCs are open again with stricter rules.', 'bad'), 3500); }
     setInterval(marketTick, Market.TICK_MS);
     if (RUT.Staff) RUT.Staff.onManage = id => RUT.Staff.applyStyle(RUT.Staff.poolOf(id).style);
