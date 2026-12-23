@@ -1541,7 +1541,7 @@ bringClub(t); }, true);
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
   const camLabel = mode => ({ fc: 'FC27', tv: 'TV', dyn: 'Dynamic', stadium: 'Stadium', wide: 'Wide', low: 'Touchline', close: 'Close', end: 'End to end' }[mode] || 'TV');
-  const TEMPO = 0.95, ONLINE_TEMPO = 0.95, RUSH_TEMPO = 1, RUSH_PITCH = [120, 86];      // v460 (JODIO): slower, so you see what happens; every pitch has 50% more grass
+  const TEMPO = 1.2, ONLINE_TEMPO = 1.2, RUSH_TEMPO = 1.25, RUSH_PITCH = [120, 86];      // v460 (JODIO): slower, so you see what happens; every pitch has 50% more grass
   //                              // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [465, '23 Dec 2026', ['<b>Fast and dynamic again:</b> matches run about 25% faster than in the last versions.', '<b>The same speed on every computer.</b> On a slower computer or phone the match could go into slow motion. It keeps its speed now, and the picture gets lighter sooner when the machine cannot keep up.', '<b>Champions League:</b> the big clubs are smarter. They decide faster, pass truer, play more as a team and learn sooner how you play. The bigger the club, the stronger.']],
     [464, '23 Dec 2026', ['<b>Smaller players</b> in every match view.', '<b>No more close-ups.</b> The camera no longer zooms in on a shot, goals and replays are shown from your match view, and set pieces, Touchline and End to end are filmed from further away.']],
     [463, '23 Dec 2026', ['<b>The ball is 50% faster:</b> passes, shots and crosses fly the same path in less time.', '<b>You decide when your keeper rushes out.</b> Without the ball press Q or SPACE; on a phone press KEEPER. He stays in his goal otherwise. Only the Sweeper Keeper Gametrait makes a keeper come out by himself. Computer keepers follow the same rule.']],
     [462, '23 Dec 2026', ['<b>Two views are back:</b> Touchline (low, close to the grass) and End to end (behind your team). Pick them in Settings or with the Camera button in a match.']],
@@ -2489,7 +2490,7 @@ bringClub(t); }, true);
   }
 
   /* v444 (JODIO): the game is 7v7, keeper included, on a pitch a little bigger than Rush 5v5 (98 x 70), quick like 5v5 but with offside. Rush, the 1v1 duel and the Testing Ground keep their own sizes. */
-  const seven = o => !(o.duel || o.rush || o.training), TEMPO7 = 0.95;
+  const seven = o => !(o.duel || o.rush || o.training), TEMPO7 = 1.2;
   function runMatch(o) {
     if (App.rushOnce && !o.online && !o.training && !o.duel) { App.rushOnce = false; o.rush = true; o.pitch = RUSH_PITCH; o.halfSeconds = 60; o.noIntro = true; o.tag = (o.tag ? o.tag + ' · ' : '') + 'Rush 5v5'; }   // v323: Rush buttons next to Play / Watch everywhere
     if (o.rush && !o._rushSet && !o.online && o.home && o.home.name === D().clubName) { rushSetup(o, () => { o._rushSet = true; runMatch(o); }); return; }   // v329: pick positions and movement first

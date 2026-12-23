@@ -491,7 +491,7 @@ window.RUT = window.RUT || {};
     this.sharp = [cfg.home, cfg.away].map(t => (cfg.hx | 0) >= 6 && t && t.sharp > 1 ? t.sharp : 1);      // v420: Top 5, Champions League and Champions sides: 1.5 = decides in two thirds of the time and is that much surer of the best option
     [cfg.home, cfg.away].forEach((t, ti) => { if (t && t.smart > 1.5) this.players.forEach(p => { if (p.team === ti) p.iq = Math.min(1.2, p.iq + 0.3 * (t.smart - 1.5)); }); });   // v94: past 1.5 the football brain itself sharpens (2.0 = +0.15)
     if (this.brain) this.players.forEach(p => { p.iq = Math.min(1.15, p.iq + 0.1); });
-    this.lvl = [cfg.home, cfg.away].map(t => clamp((t && t.lvl) || 0, 0, 8));      // v434 (JODIO): how strong a Champions side is, one step more every round: quicker feet and heads, cleaner tackles and passes, better finishing and keeping
+    this.lvl = [cfg.home, cfg.away].map(t => clamp((t && t.lvl) || 0, 0, 10));      // v434 (JODIO): how strong a Champions side is, one step more every round: quicker feet and heads, cleaner tackles and passes, better finishing and keeping
     this.players.forEach(p => { const k = this.lvl[p.team]; if (k) { p.sprintMax *= 1 + 0.022 * k; p.jogMax *= 1 + 0.035 * k; p.accel *= 1 + 0.08 * k; p.turnAcc *= 1 + 0.08 * k; } });
     this.sharp = this.sharp.map((v, i) => v * (1 + 0.12 * this.lvl[i]));
     // v120: past smart 2 the side also thinks faster (smart 4 = decisions twice as quick) and its passes find their man more truly
@@ -5132,7 +5132,8 @@ window.RUT = window.RUT || {};
       // too heavy for this machine? after a couple of seconds of slow frames drop to High so the game stays playable
       this._u3n = (this._u3n || 0) + 1; this._u3sum = (this._u3sum || 0) + dt;
       if (this._u3scale == null) { const q = this.startQ(); this._u3scale = q[1]; }
-      if (this._u3n >= (this._u3w || 70)) { const av = this._u3sum / this._u3n, u = this._u3scale, q = this._u2q || 1; this._u3w = 150; let ch = false;       // v418: slow: first a softer stadium, then the players, and only then further down; fast: the stadium sharpens again
+      if (this._u3n >= (this._u3w || 70) || this._u3sum > 1.5 && this._u3n > 11) {      // v465: a slow computer gets its lighter picture after 1.5 s, not after 70 slow frames
+        const av = this._u3sum / this._u3n, u = this._u3scale, q = this._u2q || 1; this._u3w = 150; let ch = false;       // v418: slow: first a softer stadium, then the players, and only then further down; fast: the stadium sharpens again
         if (av > 0.0225 && !window.RUT_KEEP3D) { ch = true; const f = av > 0.034 ? 0.72 : 0.86; const bad = av > 0.05 && window.RUT_RES !== '2k', q0 = bad ? Math.min(0.72, this._qMin) : this._qMin, u0 = bad ? Math.min(0.5, this._uMin) : this._uMin, um = Math.max(0.5, u0), qm = Math.max(0.72, q0);      // v441: under 20 pictures a second it may still go lower, so the game stays playable
           if (u > um) this._u3scale = Math.max(um, u * f); else if (q > qm) this._u2q = Math.max(qm, q * f); else if (u > u0) this._u3scale = Math.max(u0, u * f); else if (q > q0) this._u2q = Math.max(q0, q * f); else ch = false; }
         else if (av < 0.0175 && !document.hidden) { if (q < (this._qTop || 1) - 0.02 && !this._qUp) { this._qUp = 1; ch = true; this._u2q = Math.min(this._qTop, q * 1.12); } else if (u < (this._uTop || 1)) { ch = true; this._u3scale = Math.min(this._uTop || 1, u * 1.1); } }
@@ -6781,8 +6782,8 @@ void main(){
     const buf = n.rx[1 - n.me] - n.tick;                                                            // their inputs that are already here, in ticks
     // pace: whoever is in front eases off, whoever is behind picks up, never by more than 6%, which nobody can see. A long hiccup is caught up at up to 2x.
     let rate = 1 - clamp(n.ahead * 0.012, -0.06, 0.06); if (n.ahead < -10) rate = Math.min(2, 1 + (-n.ahead - 6) * 0.05); else if (buf <= 0) rate *= 0.9; n.rate = rate;
-    n.acc = Math.min(n.acc + dt * rate * this.tempo, step * 8); let did = 0;
-    while (n.acc >= step && did < 8 && !this.over) { if (n.acc < step * 2 || did === 7) this.lerpSave(); if (!this.netStep(step)) { n.acc = Math.min(n.acc, step * 1.5); break; } n.acc -= step; did++; }
+    n.acc = Math.min(n.acc + dt * rate * this.tempo, step * 20); let did = 0;
+    while (n.acc >= step && did < 20 && !this.over) { if (n.acc < step * 2 || did === 19) this.lerpSave(); if (!this.netStep(step)) { n.acc = Math.min(n.acc, step * 1.5); break; } n.acc -= step; did++; }
     // the input delay follows the link: thin buffer on their side = schedule a little earlier; comfortably full for a while = give the time back
     n.lowT += dt; if (n.lowT > 1) { n.lowT = 0; n.myLow = n.low; n.low = 99; if (n.theirLow != null) { if (n.theirLow < 1 && n.D < (n.maxD || 30)) { n.D += n.theirLow < 0 ? 2 : 1; n.okT = 0; } else if (n.theirLow > 3) { if (++n.okT >= 4 && n.D > (n.minD || 3)) { n.D--; n.okT = 2; } } else n.okT = 0; n.theirLow = null; } }
     return n.stall > 0 ? 1 : clamp(n.acc / step, 0, 1);
@@ -6858,14 +6859,14 @@ void main(){
     window.addEventListener('keyup', this.onKeyUp);
     const frame = now => {
       if (this.stopped) return;
-      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const dt = Math.min(0.25, (now - last) / 1000); last = now;      // v465 (JODIO): the match runs at the same speed on every computer. With few pictures a second it used to go into slow motion
       if (!this.rec || this.rec.mode !== 'play') this.pollPads();
       if (this.net) {
         lerpK = this.netRun(dt); this.netPump(now);
       } else if (this.reel) { if (!this.paused) this.reelFrame(dt);
       } else if (!this.paused) {
         acc += dt * this.speed * this.tempo * (this.lkC && (this.lkC[0] || this.lkC[1]) ? 0.5 : 1) * this.bigSlow(dt);      // v450: half speed while you type a combo; v451: the big strikes slow down for a moment
-        acc = Math.min(acc, step * (this.speed * this.tempo > 1 ? 8 : 4));              // a slow frame never snowballs into a burst of catch-up steps: the game just runs a touch slower
+        acc = Math.min(acc, step * Math.max(20, 20 * this.speed));              // a slow frame never snowballs into a burst of catch-up steps: the game just runs a touch slower
         while (acc >= step) { if (acc < step * 2) this.lerpSave(); this.update(step); acc -= step; }
         lerpK = clamp(acc / step, 0, 1);
       }

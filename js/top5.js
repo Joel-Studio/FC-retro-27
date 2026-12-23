@@ -457,7 +457,9 @@ window.RUT = window.RUT || {};
   function uclBegin() { const U = ucl(); if (!uclCanPlay()) return false; U.day.n++; RUT.State.save(); return true; }
   function uclOpponent(i) {
     const U = ucl(), c = U.clubs[i], wc = world().clubs[c.name], cards = wc ? wc.xi.map(ref => refCard(ref, c.name)) : opponentFallback(c);
-    return { name: c.name, short: c.name, cards: uclElite(cards, c.name), kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, switchTac: true, smart: UCL.smart, sharp: 1.5, teamIQ: UCL.teamIQ, lvl: (UCL.rd[U.stage] || UCL.rd.lp).lvl, hot: T5.hot, gb: T5.gb };
+    // v465 (JODIO): the stronger the club, the better it thinks and plays: big = 0 for the weakest clubs of the competition, 1 for the giants (compared with the other 35)
+    const el = uclElite(cards, c.name), rk = U.clubs.filter(x => x.ovr < c.ovr).length / Math.max(1, U.clubs.length - 1), big = Math.max(0, Math.min(1, (rk - 0.4) / 0.5));
+    return { name: c.name, short: c.name, cards: el, kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: big > 0.5 ? 4 : T5.learnEvery }, switchTac: true, smart: UCL.smart, sharp: 1.5 + 0.6 * big, teamIQ: UCL.teamIQ * (1 + 0.35 * big), lvl: (UCL.rd[U.stage] || UCL.rd.lp).lvl + 2 * big, hot: T5.hot, gb: T5.gb };
   }
   /* v226 (JODIO): Champions League opponents field 88-96 players and can use special cards. Each player takes his best version rated 88-96
      (a promo card when he has one); a player with none is replaced by an 88-96 card for that position, from his own club first. */
