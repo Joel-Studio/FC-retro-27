@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [464, '23 Dec 2026', ['<b>Smaller players</b> in every match view.', '<b>No more close-ups.</b> The camera no longer zooms in on a shot, goals and replays are shown from your match view, and set pieces, Touchline and End to end are filmed from further away.']],
     [463, '23 Dec 2026', ['<b>The ball is 50% faster:</b> passes, shots and crosses fly the same path in less time.', '<b>You decide when your keeper rushes out.</b> Without the ball press Q or SPACE; on a phone press KEEPER. He stays in his goal otherwise. Only the Sweeper Keeper Gametrait makes a keeper come out by himself. Computer keepers follow the same rule.']],
     [462, '23 Dec 2026', ['<b>Two views are back:</b> Touchline (low, close to the grass) and End to end (behind your team). Pick them in Settings or with the Camera button in a match.']],
     [461, '23 Dec 2026', ['<b>You are more in control.</b> Players do half as much by themselves: Gametraits and Trickster+ dribbles start on their own half as often. When a pass is on its way and you steer, the receiver follows you and only runs to the ball by himself for the last 8 metres.']],

@@ -2165,7 +2165,9 @@ window.RUT = window.RUT || {};
     const q = D.s[i]; if (D.i !== i) { D.i = i; D.c = null; this._cutN = (this._cutN || 0) + 1; this._bv = null; this._wf = null; } D.t = t; this._slow = q.v; return q.f0 + t * 30 * q.v;
   };
   /** v448 (JODIO): the scorer has reached the corner: the camera goes down on the grass in front of him and swings slowly round. Drawing only. */
+  const NEVER_CLOSE = true;      // v464 (JODIO): no camera goes near a player: no zoom on a shot, goals and replays are shown from the match view, set pieces from further back
   P.celCam = function (dt) {
+    if (NEVER_CLOSE) return null;
     const c = this.celebration; if (this.phase !== 'goal' || !c || c.run || this.training || this._so || this.headless || !this._u3) return null; c.ot = (c.ot || 0) + (this.paused ? 0 : dt);
     const p = c.p, u = clamp(c.ot / 4.5, 0, 1), e = u * u * (3 - 2 * u), a = (p.x > PW2 ? -1 : 1) * (0.75 - 1.15 * e), R = 8.6 - 2.2 * e; return { p: [clamp(p.x + Math.sin(a) * R, -6, PITCH_W + 6), Math.min(PITCH_H + 8.5, p.y + Math.cos(a) * R), 2.5 - 1.0 * e], t: [p.x, p.y, 1.35], f: 36 - 5 * e };
   };
@@ -2182,7 +2184,7 @@ window.RUT = window.RUT || {};
   /** Where the camera of the current replay shot stands: { p: [x, y, height], t: [x, y, height], f: field of view }. */
   P.oneView = true;      // v425 (JODIO): every replay is shown from the camera you play with, in one go
   P.cineCam = function (dt) {
-    const D = this._dir; if (this.oneView || !D || D.i < 0) return null; const q = D.s[D.i], b = this.ball, u = clamp(D.t / q.T, 0, 1), W = this.players[D.pi], P2 = PH2; let p, t, f = 40, e = 0.12;
+    const D = this._dir; if (NEVER_CLOSE || this.oneView || !D || D.i < 0) return null; const q = D.s[D.i], b = this.ball, u = clamp(D.t / q.T, 0, 1), W = this.players[D.pi], P2 = PH2; let p, t, f = 40, e = 0.12;
     if (q.a === 'run') { const o = W && D.kind === 'skill' ? W : b, sx = D.kind === 'skill' ? 0 : -D.dir * 5; p = [clamp(o.x + sx, 6, PITCH_W - 6), Math.min(PITCH_H + 9, o.y + (D.kind === 'skill' ? 13 : 23)), D.kind === 'skill' ? 3.2 : 6.5 - 1.5 * u]; t = [o.x, o.y, 0.9 + b.z * 0.4]; f = D.kind === 'skill' ? 30 : 34; e = 0.22; }
     else if (q.a === 'front') { const o = W || b, dr = this.teams[o.team != null ? o.team : 0].dir; p = [clamp(o.x + dr * 9, -3, PITCH_W + 3), o.y - 3.5, 1.7]; t = [o.x, o.y, 1.1]; f = 30; e = 0.25; }
     else { const S = D.S, L = Math.hypot(D.gx - S.x, P2 - S.y) || 1, ux = (D.gx - S.x) / L, uy = (P2 - S.y) / L, sd = S.y > P2 ? 1 : -1;
@@ -5108,6 +5110,7 @@ window.RUT = window.RUT || {};
   };
   /** v420: 0..1, how far the camera has moved in on the ball: quickly in when a shot is struck, gently out again when it is over. Drawing only. */
   P.shotZoom = function (dt) {
+    if (NEVER_CLOSE) return null;
     const b = this.ball, Z = this._zm || (this._zm = { k: 0, t: 0, x: b.x, y: b.y, w: 0, p: 0, h: 0 });
     // v451 (JODIO): it already moves in while he lines the shot up and swings, further for a power shot, a long shot or a curler, and it stays on him for a blink after the strike
     let wu = 0, big = 0, sh = null; { const o = b.owner, c = o && this.ctlOf(o); if (o && c && o._sw && o._sw.act === 'lob' && this.phase === 'play' && !this.sp && !this.spCamera()) { wu = 0.45; sh = o; } else if (o && this.phase === 'play' && !this._so && !this.sp && !this.penaltyKick && !this.spCamera() && !this._spK && !o.isGK) {
@@ -5141,10 +5144,10 @@ window.RUT = window.RUT || {};
       const draw3D = !lowGPU || cameraMoved || this.phase === 'replay' || this.spCamera() || this._spK || frame3D === 1 || frame3D % 4 === 0 || shake || this.phase === 'goal';
       if (draw3D) this._stadiumCamera = { x: camX, y: this.cam.y, mode: this.camMode };
       const gs = Math.min(1, (this._u3scale || 0.6) * OUT_H / CH), GW = Math.round(CW * gs), GH = Math.round(CH * gs);
-      const cine = this.phase === 'replay' ? this.cineCam(dt) : this.celCam(dt); let spc = this.spView === 'tv' || cine || this.phase === 'replay' ? null : this.spCamera(); if (spc && spc.lng) { const o9 = this.ball.owner, c9 = o9 && this.ctlOf(o9), m9 = o9 && this.spMode(o9, c9); if (this.net && c9 !== this.ctls[this.net.me]) spc = null; else if (m9) { const T9 = this.spTarget(m9, { spAim: (c9.spAim || 0) * 0.5, spH: c9.spH });      // the camera turns half as far as the aim, so the cursor settles
+      const cine = this.phase === 'replay' ? this.cineCam(dt) : this.celCam(dt); let spc = this.spView === 'tv' || NEVER_CLOSE && this.sp && this.sp.kind === 'CORNER' && !this._so || cine || this.phase === 'replay' ? null : this.spCamera(); if (spc && spc.lng) { const o9 = this.ball.owner, c9 = o9 && this.ctlOf(o9), m9 = o9 && this.spMode(o9, c9); if (this.net && c9 !== this.ctls[this.net.me]) spc = null; else if (m9) { const T9 = this.spTarget(m9, { spAim: (c9.spAim || 0) * 0.5, spH: c9.spH });      // the camera turns half as far as the aim, so the cursor settles
         spc.gx = T9.x; spc.gy = T9.y; this._lngT = T9; } else if (this._lngT) { spc.gx = this._lngT.x; spc.gy = this._lngT.y; } }      // v419: the set-piece camera stays with the strike for a moment before it lets go
       if (spc) { const o = this.ball.owner, r = o && o._runUp, cc = o && this.ctlOf(o); this._spK = { c: spc, t: 0 }; spc = Object.assign({ view: this.spView || 'behind', run: r ? 1 - clamp(r.left / r.T, 0, 1) : 0, lf: o && this.leftFoot(o) ? -1 : 1, far: o ? (r => Math.max(0, r.back - 3.8 + (r.side - 2.3) * 0.9))(this.runStyle(o, spc.pen)) : 0, aim: spc.lng ? 0 : cc ? cc.spAim || (spc.pen ? (cc.aim || 0) * 0.5 : 0) : 0 }, spc); this._spK.c = spc; }
-      else if (this._spK && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
+      else if (this._spK && !(NEVER_CLOSE && this._spK.c.corner) && !cine) { const q = this._spK, b = this.ball; q.t += this.paused ? 0 : dt; if (q.t < (this._so ? 9 : q.c.corner ? 0.5 : q.c.pen ? 1.6 : 1.15) && (!b.owner || this._so) && (this.phase === 'play' || this.phase === 'goal')) spc = Object.assign({}, q.c, { run: 1, follow: { x: b.x, y: b.y, z: b.z, t: q.t } }); else this._spK = null; }
       U.frame(this, { w: GW, h: GH, mode: this.camMode, endDir: this.endDir(), cine, zoom: this.shotZoom(dt), camX, camY: this.cam.y, fy: CAM_FY, shake, crowd: crowdFrame, dt, draw: draw3D, sprites: true, gpuBall: !!(RUT.FigGL && RUT.FigGL.ready()), spCam: spc });   // v394: weak GPUs cache the stadium between refreshes; the moving match layer and controls stay at display speed
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(U.canvas, 0, 0, CW, CH); ctx.restore();
       const proj = (x, y, z) => { const q = U.proj(x, y, z, VIEW_W, VIEW_H); if (q.d < 0.6) { q.x = q.y = -9999; q.k = 0.01; } return q; };      // what is behind the lens is not drawn
@@ -5250,7 +5253,7 @@ void main(){
       GFX.standsEnd = buildStands(PITCH_H + GMY_FAR + GMY_NEAR, 11);
       GFX.sprite = document.createElement('canvas'); GFX.sprite.width = 32; GFX.sprite.height = 40;
     }
-    this._cine = this.phase === 'replay' && !!this._dir && !this.oneView || this.phase === 'goal' && !!this.celebration && !this.celebration.run && !this.training && !this._so && !!this._u3 && !this._u3Fail; if (this.phase === 'replay' && this._cutC !== this._cutN) { this._cutC = this._cutN; const B = this.ball; Object.assign(this.cam, { x: B.x, y: B.y, vx: 0, vy: 0 }); } useCam(this._cine ? 'tv' : this.camMode);
+    this._cine = !NEVER_CLOSE && this.phase === 'replay' && !!this._dir && !this.oneView || !NEVER_CLOSE && this.phase === 'goal' && !!this.celebration && !this.celebration.run && !this.training && !this._so && !!this._u3 && !this._u3Fail; if (this.phase === 'replay' && this._cutC !== this._cutN) { this._cutC = this._cutN; const B = this.ball; Object.assign(this.cam, { x: B.x, y: B.y, vx: 0, vy: 0 }); } useCam(this._cine ? 'tv' : this.camMode);
     const b = this.ball;
     // ---- camera: follows the ball, leads it a little
     const ft = this.phase === 'goal' && this.celebration ? this.celebration.p : b;   // after a goal the camera follows the scorer to the corner
@@ -5511,7 +5514,8 @@ void main(){
 
   /** Player = the shared pixel figure (js/pixelart.js, same art as the cards), scaled by depth so the pixels stay chunky. */
   /** On-screen size from the body: height (cm) with a little for strength, so a 195 cm target man towers over a 168 cm winger. */
-  P._camK = function () { return this._cine ? 0.82 : this.camMode === 'fc' ? 0.82 : 0.95; };      // v447 (JODIO): bigger again, so the moves can be seen   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
+  P._camK = function () { return this._cine ? 0.7 : this.camMode === 'fc' ? 0.66 : 0.76; };      // v464 (JODIO): players a fifth smaller in every view
+  // before:      // v447 (JODIO): bigger again, so the moves can be seen   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
   P._sizeOf = function (p) {
     if (!p._size) { const h = (p.card.details && p.card.details.height) || 180, st = (p.card.sub && p.card.sub.strength) || 60;
       p._size = clamp(0.9 + 0.2 * clamp((h - 165) / 35, 0, 1) + 0.04 * (nrm(st) - 0.5), 0.88, 1.12); }

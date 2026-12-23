@@ -344,11 +344,13 @@
 
     /* ---- camera ---- */
     const CAM = { fc: { fov: 42, h: 70, back: 34, curve: 40 }, tv: { fov: 40, h: 31, back: 54 }, wide: { fov: 41, h: 24, back: 36 }, close: { fov: 46, h: 13, back: 22 },
-      dyn: { fov: 38, h: 29, back: 50, dyn: 1 }, stadium: { fov: 36, h: 52, back: 74 }, low: { fov: 34, h: 13, back: 47 }, end: { fov: 46, h: 17, back: 25, end: 1 } };   // v419: four more match cameras   // v309 (JODIO): zoomed out more (wider field of view)   // v172: about 40% higher (JODIO: "make the view higher")
+      dyn: { fov: 38, h: 29, back: 50, dyn: 1 }, stadium: { fov: 36, h: 52, back: 74 }, low: { fov: 34, h: 19, back: 60 }, end: { fov: 42, h: 30, back: 42, end: 1 } };      // v464: touchline and end to end from further away   // v419: four more match cameras   // v309 (JODIO): zoomed out more (wider field of view)   // v172: about 40% higher (JODIO: "make the view higher")
     const camTarget = new T.Vector3(), camPos = new T.Vector3();
     let curW = 0, curH = 0;
     const mProj = new T.Vector3();
 
+    /* v464: a camera that would stand in the crowd stays over the grass and goes up instead, so it is as far from the players as before */
+    function overGrass(P, tx, tz) { const x = Math.max(-PW2 - 4, Math.min(PW2 + 4, P.x)), z = Math.max(-PH2 - 4, Math.min(PH2 + 60, P.z)); if (x === P.x && z === P.z) return; const D = Math.hypot(P.x - tx, P.y, P.z - tz), f = Math.hypot(x - tx, z - tz); P.set(x, Math.max(P.y, Math.sqrt(Math.max(0, D * D - f * f))), z); }
     let spBlend = 0, spLast = null, dynK = 0; const spP = new T.Vector3(), spT = new T.Vector3(), look = { x: 0, y: 0, h: 0, k: 0, el: 0.52 };
     function frame(m, view) {
       // v394: the cached WebGL canvas is reused between stadium frames on weak
@@ -361,9 +363,9 @@
       camTarget.set(tx, 0, tz); camPos.set(tx, c.h, tz + c.back + (c.curve ? c.curve * Math.pow(Math.min(1, Math.abs(tx) / PW2), 2) : 0));   // v323: the FC27 camera tilts from steep over midfield to about 45 degrees toward the goals
       if (c.dyn) {      // v419 dynamic: wide and high while the ball is in midfield, then it drops and moves in as the play gets near a goal
         const near = Math.min(1, Math.max(0, (Math.abs(tx) - PW2 * 0.42) / (PW2 * 0.42))); dynK += (near - dynK) * Math.min(1, dt * 1.5); const k = dynK * dynK * (3 - 2 * dynK);
-        camPos.set(tx * (1 - 0.06 * k), c.h - 11 * k, tz + c.back - 13 * k); camTarget.x += Math.sign(tx) * 3 * k;
+        camPos.set(tx * (1 - 0.06 * k), c.h - 4 * k, tz + c.back - 3 * k); camTarget.x += Math.sign(tx) * 3 * k;
       } else if (c.end) {      // v419 end to end: behind the play, looking up the pitch the way your team attacks
-        const d = view.endDir || 1, z = (view.camY - PH2) * 0.72; turn = 1; camPos.set(tx - d * c.back, c.h, z); camTarget.set(tx + d * 9, 0, z * 0.94);
+        const d = view.endDir || 1, z = (view.camY - PH2) * 0.72; turn = 1; camPos.set(tx - d * c.back, c.h, z); camTarget.set(tx + d * 9, 0, z * 0.94); overGrass(camPos, camTarget.x, camTarget.z);
       }
       let zfov = c.fov; if (view.zoom) { const q = view.zoom, k = q.k, bx = q.x - PW2, bz = q.y - PH2; camTarget.lerp(tmpV.set(bx, Math.min(2.5, q.z * 0.5), bz), 0.72 * k); camPos.lerp(tmpV.set(bx, 6, bz + 14), 0.24 * k + 0.12 * (q.p || 0) * k); zfov = c.fov * (1 - 0.24 * k - 0.17 * (q.p || 0) * k); }      // v420: in on the ball when a shot is struck
       if (Math.abs(camera.fov - zfov) > 0.02) { camera.fov = zfov; camera.updateProjectionMatrix(); }
@@ -373,13 +375,13 @@
       if (view.spCam) spLast = view.spCam;
       if (spBlend > 0 && spLast) {
         const s = spLast, bx = s.bx - PW2, bz = s.by - PH2, gx = s.gx - PW2, gz = s.gy - PH2, L = Math.hypot(gx - bx, gz - bz) || 1, dx = (gx - bx) / L, dz = (gz - bz) / L;
-        let back = s.pen ? 11 : s.corner ? 15 : 13, side = (s.pen ? 2.6 : s.corner ? 3.2 : 2.4) * (s.lf || 1), hgt = s.pen ? 3.8 : s.corner ? 8.2 : 5.3; const ahead = Math.min(L, 16), run = s.run || 0;
-        if (s.lng) { back = 15; hgt = 9; side *= 0.7; }      // v431: a free kick from far out: higher, so you see your men
+        let back = s.pen ? 29 : s.corner ? 25 : 32, side = (s.pen ? 2.6 : s.corner ? 3.2 : 2.4) * (s.lf || 1), hgt = s.pen ? 13 : s.corner ? 15 : 17; const ahead = Math.min(L, 9), run = s.run || 0;
+        if (s.lng) { back = 34; hgt = 20; side *= 0.7; }      // v431: a free kick from far out: higher, so you see your men
         // v231 (JODIO): set-piece camera choice. behind (FC style, default), high (raised behind), side (from the side of the ball's path)
-        if (s.view === 'high') { back *= 1.5; hgt *= 2.8; } else if (s.view === 'side') { back = 3; side = 18; hgt = 6; }
+        if (s.view === 'high') { back *= 1.25; hgt *= 1.8; } else if (s.view === 'side') { back = 3; side = 30; hgt = 12; }
         const far = (s.far || 0) * (1 - run); back += far * 1.7; hgt += far * 0.35; back -= run * 1.8; hgt -= run * 0.4;
         const px = bx - dx * back - dz * side, pz = bz - dz * back + dx * side, k = spBlend * spBlend * spBlend * (spBlend * (spBlend * 6 - 15) + 10), pan = (s.aim || 0) * (s.corner ? 5 : 2.4);
-        spP.set(px, hgt, pz); spT.set(bx + dx * ahead - (s.corner ? 0 : dz * pan), s.pen ? 1.0 : s.corner ? 0.6 : 1.7, bz + dz * ahead + (s.corner ? pan * Math.sign(dz || 1) * 0 : dx * pan));
+        spP.set(px, hgt, pz); overGrass(spP, bx, bz); spT.set(bx + dx * ahead - (s.corner ? 0 : dz * pan), s.pen ? 1.0 : s.corner ? 0.6 : 1.7, bz + dz * ahead + (s.corner ? pan * Math.sign(dz || 1) * 0 : dx * pan));
         if (s.follow) { const q = s.follow, m = Math.min(0.62, q.t * 1.6); spT.lerp(tmpV.set(q.x - PW2, Math.max(0.6, q.z * 0.7), q.y - PH2), m); spP.lerp(tmpV.set(q.x - PW2, hgt, q.y - PH2), Math.min(0.2, q.t * 0.3)); }
         camPos.lerp(spP, k); camTarget.lerp(spT, k); turn = turn + (1 - turn) * k;
         const fv = c.fov + ((s.corner ? 37 : 42) - run * 2 - c.fov) * k; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = fv; camera.updateProjectionMatrix(); }
