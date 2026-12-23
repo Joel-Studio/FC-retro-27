@@ -48,3 +48,21 @@
 .tyw .big3 { position: absolute; left: 0; right: 0; top: 34%; font-size: clamp(54px, 20vmin, 190px); line-height: 1; opacity: 0; z-index: 8; text-shadow: 0 8px 50px #000, 0 0 30px rgba(255,211,106,.5); } .tyw .big3.on { animation: tyB3 1.05s cubic-bezier(.2,.8,.2,1) both; } @keyframes tyB3 { 0% { opacity: 0; transform: scale(2.4); } 22% { opacity: 1; transform: scale(1); } 78% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0; transform: scale(1.3); } }
 .tyw .skp { position: absolute; right: 14px; bottom: 14px; z-index: 12; font: 700 13px 'Barlow Condensed', 'Barlow', sans-serif; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.4); border-radius: 6px; padding: 9px 14px; min-height: 40px; cursor: pointer; } .tyw .f { z-index: 10; }
 @media (max-width: 700px) and (orientation: portrait) { .tyw .clu .fl { left: 6%; top: 12%; } .tyw .clu .ps { right: 6%; top: 11%; } .tyw .clu .rt { left: 0; right: 0; top: 68%; } }
+
+/* v450: combo letters on the phone buttons */
+.lk-l { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font: 800 calc(var(--e) * .5)/1 Barlow, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; }
+.ef-act.lk-on .lk-l { display: flex; } .ef-act.lk-on .ef-i, .ef-act.lk-on .ef-b b, .ef-act.lk-on .ef-ring { visibility: hidden; }
+.ef-act.lk-on .ef-b { --c: #ffd36a !important; opacity: 1 !important; pointer-events: auto !important; background: rgba(8,10,28,.86); box-shadow: inset 0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.5); }
+.ef-act.lk-on .ef-b.ok, .ef-act .ef-b.ok { background: #1f9e4b; box-shadow: inset 0 0 0 3px #fff; } .ef-act .ef-b.no { background: #c81e33; box-shadow: inset 0 0 0 3px #fff; }
+.ef-act.lk-rdy .ef-pass { box-shadow: inset 0 0 0 3px #ffd36a, 0 0 22px #ffd36a; }
+/* v450: Cards of the Year in the promo shop */
+.yr-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.yr-tab { min-height: 64px; padding: 10px 12px; text-align: left; color: #fff; border: 0; border-radius: 8px; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,211,106,.55); font-family: Barlow, system-ui, sans-serif; }
+.yr-tab b { display: block; font-size: 16px; font-weight: 800; } .yr-tab small { font-size: 13px; opacity: .85; }
+.yr-tab.pfty { background: linear-gradient(120deg, #0d3487, #020a26); } .yr-tab.tafc { background: linear-gradient(120deg, #c20714, #2a0004); } .yr-tab.tpsg { background: linear-gradient(120deg, #12246b, #03061a); }
+.yr-tab.on { box-shadow: inset 0 0 0 3px #ffd36a, 0 0 16px rgba(255,211,106,.45); } .yr-tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.yr-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; } .yr-head > div { flex: 1; } .yr-head h3 { margin: 0 0 4px; } .yr-head p { margin: 0 0 8px; font: 500 14px/1.4 Barlow, system-ui, sans-serif; }
+.yr-bar { height: 6px; background: rgba(255,255,255,.14); border-radius: 3px; overflow: hidden; } .yr-bar i { display: block; height: 100%; background: #ffd36a; }
+.yr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 12px; justify-items: center; }
+.yr-c { padding: 8px 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; content-visibility: auto; contain-intrinsic-size: 190px 320px; } .yr-c > span { font: 600 13px Barlow, system-ui, sans-serif; opacity: .7; } .yr-c.own > span { color: #5fe39a; opacity: 1; }
+@media (max-width: 640px) { .yr-tabs { grid-template-columns: 1fr; gap: 6px; } .yr-tab { min-height: 48px; } .yr-head { flex-wrap: wrap; } .yr-grid { grid-template-columns: repeat(2, 1fr); gap: 14px 4px; } .yr-c .c3d { zoom: .8; margin-bottom: 26px; } .yr-c { contain-intrinsic-size: 150px 270px; } .yr-head .btn { width: 100%; } }

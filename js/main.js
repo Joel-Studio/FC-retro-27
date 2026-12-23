@@ -33,7 +33,7 @@
 
   /** v446: one Team Connection as a row: a dot per player (full = in the side), its name, who and what. */
   const lkHTML = (l, on, me) => `<div class="lk ${l.promo} ${on.filter(Boolean).length >= 2 || me ? '' : 'off'}"><span class="dots">${l.men.map((n, i) => `<i class="${on[i] || n === me ? 'on' : ''}"></i>`).join('')}</span><span><b>${esc(l.name)}</b> · ${esc(RUT.Links.KIND[l.kind])}<small>${l.men.map(n => esc(n)).join(' + ')}. ${esc(l.d)}</small></span></div>`;
-  const lkSquad = cards => { if (!RUT.Links) return ''; const A = RUT.Links.active(cards), R = cards.map(RUT.Links.real).filter(Boolean); if (!R.length) return ''; const near = RUT.Links.LIST.filter(l => !A.some(x => x.l === l) && R.some(c => c.promo === l.promo && l.men.includes(c.name))).slice(0, 4); return `<h3 class="mt">Team Connections</h3>${A.map(x => lkHTML(x.l, x.at.map(i => i >= 0))).join('')}${near.map(l => lkHTML(l, l.men.map(n => R.some(c => c.promo === l.promo && c.name === n)))).join('')}<p class="dim" style="font-size:11px">2 of the 3 players wake a connection up. In a match, press PASS when its name shows.</p>`; };
+  const lkSquad = cards => { if (!RUT.Links) return ''; const A = RUT.Links.active(cards), R = cards.map(RUT.Links.real).filter(Boolean); if (!R.length) return ''; const near = RUT.Links.LIST.filter(l => !A.some(x => x.l === l) && R.some(c => c.promo === l.promo && l.men.includes(c.name))).slice(0, 4); return `<h3 class="mt">Team Connections</h3>${A.map(x => lkHTML(x.l, x.at.map(i => i >= 0))).join('')}${near.map(l => lkHTML(l, l.men.map(n => R.some(c => c.promo === l.promo && c.name === n)))).join('')}<p class="dim" style="font-size:11px">2 of the 3 players wake a connection up. In a match, press PASS when its name shows, then press the buttons on the screen in the right order (W A S D, or A to F on a phone).</p>`; };
   function flagCSS(nation) { return RUT.Flags.css(nation); }      // v445 (JODIO): real flags, js/flags.js
   function clubCSS(club) { const k = DB.kitFor(club); return `background:linear-gradient(135deg,${k[0]} 0 55%,${k[1]} 55%)`; }
 
@@ -1390,6 +1390,7 @@ bringClub(t); }, true);
         Hold any of them on the ball to fill the power bar: green = sweet spot for shots, white tick = ideal pass weight.<br>
         Hold SHOOT (X or left click) and aim the arrow with A / D or the mouse: you stop and walk up to the shot, the longer you hold the harder it goes<br>
         Hold SHOOT, then press SHOOT again at contact for a green hit · tap LOB = chip, THRU = finesse, both = low driven<br>
+        <b>Team Connection</b> (two or more connected Team of the Year players): press PASS when its name shows, then type the combo with <span class="kbd">W</span> <span class="kbd">A</span> <span class="kbd">S</span> <span class="kbd">D</span> in the order on the screen. On a phone your buttons turn into A to F.<br>
         <span class="kbd">M</span> camera TV / wide / close · <span class="kbd">P</span> pause</p>
         <h3>PlayStyles+ on the pitch</h3>
         <p class="dim" style="font-size:8px;line-height:2">Rapid+ leaves a yellow trail · Finesse Shot+ curls with a cyan trail · Power Shot+ red streak · Pinged Pass+ laser line · Intercept+ blue ring · Bruiser+ CRUNCH! · Quick Step+ dust burst</p>
@@ -2019,6 +2020,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [450, '23 Dec 2026', ['<b>Team Connection combos:</b> press PASS when the name shows, then press the buttons on the screen in the right order. W A S D on a computer; on a phone your buttons turn into A to F. A wrong button or running out of time breaks the play, a quick combo gives the runner a boost.', '<b>Cards of the Year:</b> see every Player of the Year and Team of the Year card in the Promo Shop, with the ones you own.', '<b>Guaranteed Team of the Year packs</b> now cost 15M. A TOTY card is certain, a starting eleven card is a 40% chance.']],
     [449, '22 Dec 2026', ['<b>More animations:</b> keepers jump to claim the ball, defenders shuffle side to side in front of you, tripped players really stumble, and a proper jumping fist pump after a goal.']],
     [448, '22 Dec 2026', ['<b>Goal camera:</b> when the scorer reaches the corner, the camera drops onto the grass in front of him and swings round.', '<b>Team and Player of the Year goals:</b> the floodlights go down, a spotlight finds him and flares burn in his colours.', '<b>Overhead kicks</b> from players with Acrobatic, bigger volleys, higher headers and softer first touches.', '<b>Better shaped players:</b> still blocks, now with a waist, thighs, calves and slim ankles.']],
     [447, '22 Dec 2026', ['<b>Every player checked against his real 2026/27 picture:</b> hair, colour, beard, headband and skin, on the cards and in the match. Faces look at you now.', '<b>Team of the Year opening:</b> 30 seconds, worst card to best, with clues but no names. Without a big card it is a 15 second show. Player of the Year cards rated 94+ get it too.', '<b>Shooting:</b> finesse shots start wide and bend into the far post, knuckleballs really wobble, Power Shots only from outside the box, and you see which foot he hits it with.', '<b>Passing:</b> Pinged Pass spins straight over the grass, Incisive Pass bends round defenders on the ground.', '<b>PlayStyles are twice as strong</b> and twice as accurate.', '<b>New running, sprinting and dribbling,</b> from slow-motion film, and up to 4 stepovers in a row on the move.', '<b>No stat above 98</b> on any card. Team of the Year packs are cheaper (500k and 5.5M) and a little harder to hit.']],
@@ -2426,7 +2428,7 @@ bringClub(t); }, true);
         <span>${o.live ? "" : hint}</span>
         <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${humans.length ? btnKeys : ''}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"><span class="tc-home"><i></i></span></div><div class="tc-stick"><i></i></div>
-        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT'], ['skill', 'DRIBBLE'], ['long', 'LONG BALL']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k] || (k === 'long' ? '<path d="M4 25C8 8 20 6 26 19"/><path d="M27 12l-.6 8-7-3"/><circle class="f" cx="5" cy="26" r="3.4"/>' : '')  || '<path d="M5 25c4 0 3-7 7-7s3 7 7 7 3-9 7-9"/><path d="M22 12l5 4-4 5"/><circle class="f" cx="9" cy="9" r="4"/>'}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k] || ''}</svg><b>${l}</b><small></small></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
+        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT'], ['skill', 'DRIBBLE'], ['long', 'LONG BALL']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k] || (k === 'long' ? '<path d="M4 25C8 8 20 6 26 19"/><path d="M27 12l-.6 8-7-3"/><circle class="f" cx="5" cy="26" r="3.4"/>' : '')  || '<path d="M5 25c4 0 3-7 7-7s3 7 7 7 3-9 7-9"/><path d="M22 12l5 4-4 5"/><circle class="f" cx="9" cy="9" r="4"/>'}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k] || ''}</svg><b>${l}</b><small></small><em class="lk-l">${'ABCDEF'[['dash', 'pass', 'thru', 'shot', 'skill', 'long'].indexOf(k)]}</em></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
       : touch ? tcHTML
       : `<div class="match-bar mb-bot"><div class="pad">${['left', 'up', 'down', 'right'].map(d => `<button class="btn sm" data-pad="${d}">${{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}</button>`).join('')}<button class="btn sm" data-pad="sprint">SPR</button></div>
@@ -2440,7 +2442,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 19 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 20 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2596,8 +2598,12 @@ bringClub(t); }, true);
       if (h.k === 'shot') { const chip = dir === 'up'; tap(chip ? 'lob' : 'through'); say(chip ? 'CHIP' : 'CURLER'); return; }
       if (dir === 'up' || dir === 'down') { m.press('lob', true); h.a = 'lob'; say('LOFTED'); }
     };
+    // v450 (JODIO): while a Team Connection combo runs the six buttons are A B C D E F
+    const LK_L = ['dash', 'pass', 'thru', 'shot', 'skill', 'long']; m.lkTouch = true; let lkOn = false;
     act.addEventListener('pointerdown', e => {
-      const b = e.target.closest('[data-ef]'); if (!b) return; e.preventDefault(); const k = b.dataset.ef; if (held[k]) return;
+      const b = e.target.closest('[data-ef]'); if (!b) return; e.preventDefault(); const k = b.dataset.ef;
+      if (m.lkCombo && m.lkCombo()) { const C = m.lkCombo(), i = LK_L.indexOf(k), ok = i === C.seq[C.i] % 6; b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(ok ? 'ok' : 'no'); setTimeout(() => b.classList.remove('ok', 'no'), 260); buzz(ok ? 12 : 60); m.press('k' + (4 + i), true); return; }
+      if (held[k]) return;
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       const on = onBall(), h = held[k] = { k, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, on, a: null, fl: null }; b.classList.add('down'); buzz(6);
       if (k === 'dash') { dash = true; send(); } else if (k === 'skill') { /* on release: tap or flick */ } else { h.a = k === 'pass' ? (on ? 'pass' : 'lob') : k === 'thru' ? 'through' : k === 'long' ? 'lob' : 'shoot'; m.press(h.a, true); }
@@ -2615,6 +2621,7 @@ bringClub(t); }, true);
       if (!wrap.isConnected) { m.setStick(0, 0, false); return; }
       requestAnimationFrame(paintUI);
       const on = onBall(), md = on ? 'att' : 'def', c = m.ctls && m.ctls[m.human];
+      { const q = !!(m.lkCombo && m.lkCombo()); if (q !== lkOn) { lkOn = q; act.classList.toggle('lk-on', q); } const r = !q && on && m.hx >= 20 && m.lkR && m.lkR[m.human] && !m.lkS[m.human]; if (act._lr !== !!r) { act._lr = !!r; act.classList.toggle('lk-rdy', !!r); } }
       const mk = md + (wrap.classList.contains('so-fk') || wrap.classList.contains('fk-on') ? 'f' : '') + (wrap.classList.contains('fk-on') && !wrap.classList.contains('so-fk') ? 'c' : ''); if (mk !== last) { last = mk; act.dataset.mode = md; for (const k in LAB[md]) { const b = btn(k); b.querySelector('b').textContent = (mk.startsWith('attf') && { thru: 'CURL', pass: 'KNUCKLE', long: mk === 'attfc' ? 'PASS' : null }[k]) || LAB[md][k][0]; b.querySelector('small').textContent = LAB[md][k][1]; } }
       const ch = c && c.hold ? Math.max(0, Math.min(1, c.charge || 0)) : 0, hk = c && c.hold ? { shoot: 'shot', through: 'thru', pass: 'pass', lob: held.long ? 'long' : held.thru ? 'thru' : 'pass' }[c.hold] : null;
       ['pass', 'thru', 'shot', 'long'].forEach(k => { const v = k === hk ? ch.toFixed(2) : '0', b = btn(k); if (b._v !== v) { b._v = v; b.style.setProperty('--p', v); } });
@@ -3531,6 +3538,16 @@ bringClub(t); }, true);
   const PSHOP = { type: 'all', name: '', sort: 'rating', open: false };
   const PSHOP_TYPES = { nlpofm: ['NL Player of the Month', 5], nlstar: ['NL Star', 3], clpromo: ['Champions League', 4], lpotw: ['Player of the Week', 1], lpotm: ['Player of the Month', 2], toty: ['Team of the Year', 0], tots: ['Team of the Season', 0], fstar: ['Future Star', 1] };
   const PSHOP_TRADE = 0.9;
+  /* v450 (JODIO): Cards of the Year: every Player of the Year and Team of the Year card to look at. They only come from their packs. */
+  const YEAR_SETS = { pfty: ['Players of the Year', 'Player of the Year', 'pftyn'], tafc: ['Arsenal Team of the Year', 'Arsenal TOTY', 'tyafc'], tpsg: ['PSG Team of the Year', 'PSG TOTY', 'typsg'] };
+  const yearCards = k => DB.all.filter(c => c.promo === k).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  const yearOwned = () => new Set(Object.values(D().items).map(it => it && it.cardId));
+  function yearHTML(k) {
+    const own = yearOwned(), q = PSHOP.name.trim().toLowerCase(), L = yearCards(k), S = q ? L.filter(c => c.name.toLowerCase().includes(q) || c.club.toLowerCase().includes(q)) : L, n = L.filter(c => own.has(c.id)).length;
+    return `<div class="px yr-head ${k} mb"><div><h3>${esc(YEAR_SETS[k][0])}</h3><p>You own <b>${n}</b> of ${L.length}. They only come from packs. Tap a card for stats, Gametraits and connections.</p><div class="yr-bar"><i style="width:${Math.round(n / L.length * 100)}%"></i></div></div><button class="btn y" data-act="nav" data-v="store">Go to packs</button></div>
+      <div class="yr-grid">${S.map(c => `<div class="yr-c ${own.has(c.id) ? 'own' : ''}">${cardHTML(c, { attrs: `data-act="price" data-card="${c.id}"` })}<span>${own.has(c.id) ? '&#10003; In your club' : 'Not owned yet'}</span></div>`).join('') || '<div class="dim">No card matches.</div>'}</div>`;
+  }
+  const yearTabs = () => { const own = yearOwned(); return `<div class="yr-tabs mb">${Object.entries(YEAR_SETS).map(([k, v]) => { const L = yearCards(k); return `<button class="yr-tab ${k} ${PSHOP.type === k ? 'on' : ''}" data-act="ps-type" data-t="${PSHOP.type === k ? 'all' : k}"><b>${esc(v[0])}</b><small>${L.filter(c => own.has(c.id)).length} of ${L.length} owned</small></button>`; }).join('')}</div>`; };
   const shopPrice = c => DB.roundToIncrement(Market.currentPrice(c.id));
   function shopTradeItem(c) {   // an owned, free, plain copy of the promo player's gold card
     const d = D();
@@ -3550,9 +3567,10 @@ bringClub(t); }, true);
     return l;
   }
   VIEWS.promoshop = function () {
+    if (YEAR_SETS[PSHOP.type]) return `<h2>Promo Shop</h2>${yearTabs()}<div class="row mb"><button class="btn sm" data-act="ps-type" data-t="all">Back to all promos</button><input id="ps-name" value="${esc(PSHOP.name)}" placeholder="Search name or club" style="width:170px"></div>${yearHTML(PSHOP.type)}`;
     const all = shopCards(), shown = all;   // v121: every promo player is listed (was the first 48)
     const tabs = [['all', 'All promos']].concat(Object.entries(PSHOP_TYPES).map(([k, v]) => [k, v[0]]));
-    return `<h2>Promo Shop</h2><div class="px mb"><p class="dim" style="font-size:8px;line-height:1.9;margin:0">Buy a promo player at his live market value. Own his plain gold card? Hand it in as an add-on and <b class="gold">${Math.round(PSHOP_TRADE * 100)}%</b> of that gold card's market value comes off the price. Bought players arrive in Unassigned. Buying here does not use your daily sell limit.</p></div>
+    return `<h2>Promo Shop</h2>${yearTabs()}<div class="px mb"><p class="dim" style="font-size:8px;line-height:1.9;margin:0">Buy a promo player at his live market value. Own his plain gold card? Hand it in as an add-on and <b class="gold">${Math.round(PSHOP_TRADE * 100)}%</b> of that gold card's market value comes off the price. Bought players arrive in Unassigned. Buying here does not use your daily sell limit.</p></div>
       <div class="row mb">${tabs.map(([k, l]) => `<button class="btn sm ${PSHOP.type === k ? 'y' : ''}" data-act="ps-type" data-t="${k}">${esc(l)}</button>`).join('')}
         <input id="ps-name" value="${esc(PSHOP.name)}" placeholder="Search name or club" style="width:150px">
         <select id="ps-sort"><option value="rating" ${PSHOP.sort === 'rating' ? 'selected' : ''}>Highest rated</option><option value="price" ${PSHOP.sort === 'price' ? 'selected' : ''}>Price high to low</option><option value="cheap" ${PSHOP.sort === 'cheap' ? 'selected' : ''}>Price low to high</option></select>
@@ -3592,7 +3610,7 @@ bringClub(t); }, true);
       return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}${p.tier === 'pfty' ? ' st-pfty' : ''}${p.tier === 'toty' ? ' st-toty ' + p.anim : ''}" style="text-align:center">${p.tier === 'toty' ? `<div class="st-tytitle">TEAM OF THE YEAR · ${p.anim === 'afc' ? 'ARSENAL' : 'PSG'}${p.team.chance >= 1 ? ' · GUARANTEED' : ''}</div>` : ''}${p.tier === 'pfty' ? `<div class="st-pftytitle">&#9889; PLAYERS OF THE YEAR${p.pfty && p.pfty.chance >= 1 ? ' · GUARANTEED' : ''} &#9889;</div>` : ''}${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.count} ITEMS</div></div>
         <div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.untradeable ? '&#128274; UNTRADEABLE players' : 'TRADEABLE players'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
         <div class="row" style="justify-content:center">${owned ? `<button class="btn g" data-act="open-pack" data-pack="${p.id}">Open (${owned})</button>` : ''}
-        ${p.price ? `<button class="btn y" data-act="buy-pack" data-pack="${p.id}" ${st.coins >= p.price ? '' : 'disabled'}>Buy & Open</button>` : ''}</div></div>`;
+        ${p.price ? `<button class="btn y" data-act="buy-pack" data-pack="${p.id}" ${st.coins >= p.price ? '' : 'disabled'}>Buy & Open</button>` : ''}${p.tier === 'pfty' || p.tier === 'toty' ? `<button class="btn sm" data-act="ps-type" data-t="${p.tier === 'pfty' ? 'pfty' : p.anim === 'afc' ? 'tafc' : 'tpsg'}">See all cards</button>` : ''}</div></div>`;
     }).join('')}</div>`;
   };
 
@@ -4231,7 +4249,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
       render(); },
     'sbc-xi': el => { App.sbcXI = !App.sbcXI; pickerModal(+el.dataset.slot, 'sbc'); },
     'sbc-clear': () => { App.sbc.slots = new Array(11).fill(null); render(); },
-    'ps-type': el => { PSHOP.type = el.dataset.t; render(); },
+    'ps-type': el => { PSHOP.type = el.dataset.t; if (App.view !== 'promoshop') setView('promoshop'); else render(); },
     'pst-tab': el => { App.pstTab = el.dataset.t; render(); },
     'pst-reset': () => { if (App.pstArm) { App.pstArm = false; D().pstats = {}; D().lastPS = null; State.save(); } else App.pstArm = true; render(); },
     'ps-buy': el => { const r = shopBuy(el.dataset.card, !!el.dataset.trade); toast(r.msg, r.ok ? 'good' : 'bad'); updateHeader(); render(); },

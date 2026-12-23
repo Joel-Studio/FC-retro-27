@@ -84,7 +84,7 @@ window.RUT = window.RUT || {};
 
   // v446 (JODIO): TEAM OF THE YEAR club packs, a little cheaper than Players of the Year
   [['tafc', 'Arsenal', 'afc'], ['tpsg', 'PSG', 'psg']].forEach(([pr, club, a]) => {
-    PACKS['ty' + a + 'g'] = { id: 'ty' + a + 'g', name: 'TOTY ' + club + ' Guaranteed Pack', price: 5500000, count: 6, tier: 'toty', anim: a, guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, team: { promo: pr, chance: 1 }, odds: ['1 Team of the Year ' + club + ' card: 100%', '87+ player: 100%', '88+ player: about 40% a slot', 'TOTY cards are untradeable'] };
+    PACKS['ty' + a + 'g'] = { id: 'ty' + a + 'g', name: 'TOTY ' + club + ' Guaranteed Pack', price: 15000000, count: 6, tier: 'toty', anim: a, guaranteeMin: 87, bands: [[85, 87, 60], [88, 99, 40]], untradeable: true, team: { promo: pr, chance: 1, xi: 0.4 }, odds: ['1 Team of the Year ' + club + ' card: 100%', 'A starting eleven card: 40% (not guaranteed)', '87+ player: 100%', '88+ player: about 40% a slot', 'TOTY cards are untradeable'] };
     PACKS['ty' + a] = { id: 'ty' + a, name: 'TOTY ' + club + ' Pack', price: 500000, count: 5, tier: 'toty', anim: a, guaranteeMin: 85, bands: [[84, 85, 45], [86, 87, 45], [88, 99, 10]], untradeable: true, team: { promo: pr, chance: 0.07 }, odds: ['TOTY card: 7% (not guaranteed)', '85+ player: 100%', '88+ player: about 10% a slot', 'TOTY cards are untradeable'] };
   });
 
@@ -252,7 +252,9 @@ window.RUT = window.RUT || {};
     let pfIdx = -1, pfN = 0;   // v409 (JODIO): a Players of the Year card takes the place of the weakest pull
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
     let tyIdx = -1, tyN = 0; if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
-      const T = RUT.TEAM_PROMO[def.team.promo].picks, w = T.map((p, i) => RUT.DB.TEAM_IDS[def.team.promo][i] ? (p.rating >= 97 ? 0.4 : p.rating >= 96 ? 0.7 : 1.25) : 0); let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
+      const T = RUT.TEAM_PROMO[def.team.promo].picks, w = T.map((p, i) => RUT.DB.TEAM_IDS[def.team.promo][i] ? (p.rating >= 97 ? 0.4 : p.rating >= 96 ? 0.7 : 1.25) : 0);
+      if (def.team.xi) { const s = [0, 0]; w.forEach((v, i) => { s[i < 11 ? 0 : 1] += v; }); w.forEach((v, i) => { w[i] = i < 11 ? v / s[0] * def.team.xi : v / s[1] * (1 - def.team.xi); }); }      // v450 (JODIO): the guaranteed pack promises a TOTY card, a starting eleven card (the first 11 picks) is only a chance
+      let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
       if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }
     const ut = !!def.untradeable;
     const items = cards.map((c, i) => {
