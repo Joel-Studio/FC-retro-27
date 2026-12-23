@@ -194,3 +194,5 @@
 @media (max-width: 720px) { .tr-table { grid-template-columns: 1fr; } .tr-cards { min-height: 0; } }
 
 .kb-x2 { display: grid; gap: 8px; margin-top: 8px; } .kb-x2 select { min-height: 32px; font: 600 14px Barlow, system-ui, sans-serif; } .kb-x2 input { width: 22px; height: 22px; }
+
+.ef-act .c2 { box-shadow: 0 0 0 4px #ffd36a, 0 0 22px #ffd36a !important; animation: c2p .5s ease-in-out infinite alternate; } @keyframes c2p { to { filter: brightness(1.5); } } @media (prefers-reduced-motion: reduce) { .ef-act .c2 { animation: none; } }

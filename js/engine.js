@@ -2282,6 +2282,7 @@ window.RUT = window.RUT || {};
     const c = this.ctls[idx < 0 ? 0 : idx]; if (!c) return; const dead = this.sp || this.penaltyKick || this._so, act = btn === 2 ? 'shoot' : btn === 1 ? 'through' : dead ? 'shoot' : 'pass', go = (a, d) => { if (this.net) this.netIn(a, d); else this.action(c, a, d); };
     if (type === 'down' && !dead && RUT.Keys && RUT.Keys.mouseOn && !RUT.Keys.mouseOn()) return;      // v469: the mouse buttons can be switched off
     c.mouseP = pt; c.mouseOn = performance.now(); c.mouseK = true;
+    if (type === 'down' && btn !== 1 && this.combo2()) { go(act, true); go(act, false); return; }      // v470: a click of a combination
     if (type === 'down') {
       if (this.phase === 'replay') { go(act, true); return; }
       const on = c.controlled && this.ball.owner === c.controlled; if (!on && act !== 'pass') return;
@@ -2330,7 +2331,7 @@ window.RUT = window.RUT || {};
     let dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
     if (pad && (pad.x || pad.y)) { dx = pad.x; dy = pad.y; }
     if (this.hx >= 29 && b.owner === p && this.smO && this.smO[p.team] && this.smO[p.team].p === p && this.smO[p.team].seq && (this.smO[p.team].i > 1 || this.smO[p.team].acc)) { const v = Math.max(3, Math.min(len(p.vx, p.vy), p.sprintMax * 0.9)); p.tx = p.fx * v; p.ty = p.fy * v; c.hold = null; c.queued = null; return; }      // v469: he keeps his run while you type the combination
-    if (this.lkC && this.lkC[p.team] && b.owner === p) { const l = pad ? len(dx, dy) : 0, v = p.jogMax * 0.55; if (l > 0.2) { p.tx = dx / l * v; p.ty = dy / l * v; } else { p.tx = p.fx * 2.4; p.ty = p.fy * 2.4; } p.sprinting = false; c.hold = null; c.queued = null; return; }      // v450: he shields the ball and rolls on while you type the combo
+    if (this.hx < 30 && this.lkC && this.lkC[p.team] && b.owner === p) { const l = pad ? len(dx, dy) : 0, v = p.jogMax * 0.55; if (l > 0.2) { p.tx = dx / l * v; p.ty = dy / l * v; } else { p.tx = p.fx * 2.4; p.ty = p.fy * 2.4; } p.sprinting = false; c.hold = null; c.queued = null; return; }      // v450: he shields the ball and rolls on while you type the combo
     if (c.tdir) { const x = dx, d = c.tdir; dx = -dy * d; dy = x * d; }      // v419: seen from behind the team, up on the stick is up the pitch
     const spm = this.spMode(p, c);
     if (spm) {                                                                     // v187: A / D slide the aim along the goal (free kick) or the box (corner), seen from behind the ball
@@ -6697,8 +6698,9 @@ void main(){
    */
   P.action = function (c, a, down) {
     if (this.rec && this.rec.mode === 'rec' && NET_ACT_ID[a] != null) this.rec.q.push([c.team, NET_ACT_ID[a] * 2 + (down ? 1 : 0)]);      // v108: every button goes in the match recording
+    if (down && this.hx >= 30 && (a === 'pass' || a === 'shoot') && this.two(c, a === 'shoot' ? 1 : 0)) return;      // v470: the two buttons of a combination
     if (a === 'shoot' && down && this.hx >= 29 && this.smPress(c)) return;      // v469: the timed SHOOT of a moment
-    if (a === 'mom') { if (!down) return; const o = this.smO && this.smO[c.team]; if (o && o.seq && this.smLive(o)) { if (!o.acc) { o.acc = 1; o.until = Math.max(o.until, this.t + 2.6); } return; } if (o && this.smLive(o)) { this.smGo(o.p, o.m); return; } a = 'step'; }      // v454: the button of a Special Moment (nothing on offer any more: a stepover)
+    if (a === 'mom') { if (!down) return; const o = this.smO && this.smO[c.team]; if (o && o.seq && this.hx < 30 && this.smLive(o)) { if (!o.acc) { o.acc = 1; o.until = Math.max(o.until, this.t + 2.6); } return; } if (o && this.smLive(o)) { this.smGo(o.p, o.m); return; } a = 'step'; }      // v454: the button of a Special Moment (nothing on offer any more: a stepover)
     if (LK_KEY[a] != null) { if (down) this.lkKey(c.team, LK_KEY[a]); return; }      // v450: a button of a Team Connection combo
     if (down && this.lkC && this.lkC[c.team]) { if (a !== 'shoot') return; this.lkC[c.team] = null; this.lkNext[c.team] = this.t + 5; }      // during the combo only SHOOT breaks in: he shoots instead
     if (this.phase === 'replay') { if (down && !this.net) this._rpT = 1e9; return; }
@@ -6735,7 +6737,7 @@ void main(){
       let x = Math.abs(g.axes[0] || 0) > 0.3 ? g.axes[0] : 0, y = Math.abs(g.axes[1] || 0) > 0.3 ? g.axes[1] : 0;
       if (B(14)) x = -1; if (B(15)) x = 1; if (B(12)) y = -1; if (B(13)) y = 1;
       const now = { pass: B(0), shoot: B(1), through: B(2), lob: B(3), k0: B(12), k1: B(14), k2: B(13), k3: B(15), mom: B(11) || B(10) }, prev = n.padPrev || {};
-      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && (this.lkMine(this.ctls[n.me]) || this.smCombo(this.ctls[n.me])))) { if (LK_KEY[a] != null) this._lkArrow = true; this.netIn(a, now[a]); }
+      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(this.ctls[n.me]) || this.smCombo(this.ctls[n.me])))) { if (LK_KEY[a] != null) this._lkArrow = true; this.netIn(a, now[a]); }
       n.padPrev = now; n.pad = { x, y, sprint: B(4) || B(5) || B(6) || B(7) };
       return;
     }
@@ -6745,7 +6747,7 @@ void main(){
       let x = Math.abs(g.axes[0] || 0) > 0.3 ? g.axes[0] : 0, y = Math.abs(g.axes[1] || 0) > 0.3 ? g.axes[1] : 0;
       if (B(14)) x = -1; if (B(15)) x = 1; if (B(12)) y = -1; if (B(13)) y = 1;
       const now = { pass: B(0), shoot: B(1), through: B(2), lob: B(3), k0: B(12), k1: B(14), k2: B(13), k3: B(15), mom: B(11) || B(10) }, prev = c.padPrev || {};
-      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && (this.lkMine(c) || this.smCombo(c)))) { if (LK_KEY[a] != null) this._lkArrow = true; this.action(c, a, now[a]); }
+      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(c) || this.smCombo(c)))) { if (LK_KEY[a] != null) this._lkArrow = true; this.action(c, a, now[a]); }
       c.padPrev = now; c.pad = { x, y, sprint: B(4) || B(5) || B(6) || B(7) };
     });
   };
@@ -6889,7 +6891,7 @@ void main(){
       let used = false;
       this.ctls.forEach(c => {
         let a = c && KEYS[c.keys][e.code]; if (!a) return; if (a === 'step' && !e.repeat && this.smMine(c) && this.hx < 29) a = 'mom'; else if (c.keys === 'all' && (a === 'sig' || a === 'step') && RUT.Keys && RUT.Keys.move) a = RUT.Keys.move(a);
-        used = true; if (LK_MOVE[a] && !e.repeat && (this.lkMine(c) || this.smCombo(c))) { this._lkArrow = /^Arrow/.test(e.code); if (this.net) this.netIn(LK_MOVE[a], true); else this.action(c, LK_MOVE[a], true); }
+        used = true; if (this.hx < 30 && LK_MOVE[a] && !e.repeat && (this.lkMine(c) || this.smCombo(c))) { this._lkArrow = /^Arrow/.test(e.code); if (this.net) this.netIn(LK_MOVE[a], true); else this.action(c, LK_MOVE[a], true); }
         if (this.net) { if (MOVE[a] || !e.repeat) this.netIn(a, true); return; }
         if (MOVE[a]) c.input[a] = true; else if (!e.repeat) this.action(c, a, true);
       });
@@ -7134,7 +7136,7 @@ void main(){
     if (this.phase !== 'play' || this.sp || this.penaltyKick || this._so) { for (let i = 0; i < 2; i++) { if (R[i]) this.smEnd(i); O[i] = null; } return; }
     for (let ti = 0; ti < 2; ti++) {
       if (R[ti]) this.smStep(ti, R[ti]);
-      const o = O[ti]; if (o && o.seq && o.i && o.i < o.seq.length && this.t - o.hit > 1) o.i = 0; if (o && (this.t > o.until || o.p.cool.stun > 0 || !this.smLive(o))) O[ti] = null;
+      const o = O[ti]; if (this.hx >= 30) { if (o && o.i && o.i < o.seq.length && this.t - o.hit > 0.55) { const c = this.ctls[ti]; O[ti] = null; o.p._smN = this.t + 3; if ((o.m.on === 'o' || o.m.on === 'g') && o.i === 1 && c && this.ball.owner === o.p && !c.hold) { c.power = o.k0 ? 0.6 : 0.3; if (o.k0) c.aimSet = c.aim; c.queued = o.k0 ? 'shoot' : 'pass'; } continue; } } else if (o && o.seq && o.i && o.i < o.seq.length && this.t - o.hit > 1) o.i = 0;      // v470: only one press came: it was an ordinary pass or shot after all if (o && (this.t > o.until || o.p.cool.stun > 0 || !this.smLive(o))) O[ti] = null;
       if (this.tk % 6 !== ti * 3 || R[ti] || O[ti] || this.lkC && this.lkC[ti] || this.lkS && this.lkS[ti]) continue;
       for (const p of this.players) {
         if (p.team !== ti || !this.smOf(p) || p.cool.stun > 0 || p._smN > this.t) continue; const F = this.smFits(p, p._smL); if (!F.length) continue; const E = p._smE || (p._smE = {}), N = []; for (const m of F) { if (!(this.t - (E[m.k] == null ? -9 : E[m.k]) < 1.2)) N.push(m); E[m.k] = this.t; } if (!N.length) continue;
@@ -7148,8 +7150,30 @@ void main(){
   /** The offer this controller sees. */
   /* v469 (JODIO): every moment is a combination and then SHOOT at the right time. seq: 3 keys with the ball, 2 without (number % 4 = W A S D, number % 6 = the phone buttons A to F). When it is typed the move starts and the ring closes: SHOOT in the green makes it perfect, too early or too late and it can go wrong. Off the ball there is no time for a ring: SHOOT right after the keys does it. */
   const SM_CUT = { cutf: 1, cutl: 1, outs: 1, fakes: 1 };
-  P.smAsk = function (o) { const n = o.m.on === 'o' ? 3 : 2; o.seq = []; o.i = 0; o.hit = -9; let v = -1; for (let i = 0; i < n; i++) { let q = Math.floor(this.rng() * 12); while (v >= 0 && (q % 4 === v % 4 || q % 6 === v % 6)) q = (q + 1) % 12; o.seq.push(q); v = q; } };
+  /** v470 (JODIO: "multiple right and left clicks in different cycles"): n clicks, 0 = left / PASS, 1 = right / SHOOT, both of them in it from three clicks on, never three of the same in a row. */
+  P.cycle = function (n) { const L = []; for (let i = 0; i < n; i++) { let v = this.rng() < 0.5 ? 0 : 1; if (i > 1 && L[i - 1] === v && L[i - 2] === v || i === n - 1 && n > 2 && L.every(q => q === v)) v = 1 - v; L.push(v); } return L; };
+  P.smAsk = function (o) { if (this.hx >= 30) { o.seq = this.cycle(o.m.on === 'o' ? (this.rng() < 0.5 ? 3 : 4) : o.m.on === 'g' ? 3 : 2); o.i = 0; o.hit = -9; return; } const n = o.m.on === 'o' ? 3 : 2; o.seq = []; o.i = 0; o.hit = -9; let v = -1; for (let i = 0; i < n; i++) { let q = Math.floor(this.rng() * 12); while (v >= 0 && (q % 4 === v % 4 || q % 6 === v % 6)) q = (q + 1) % 12; o.seq.push(q); v = q; } };
+  /* v470 (JODIO: "just two buttons"): a combination is a cycle of presses of PASS (left click, 0) and SHOOT (right click, 1). true = the press was used up.
+     A first press that does not fit is an ordinary pass or shot, so an offer never gets in your way. Without the ball the first press also does its normal job (tackle, slide). */
+  P.two = function (c, k) {
+    const ti = c.team; if (this.lkC && this.lkC[ti]) { this.lkKey(ti, k); return true; } const S = this.smR && this.smR[ti], o = this.smO && this.smO[ti]; if (S && S.tm && S.tm.p == null) return k === 0;
+    if (!o || !o.seq || o.i >= o.seq.length || !this.smLive(o)) return false; const on = o.m.on === 'o' || o.m.on === 'g';
+    if (o.seq[o.i] !== k) { this.smO[ti] = null; o.p._smN = this.t + 3; if (o.i && on) { if (!this.headless) this._smHit = { t0: this.t, bad: 1, u: 1 }; return true; } return false; }
+    o.i++; o.hit = this.t; if (o.i < o.seq.length) { o.k0 = k; return on; }
+    if (on) this.smRing(o, ti); else { this.smGo(o.p, o.m); if (this.smR[ti]) this.smR[ti].ok = true; } return true;
+  };
+  P.smRing = function (o, ti) { const cut = !!SM_CUT[o.m.k]; this.smGo(o.p, o.m, { t0: this.t, T: cut ? 1.02 : 0.8, a: cut ? 0.66 : 0.5, b: cut ? 0.86 : 0.76, wait: cut ? 0 : 1 }); };
+  /** The combination on this screen that still waits for a press: { seq, i } or null. */
+  P.combo2 = function () { if (this.hx < 30) return null; const c = this.ctls[this.net ? this.net.me : Math.max(0, this.human || 0)], C = this.lkMine(c), o = C ? null : this.smMine(c); return C || (o && o.seq && o.i < o.seq.length ? o : null); };
+  /** One button of a combination on the screen: a mouse with the right half lit, the phone button's name, the pad's letter, or your own key when the mouse is off. */
+  P.twoKey = function (ctx, X, Y, W, H, v, st) {
+    const touch = !!this.lkTouch, pad = this.ctls.some(c => c && c.pad), col = st === 'ok' ? '#35d46b' : st === 'no' ? '#ff3b4e' : st === 'cur' ? '#ffffff' : '#3a4468', ink = st === 'cur' ? '#0a0c1c' : '#ffffff', ms = !touch && !pad && !(RUT.Keys && RUT.Keys.mouseOn && !RUT.Keys.mouseOn()); ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X, Y, W, H, 5); ctx.fill();
+    if (!ms) { const K = RUT.Keys && RUT.Keys.cur ? RUT.Keys.cur() : {}, t = touch ? (v ? 'SHOOT' : 'PASS') : pad ? (v ? 'B' : 'A') : String((v ? K.shoot : K.pass) || (v ? 'KeyX' : 'KeyZ')).replace(/^Key|^Digit/, '').toUpperCase(); this.fcText(ctx, t, X + W / 2, Y + H / 2 + 0.6, ink, 'center', touch ? 10 : t.length > 3 ? 7 : 14, 800); return; }
+    const mw = H * 0.52, mh = H * 0.74, x = X + 5, y = Y + (H - mh) / 2, on = st === 'cur' ? '#e8202f' : '#ffd36a'; ctx.save(); ctx.lineWidth = 1.3; ctx.strokeStyle = ink; ctx.beginPath(); ctx.roundRect(x, y, mw, mh, mw * 0.45); ctx.clip(); ctx.fillStyle = on; ctx.fillRect(v ? x + mw / 2 : x, y, mw / 2, mh * 0.48); ctx.restore(); ctx.lineWidth = 1.3; ctx.strokeStyle = ink; ctx.beginPath(); ctx.roundRect(x, y, mw, mh, mw * 0.45); ctx.moveTo(x, y + mh * 0.48); ctx.lineTo(x + mw, y + mh * 0.48); ctx.moveTo(x + mw / 2, y); ctx.lineTo(x + mw / 2, y + mh * 0.48); ctx.stroke();
+    this.fcText(ctx, v ? 'RIGHT' : 'LEFT', x + mw + 3.5, Y + H / 2 + 0.6, ink, 'left', 7.6, 800);
+  };
   P.smKey = function (ti, k) {
+    if (this.hx >= 30) return;
     const o = this.smO && this.smO[ti]; if (!o || !o.seq || o.i >= o.seq.length || k >= 4 && !o.acc) return; const hit = i => k < 4 ? k === o.seq[i] % 4 : k - 4 === o.seq[i] % 6;
     if (!hit(o.i)) { o.i = hit(0) ? 1 : 0; o.bad = this.t; o.hit = this.t; return; } o.i++; o.hit = this.t; if (o.i < o.seq.length) return;
     if (o.m.on !== 'o' && o.m.on !== 'g') { o.until = Math.max(o.until, this.t + 1.2); return; } if (!this.smLive(o)) return; const cut = !!SM_CUT[o.m.k]; this.smGo(o.p, o.m, { t0: this.t, T: cut ? 1.02 : 0.8, a: cut ? 0.66 : 0.5, b: cut ? 0.86 : 0.76, wait: cut ? 0 : 1 });
@@ -7160,8 +7184,8 @@ void main(){
     if (o && o.seq && o.i >= o.seq.length && this.smLive(o)) { this.smGo(o.p, o.m); if (this.smR[ti]) this.smR[ti].ok = true; if (!this.headless) this._smHit = { t0: this.t, good: true, u: 0.7 }; return true; } return false;
   };
   /** The combination this controller is typing. */
-  P.smCombo = function (c) { const o = this.hx >= 29 ? this.smMine(c) : null; return o && o.seq && o.i < o.seq.length ? o : null; };
-  P.smSlow = function () { if (this.hx < 29 || this.net || this.rec && this.rec.mode === 'play') return false; for (let i = 0; i < 2; i++) { const o = this.smO && this.smO[i], S = this.smR && this.smR[i]; if (this.ctls[i] && (o && o.seq && (o.acc || o.i > 1) || S && S.tm && S.tm.p == null)) return true; } return false; };
+  P.smCombo = function (c) { const o = this.hx === 29 ? this.smMine(c) : null; return o && o.seq && o.i < o.seq.length ? o : null; };
+  P.smSlow = function () { if (this.hx < 29 || this.net || this.rec && this.rec.mode === 'play') return false; for (let i = 0; i < 2; i++) { const o = this.smO && this.smO[i], S = this.smR && this.smR[i]; if (this.ctls[i] && (o && o.seq && (this.hx >= 30 ? o.i > 0 : o.acc || o.i > 1) || S && S.tm && S.tm.p == null)) return true; } return false; };
   P.smMine = function (c) { return c && this.smO && !(this.rec && this.rec.mode === 'play') ? this.smO[c.team] : null; };
   P.smOffer = function () { return this.smMine(this.ctls[this.net ? this.net.me : this.human]); };
   P.smEnd = function (ti) { const S = this.smR[ti]; if (!S) return; this.smR[ti] = null; const p = S.p; if (S.pf) p.pf = S.pf; p._smS = 0; if (p._smGo && p._smGo.sm) p._smGo = null; };
@@ -7229,7 +7253,10 @@ void main(){
   /** v469: the combination of a moment, then the ring that closes on SHOOT. */
   P.smKeys = function (ctx, o) {
     const me = this.net ? this.net.me : this.human, S = this.smR && this.smR[me], touch = !!this.lkTouch, pad = this.ctls.some(c => c && c.pad), H9 = this._smHit, col = q => q && q.card.promo === 'potl' ? ((q.card.potl || {}).col || ['#c9f4ff'])[0] : q && ((RUT.TEAM_PROMO || {})[q.card.promo] || {}).col ? RUT.TEAM_PROMO[q.card.promo].col[0] : '#5fb4ff';
-    if (o && o.seq && (!touch || o.acc || o.i >= o.seq.length)) {
+    if (o && o.seq && this.hx >= 30) {
+      const n = o.seq.length, W = touch ? 40 : 50, K = 24, G = 5, ring = o.m.on === 'o' || o.m.on === 'g', w = Math.max(160, n * W + (n - 1) * G + 24), x = VIEW_W / 2 - w / 2, y = VIEW_H - 88, C = col(o.p), left = clamp((o.until - this.t) / Math.max(0.1, o.until - o.t0), 0, 1), x0 = VIEW_W / 2 - (n * W + (n - 1) * G) / 2; ctx.save(); ctx.fillStyle = 'rgba(6,10,24,.9)'; ctx.fillRect(x, y, w, 50); ctx.fillStyle = C; ctx.fillRect(x, y, w, 1.6); ctx.fillRect(x, y + 48.2, w * left, 1.8);
+      this.fcText(ctx, (String(o.p.name || o.p.card.name).split(' ').slice(-1)[0] + ' · ' + o.m.n).toUpperCase(), VIEW_W / 2, y + 9, '#ffffff', 'center', Math.min(8.4, 230 / (o.m.n.length + 10)), 800); o.seq.forEach((v, i) => this.twoKey(ctx, x0 + i * (W + G), y + 17, W, K, v, i < o.i ? 'ok' : i === o.i ? 'cur' : '')); ctx.restore();
+    } else if (o && o.seq && (!touch || o.acc || o.i >= o.seq.length)) {
       const n = o.seq.length, K = 24, G = 6, w = Math.max(150, (n + 1) * K + n * G + 40), x = VIEW_W / 2 - w / 2, y = VIEW_H - 88, C = col(o.p), left = clamp((o.until - this.t) / Math.max(0.1, o.until - o.t0), 0, 1), done = o.i >= n, bad = o.bad && this.t - o.bad < 0.3; ctx.save();
       ctx.fillStyle = 'rgba(6,10,24,.9)'; ctx.fillRect(x, y, w, 50); ctx.fillStyle = bad ? '#ff5b5b' : C; ctx.fillRect(x, y, w, 1.6); ctx.fillRect(x, y + 48.2, w * left, 1.8); this.fcText(ctx, (String(o.p.name || o.p.card.name).split(' ').slice(-1)[0] + ' · ' + o.m.n).toUpperCase(), VIEW_W / 2, y + 9, '#ffffff', 'center', Math.min(8.4, 230 / (o.m.n.length + 10)), 800);
       const x0 = VIEW_W / 2 - ((n + 1) * K + n * G + 16) / 2; o.seq.forEach((v, i) => { const ok = i < o.i, cur = i === o.i, X = x0 + i * (K + G), Y = y + 17; ctx.fillStyle = ok ? '#35d46b' : cur ? '#ffffff' : '#3a4468'; ctx.beginPath(); ctx.roundRect(X, Y, K, K, touch ? K / 2 : 5); ctx.fill(); const q = touch ? v % 6 : v % 4, ink = cur ? '#0a0c1c' : '#ffffff';
@@ -7237,9 +7264,9 @@ void main(){
       const X = x0 + n * (K + G), Y = y + 17, u = 0.5 + 0.5 * Math.sin(this.t * 14); ctx.globalAlpha = done ? 0.7 + 0.3 * u : 0.75; ctx.fillStyle = done ? '#ffd36a' : '#3a4468'; ctx.beginPath(); ctx.roundRect(X, Y, K + 16, K, 5); ctx.fill(); ctx.globalAlpha = 1; this.fcText(ctx, 'SHOOT', X + (K + 16) / 2, Y + K / 2 + 0.6, done ? '#1a0e00' : '#ffffff', 'center', 9.5, 800); ctx.restore();
     }
     const T = S && S.tm && S.tm.p == null ? S.tm : null, R = T || H9 && this.t - H9.t0 < 0.7 && this.t >= H9.t0 && H9.S; if (R && this.proj) {
-      const P9 = T ? S.p : H9.p || this.ball, q = this.proj(P9.x, P9.y, 0.9), u = T ? clamp((this.t - T.t0) / T.T, 0, 1) : H9.u, r = v => 44 - 32 * v; ctx.save(); ctx.lineWidth = r(R.a) - r(R.b); ctx.strokeStyle = 'rgba(53,212,107,.65)'; ctx.beginPath(); ctx.arc(q.x, q.y, (r(R.a) + r(R.b)) / 2, 0, 6.283); ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = T ? '#ffffff' : H9.good ? '#35d46b' : '#ff5b5b'; ctx.beginPath(); ctx.arc(q.x, q.y, r(u), 0, 6.283); ctx.stroke(); if (T) this.fcText(ctx, 'SHOOT', q.x, q.y - 52, '#ffd36a', 'center', 9, 800); ctx.restore();
+      const P9 = T ? S.p : H9.p || this.ball, q = this.proj(P9.x, P9.y, 0.9), u = T ? clamp((this.t - T.t0) / T.T, 0, 1) : H9.u, r = v => 44 - 32 * v; ctx.save(); ctx.lineWidth = r(R.a) - r(R.b); ctx.strokeStyle = 'rgba(53,212,107,.65)'; ctx.beginPath(); ctx.arc(q.x, q.y, (r(R.a) + r(R.b)) / 2, 0, 6.283); ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = T ? '#ffffff' : H9.good ? '#35d46b' : '#ff5b5b'; ctx.beginPath(); ctx.arc(q.x, q.y, r(u), 0, 6.283); ctx.stroke(); if (T) this.fcText(ctx, this.hx >= 30 && !touch && !pad && !(RUT.Keys && RUT.Keys.mouseOn && !RUT.Keys.mouseOn()) ? 'RIGHT CLICK' : 'SHOOT', q.x, q.y - 52, '#ffd36a', 'center', 9, 800); ctx.restore();
     }
-    if (H9) { const a = this.t - H9.t0; if (a > 0.9 || a < 0) this._smHit = null; else { ctx.save(); ctx.globalAlpha = clamp((0.9 - a) * 3, 0, 1); this.fcText(ctx, H9.good ? 'PERFECT' : H9.late ? 'TOO LATE' : 'TOO EARLY', VIEW_W / 2, VIEW_H - 104 - a * 10, H9.good ? '#5fe39a' : '#ff8d98', 'center', 15, 800); ctx.restore(); } }
+    if (H9) { const a = this.t - H9.t0; if (a > 0.9 || a < 0) this._smHit = null; else { ctx.save(); ctx.globalAlpha = clamp((0.9 - a) * 3, 0, 1); this.fcText(ctx, H9.bad ? 'WRONG BUTTON' : H9.good ? 'PERFECT' : H9.late ? 'TOO LATE' : 'TOO EARLY', VIEW_W / 2, VIEW_H - 104 - a * 10, H9.good ? '#5fe39a' : '#ff8d98', 'center', 15, 800); ctx.restore(); } }
   };
   P.smDraw = function (ctx) {
     const o = this.smOffer(), F = this._smFx; if (this.hx >= 29) this.smKeys(ctx, o); else if (o && !this.lkTouch) { const t = o.m.n.toUpperCase(), left = clamp((o.until - this.t) / (o.until - o.t0), 0, 1), u = 0.5 + 0.5 * Math.sin(this.t * 9), w = 132, x = VIEW_W / 2 - w / 2, y = VIEW_H - 71, C = o.p.card.promo === 'potl' ? ((o.p.card.potl || {}).col || ['#c9f4ff'])[0] : '#5fb4ff'; ctx.save(); ctx.fillStyle = '#060a18'; ctx.beginPath(); ctx.moveTo(x + 6, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - 6, y + 19); ctx.lineTo(x, y + 19); ctx.fill(); ctx.fillStyle = C; ctx.fillRect(x + 1, y + 17.4, (w - 8) * left, 1.8); ctx.globalAlpha = 0.65 + 0.35 * u; ctx.fillStyle = '#ffd36a'; ctx.fillRect(x + 9, y + 3.2, 13, 11.6); ctx.globalAlpha = 1; this.fcText(ctx, this.ctls.some(c => c && c.pad) ? 'R3' : 'E', x + 15.5, y + 9.3, '#1a0e00', 'center', 8.4, 800); this.fcText(ctx, o.p.isGK ? 'KEEPER MOMENT' : o.m.ps ? o.m.ps.toUpperCase() + '+' : 'SPECIAL MOMENT', x + 27, y + 4.9, C, 'left', 4.8, 700); this.fcText(ctx, t, x + 27, y + 11.6, '#ffffff', 'left', Math.min(8.4, 150 / t.length), 800); ctx.restore(); }
@@ -7304,21 +7331,22 @@ void main(){
   P.lkGo = function (p, target, o) { if (!this.lkR || this.sp || this.phase !== 'play') return false; const R = this.lkR[p.team]; if (!R || R.c.a !== p || this.lkS[p.team] || this.ball.owner !== p) return false; if (this.hx >= 20 && this.ctlOf(p)) this.lkAsk(p.team, R); else this.lkBegin(p.team, R); return true; };
   /** v450 (JODIO): your own plays need the combo: 3 buttons with two connected players, 4 with three. Online there is no half speed, so there is more match time. */
   P.lkAsk = function (ti, R) {
-    const N = R.x.n === 3 ? 4 : 3, seq = []; let v = -1;
-    for (let i = 0; i < N; i++) { let q = Math.floor(this.rng() * 12); while (v >= 0 && (q % 4 === v % 4 || q % 6 === v % 6)) q = (q + 1) % 12; seq.push(q); v = q; }
+    const N = this.hx >= 30 ? (R.x.n === 3 ? 5 : 4) : R.x.n === 3 ? 4 : 3, seq = []; let v = -1;
+    if (this.hx >= 30) seq.push(...this.cycle(N));      // v470 (JODIO): a cycle of clicks with two buttons
+    else for (let i = 0; i < N; i++) { let q = Math.floor(this.rng() * 12); while (v >= 0 && (q % 4 === v % 4 || q % 6 === v % 6)) q = (q + 1) % 12; seq.push(q); v = q; }
     this.lkR[ti] = null; this.lkC[ti] = { R, seq, i: 0, t0: this.t, T: (N === 4 ? 2.5 : 2) * (this.net ? 1.6 : 1), hit: -9 }; const c = this.ctls[ti]; if (c) { c.hold = c.queued = null; c.charge = 0; }
   };
   /** One combo button. k: 0-3 keyboard, 4-9 phone. The first moment forgives a key you were still running with. */
   P.lkKey = function (ti, k) {
-    const C = this.lkC && this.lkC[ti]; if (!C) { this.smKey(ti, k); return; } const ok = k < 4 ? k === C.seq[C.i] % 4 : k - 4 === C.seq[C.i] % 6;
-    if (!ok) { if (C.i === 0 && this.t - C.t0 < 0.22) return; this.lkFail(ti, 'WRONG BUTTON'); return; }
+    const C = this.lkC && this.lkC[ti]; if (!C) { this.smKey(ti, k); return; } const ok = this.hx >= 30 ? k === C.seq[C.i] : k < 4 ? k === C.seq[C.i] % 4 : k - 4 === C.seq[C.i] % 6;
+    if (!ok) { if (this.hx < 30 && C.i === 0 && this.t - C.t0 < 0.22) return; this.lkFail(ti, 'WRONG BUTTON'); return; }
     C.i++; C.hit = this.t; if (C.i < C.seq.length) return;
     this.lkC[ti] = null; const fast = this.t - C.t0 < C.T * 0.62; this.lkBegin(ti, C.R); if (this.lkS[ti]) this.lkS[ti].fast = fast; if (this._lkFx && !this.headless) this._lkFx.fast = fast;
   };
   P.lkFail = function (ti, why) { const C = this.lkC[ti]; this.lkC[ti] = null; this.lkNext[ti] = this.t + 6; if (!this.headless && C) this._lkBad = { t0: this.t, why, C, team: ti }; };
   /** The combo this controller is typing (not in a recording being played back). */
   P.lkMine = function (c) { return c && this.lkC && !(this.rec && this.rec.mode === 'play') ? this.lkC[c.team] : null; };
-  P.lkCombo = function () { const c = this.ctls[this.net ? this.net.me : this.human], o = this.lkMine(c) ? null : this.smCombo(c); return o && o.acc ? o : this.lkMine(c); };
+  P.lkCombo = function () { if (this.hx >= 30) return null; const c = this.ctls[this.net ? this.net.me : this.human], o = this.lkMine(c) ? null : this.smCombo(c); return o && o.acc ? o : this.lkMine(c); };
   P.lkBegin = function (ti, R) {
     const { x, c } = R, k = x.l.kind, d = this.teams[ti].dir, gx = d > 0 ? PITCH_W : 0; this.lkR[ti] = null; this.lkNext[ti] = this.t + (x.n === 3 ? 13 : 17); this._lkLast = x.l.k; const S = this.lkS[ti] = { x, c, kind: k, step: 1, t0: this.t, ts: this.t };
     this.lkShow(ti, x, [c.a, c.w, c.f]); const ln = this.offsideLine(ti), far = ln == null ? c.f.x + d * 16 : ln + d * 9; c.f._lkSp = this.t + 4;
@@ -7376,13 +7404,14 @@ void main(){
   P.lkKeys = function (ctx) {
     const me = this.net ? this.net.me : null, B = this._lkBad; if (B && (this.t - B.t0 > 1.1 || this.t < B.t0)) this._lkBad = null;
     const ti = [0, 1].find(i => this.ctls[i] && (me == null || me === i) && this.lkMine(this.ctls[i])), C = ti == null ? null : this.lkC[ti], bad = !C && this._lkBad && (me == null || me === B.team) ? this._lkBad : null; if (!C && !bad) return false;
-    const Q = C || bad.C, c = this.ctls[C ? ti : bad.team], T = (RUT.TEAM_PROMO || {})[Q.R.x.l.promo] || { col: ['#ffd36a', '#222', '#ffd36a'] }, touch = !!this.lkTouch, n = Q.seq.length, K = 30, G = 8, w = Math.max(132, n * K + (n - 1) * G + 24), x = VIEW_W / 2 - w / 2, y = 46, H = 64, age = this.t - (bad ? bad.t0 : Q.t0), arrows = c && (c.keys === 'p2' || this._lkArrow);
+    const Q = C || bad.C, c = this.ctls[C ? ti : bad.team], T = (RUT.TEAM_PROMO || {})[Q.R.x.l.promo] || { col: ['#ffd36a', '#222', '#ffd36a'] }, touch = !!this.lkTouch, two = this.hx >= 30, n = Q.seq.length, K = two ? (touch ? 42 : 52) : 30, G = two ? 5 : 8, w = Math.max(132, n * K + (n - 1) * G + 24), x = VIEW_W / 2 - w / 2, y = 46, H = 64, age = this.t - (bad ? bad.t0 : Q.t0), arrows = c && (c.keys === 'p2' || this._lkArrow);
     const sh = bad ? Math.sin(age * 70) * 4 * Math.max(0, 1 - age * 2.5) : 0; ctx.save(); ctx.translate(sh, 0); ctx.globalAlpha = bad ? Math.max(0, Math.min(1, (1.1 - age) * 3)) : 1;
     ctx.fillStyle = 'rgba(6,8,20,.86)'; ctx.fillRect(x, y, w, H); ctx.fillStyle = bad ? '#ff3b4e' : T.col[2]; ctx.fillRect(x, y, w, 1.6);
     this.fcText(ctx, bad ? bad.why : Q.R.x.l.name.toUpperCase(), VIEW_W / 2, y + 10, bad ? '#ff8d98' : '#ffffff', 'center', 9, 800);
     const x0 = VIEW_W / 2 - (n * K + (n - 1) * G) / 2, y0 = y + 19;
     Q.seq.forEach((v, i) => {
       const done = i < Q.i, cur = i === Q.i, miss = bad && cur, k = touch ? v % 6 : v % 4, pop = done && i === Q.i - 1 ? Math.max(0, 1 - (this.t - Q.hit) * 6) : 0, s = K + (cur && !bad ? 3 + Math.sin(this.t * 14) : 0) + pop * 7, X = x0 + i * (K + G) + K / 2, Y = y0 + K / 2, col = miss ? '#ff3b4e' : done ? '#35d46b' : cur ? '#ffffff' : '#3a4060', ink = cur && !miss ? '#0a0c1c' : '#ffffff';
+      if (two) { this.twoKey(ctx, X - K / 2, y0, K, 28, v, miss ? 'no' : done ? 'ok' : cur ? 'cur' : ''); return; }
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(X - s / 2, Y - s / 2 + 2.4, s, s, touch ? s / 2 : 6); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X - s / 2, Y - s / 2, s, s, touch ? s / 2 : 6); ctx.fill();
       if (touch || !arrows) this.fcText(ctx, (touch ? 'ABCDEF' : 'WASD')[k], X, Y + 0.8, ink, 'center', 18, 800);
       else { ctx.save(); ctx.translate(X, Y); ctx.rotate([0, -Math.PI / 2, Math.PI, Math.PI / 2][k]); ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(8, 1); ctx.lineTo(3, 1); ctx.lineTo(3, 9); ctx.lineTo(-3, 9); ctx.lineTo(-3, 1); ctx.lineTo(-8, 1); ctx.fill(); ctx.restore(); }
