@@ -406,7 +406,7 @@ window.RUT = window.RUT || {};
    */
   function Match(cfg) {
     this.cfg = cfg; this.n7 = SEVEN = !!cfg.n7 && !cfg.rush && !cfg.duel && !cfg.training; this.quick = !!cfg.rush || this.n7;      // v444 (JODIO): 7v7 with the quick feet of 5v5
-    { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge); setPitch(sz[0], sz[1]); setGoal((cfg.hx | 0) >= 8); setCap((cfg.hx | 0) >= 21); }
+    { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge), BG = cfg.training && !Array.isArray(cfg.pitch) ? 1.225 : 1; setPitch(sz[0] * BG, sz[1] * BG); setGoal((cfg.hx | 0) >= 8); setCap((cfg.hx | 0) >= 21); }
     let seed = cfg.seed != null ? cfg.seed : (Math.random() * 1e9) | 0;
     this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
     this.rng = RUT.DB.rng(seed);
@@ -1884,7 +1884,7 @@ window.RUT = window.RUT || {};
     const T = this.training;
     ['hero', 'mates', 'foes', 'foeMode', 'keeper', 'mateSlots', 'foeSlots', 'mateKeeper', 'styles'].forEach(k => { if (c[k] !== undefined) T[k] = c[k]; });
     if (T.styles) this.tac = [0, 1].map(i => buildTactic(T.styles[i]));
-    if (c.pitch && PITCH_SIZES[c.pitch]) { setPitch(PITCH_SIZES[c.pitch][0], PITCH_SIZES[c.pitch][1]); T.pitch = c.pitch; this.nets = null; }
+    if (c.pitch && PITCH_SIZES[c.pitch]) { setPitch(PITCH_SIZES[c.pitch][0] * 1.225, PITCH_SIZES[c.pitch][1] * 1.225); T.pitch = c.pitch; this.nets = null; }
     this.trainSetup();
   };
   /** Everyone back to their marks, ball at the hero's feet (or at the first attacker's in attack mode). */
@@ -7411,5 +7411,5 @@ void main(){
     }
   };
 
-  RUT.Engine = { dims: () => [PITCH_W, PITCH_H], goal: () => [GOAL_HALF, GOAL_H], KEYS, SYS_FORM, F7, form7, pick7, PITCH7: [112, 80], Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
+  RUT.Engine = { dims: () => [PITCH_W, PITCH_H], goal: () => [GOAL_HALF, GOAL_H], KEYS, SYS_FORM, F7, form7, pick7, PITCH7: [137, 98], Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
 })();

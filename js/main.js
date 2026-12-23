@@ -1541,7 +1541,8 @@ bringClub(t); }, true);
   const gfxPref = () => { try { return localStorage.getItem('rut_gfx') || '3d'; } catch (e) { return '3d'; } };
   const gfxLabel = g => ({ auto: 'Auto', ultra: 'Ultra 1440p', '3d': 'Full 3D (WebGL)', high: 'High', med: 'Medium', low: 'Low', potato: 'Potato' }[g || (function () { try { return localStorage.getItem('rut_gfx'); } catch (e) { return null; } })() || '3d'] || 'Auto');
   const camLabel = mode => ({ fc: 'FC27', tv: 'TV', dyn: 'Dynamic', stadium: 'Stadium', wide: 'Wide', low: 'Touchline', close: 'Close', end: 'End to end' }[mode] || 'TV');
-  const TEMPO = 1.28, ONLINE_TEMPO = 1.32, RUSH_TEMPO = 1.36, RUSH_PITCH = [98, 70];                               // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
+  const TEMPO = 0.95, ONLINE_TEMPO = 0.95, RUSH_TEMPO = 1, RUSH_PITCH = [120, 86];      // v460 (JODIO): slower, so you see what happens; every pitch has 50% more grass
+  //                              // v316 (JODIO): matches you play run 20% faster; Rush is 5v5 on a small pitch
   function startMatch(mode) {
     if (App.rushOnce && mode !== 'sim') { App.rushOnce = false; mode = 'rush' + mode; }
     if (mode === 'rush' || mode === 'rushplay' || mode === 'rushwatch') { const st = D(), ra = Engine.buildOpponent(App.difficulty); runMatch({ tag: 'Rush 5v5', home: { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away: ra, humans: mode === 'rushwatch' ? [] : [0], knockout: true, rush: true, pitch: RUSH_PITCH, halfSeconds: 60, noIntro: true, styles: [myTac(), pickStyle(App.oppStyle)], onEnd: res => finishMatch(res, ra), onQuit: quitMatch }); return; }
@@ -2040,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [460, '23 Dec 2026', ['<b>Slower game.</b> Matches run almost 30% slower, online too, so you can see what is happening.', '<b>Bigger pitches.</b> Every pitch has 50% more grass: 7v7, 5v5, duels and training.']],
     [459, '23 Dec 2026', ['<b>No card limit any more.</b> Play with as many Team of the Year, Icon or other special cards as you like. The 5M fee is gone.', '<b>Special packs are harder.</b> Special cards are much rarer in every pack that is not guaranteed, and the highest rated ones are rarer in the guaranteed packs too. The chances on each pack are the real ones.', '<b>New card pictures.</b> Realistic, smaller heads and slightly fuller bodies on every card. Haaland has a blond buzz cut, Bellingham has more hair on top and no beard.']],
     [458, '23 Dec 2026', ['<b>Icons and Heroes.</b> 137 Icons and 97 Heroes with their FC 26 / FC 27 ratings, from Pelé and Maradona (95) to the Heroes (85 to 89). Every one has his own look, card and film, 1 or 2 PlayStyles+ and one Gametrait+.', 'Icon Guaranteed Pack: 1M for one Icon. Icon Pack: 550,000, not guaranteed. Hero packs: 700,000 and 400,000. Icons and Heroes always have full chemistry.', '<b>Better heads.</b> Every player has his own head shape, hairline and jawline. Hair, eyes and beards are redrawn in game and on all cards. Haaland has his long hair again, and Messi, Mbappé and Dembélé are redone.']],
     [456, '23 Dec 2026', ['<b>Walkout films.</b> A special card that comes out of a pack now gets his own film: he walks in through the dark, his country, position and club pass by, the lights go on, he shows what he is known for, his card is built and he celebrates next to it. The whole opening lasts 40 seconds or more. Every player has his own entrance, world, moves and title. Tap for the next part, SKIP to end it.', '<b>Card limit:</b> lifting the limit of 3 for one card type costs 5M.']],
@@ -2483,7 +2485,7 @@ bringClub(t); }, true);
   }
 
   /* v444 (JODIO): the game is 7v7, keeper included, on a pitch a little bigger than Rush 5v5 (98 x 70), quick like 5v5 but with offside. Rush, the 1v1 duel and the Testing Ground keep their own sizes. */
-  const seven = o => !(o.duel || o.rush || o.training), TEMPO7 = 1.34;
+  const seven = o => !(o.duel || o.rush || o.training), TEMPO7 = 0.95;
   function runMatch(o) {
     if (App.rushOnce && !o.online && !o.training && !o.duel) { App.rushOnce = false; o.rush = true; o.pitch = RUSH_PITCH; o.halfSeconds = 60; o.noIntro = true; o.tag = (o.tag ? o.tag + ' · ' : '') + 'Rush 5v5'; }   // v323: Rush buttons next to Play / Watch everywhere
     if (o.rush && !o._rushSet && !o.online && o.home && o.home.name === D().clubName) { rushSetup(o, () => { o._rushSet = true; runMatch(o); }); return; }   // v329: pick positions and movement first
@@ -2750,7 +2752,7 @@ bringClub(t); }, true);
     const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     return `<div class="tr-panel shut"><button class="btn sm y" data-tr="toggle">Setup ▸</button><div class="tr-body">
       <label>Player</label><input id="tr-hero" list="tr-dl" value="${esc(TR.hero.name)}" autocomplete="off"><datalist id="tr-dl">${DB.all.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
-      <label>Pitch</label>${sel('tr-pitch', [['huge', 'Huge 160x116'], ['large', 'Large 130x96'], ['standard', 'Standard 105x80']], TR.pitch)}
+      <label>Pitch</label>${sel('tr-pitch', [['huge', 'Huge 196x142'], ['large', 'Large 159x118'], ['standard', 'Standard 129x98']], TR.pitch)}
       <label>Opponents</label><div class="row">${sel('tr-foes', [0, 1, 2, 3, 4].map(n => [n, n]), TR.foes)}${sel('tr-mode', [['cone', 'Cones (still)'], ['press', 'Defenders (press)'], ['attack', 'Attackers (you defend)']], TR.foeMode)}${sel('tr-lvl', [['amateur', 'Weak'], ['pro', 'Good'], ['world', 'World class']], TR.lvl)}</div>
       <div class="tr-ai"><label>Opponent AI · a full CPU team that attacks and defends (turns the cones and defenders above off)</label>
         <div class="row"><label style="margin:0"><input type="checkbox" id="tr-ai" ${TR.ai ? 'checked' : ''}> Play against the CPU</label>${sel('tr-ailvl', [['amateur', 'Weak'], ['pro', 'Good'], ['world', 'World class'], ['legendary', 'Legendary']], TR.lvl)}<select id="tr-aistyle">${styleOptions(TR.aiStyle, false)}</select></div>
@@ -2800,7 +2802,7 @@ bringClub(t); }, true);
   // Needs the artifact's live room (see js/net.js); the match itself is lockstep (see "ONLINE (lockstep)" in engine.js).
   function onlineSquadReady() { return D().squad.slots.every(Boolean); }
   const duelMode = () => SET.onlineMode === 'duel';
-  const DUEL_PITCH = [80, 56];                                          // smaller than the standard 105x80
+  const DUEL_PITCH = [98, 69];                                          // smaller than the standard 105x80
   const duelPlayer = () => (SET.duelPick && DB.get(SET.duelPick)) || State.matchCards()[State.XI - 1] || DB.all.slice().sort((a, b) => b.rating - a.rating)[0];
   /** A 1v1 squad: the picked player plus the keeper whose rating is closest to his. Padded to 7 cards so the squad swap is unchanged. */
   function duelSquad() {
