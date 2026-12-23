@@ -6779,10 +6779,10 @@ void main(){
   };
   /** Is the moment right? Only then does the play wake up. */
   P.lkFits = function (x, c) {
-    const { a, w, f } = c, d = this.teams[a.team].dir, own = d > 0 ? 0 : PITCH_W, k = (a.x - own) * d / PITCH_W, kind = x.l.kind; if (this.pressure(a) < 1.3 || a.isGK) return false;
-    if (kind === 'tri' || kind === 'air') { if (k < 0.32 || k > 0.84 || !w) return false; const q = dist(a, w); if (q < 5 || q > (kind === 'air' ? 36 : 25) || (w.x - a.x) * d < -7) return false; if (kind === 'tri' && this.laneBlocked(a, w, true)) return false; if (f !== a && ((f.x - a.x) * d < -9 || dist(w, f) > 38)) return false; const ln = this.offsideLine(a.team), gl = d > 0 ? PITCH_W : 0; return ln == null || Math.abs(gl - ln) > 9; }
-    if (kind === 'over') return k > 0.45 && k < 0.86 && Math.abs(a.y - PH2) > PITCH_H * 0.2 && Math.sign(f.y - PH2) === Math.sign(a.y - PH2) && (a.x - f.x) * d > -4 && (a.x - f.x) * d < 26;
-    if (kind === 'swi') { const q = dist(a, f); return k > 0.18 && k < 0.7 && q > 24 && q < 62 && (f.x - a.x) * d > 6 && this.pressure(f) > 2.2; }
+    const { a, w, f } = c, d = this.teams[a.team].dir, own = d > 0 ? 0 : PITCH_W, k = (a.x - own) * d / PITCH_W, kind = x.l.kind; if (this.pressure(a) < 1 || a.isGK) return false;
+    if (kind === 'tri' || kind === 'air') { if (k < 0.24 || k > 0.87 || !w) return false; const q = dist(a, w); if (q < 4.5 || q > (kind === 'air' ? 38 : 31) || (w.x - a.x) * d < -11) return false; if (kind === 'tri' && this.laneBlocked(a, w, true)) return false; if (f !== a && ((f.x - a.x) * d < -15 || dist(w, f) > 46)) return false; const ln = this.offsideLine(a.team), gl = d > 0 ? PITCH_W : 0; return ln == null || Math.abs(gl - ln) > 9; }
+    if (kind === 'over') return k > 0.38 && k < 0.88 && Math.abs(a.y - PH2) > PITCH_H * 0.14 && dist(a, f) < 32 && (a.x - f.x) * d > -6 && (a.x - f.x) * d < 28;
+    if (kind === 'swi') { const q = dist(a, f); return k > 0.14 && k < 0.74 && q > 21 && q < 66 && (f.x - a.x) * d > 4 && this.pressure(f) > 1.6; }
     return false;
   };
   P.lkTick = function () {
@@ -6807,7 +6807,7 @@ void main(){
   /** You press a pass button while the play is ready. */
   P.lkGo = function (p, target, o) { if (!this.lkR || this.sp || this.phase !== 'play') return false; const R = this.lkR[p.team]; if (!R || R.c.a !== p || this.lkS[p.team] || this.ball.owner !== p) return false; this.lkBegin(p.team, R); return true; };
   P.lkBegin = function (ti, R) {
-    const { x, c } = R, k = x.l.kind, d = this.teams[ti].dir, gx = d > 0 ? PITCH_W : 0; this.lkR[ti] = null; this.lkNext[ti] = this.t + (x.n === 3 ? 15 : 19); this._lkLast = x.l.k; const S = this.lkS[ti] = { x, c, kind: k, step: 1, t0: this.t, ts: this.t };
+    const { x, c } = R, k = x.l.kind, d = this.teams[ti].dir, gx = d > 0 ? PITCH_W : 0; this.lkR[ti] = null; this.lkNext[ti] = this.t + (x.n === 3 ? 13 : 17); this._lkLast = x.l.k; const S = this.lkS[ti] = { x, c, kind: k, step: 1, t0: this.t, ts: this.t };
     this.lkShow(ti, x, [c.a, c.w, c.f]); const ln = this.offsideLine(ti), far = ln == null ? c.f.x + d * 16 : ln + d * 9; c.f._lkSp = this.t + 4;
     if (k === 'tri' || k === 'air') { c.f._lkRun = { x: clamp(far, 6, PITCH_W - 6), y: clamp(c.f.y + (PH2 - c.f.y) * 0.45, 5, PITCH_H - 5), until: this.t + 3 }; this.pass(c.a, c.w, false, k === 'air' ? { lob: true, power: 0.6, _lk: 1 } : { power: 0.4, _lk: 1 }); this.ball.sure = true; this.ball._sureT = 0; }
     else if (k === 'over') { const sd = Math.sign(c.a.y - PH2) || 1; c.f._lkRun = { x: clamp(c.a.x + d * 15, 5, PITCH_W - 5), y: PH2 + sd * (PH2 - 4.5), until: this.t + 2.6 }; if (c.w) c.w._lkRun = { x: gx - d * 10, y: PH2 - sd * 2, until: this.t + 5 }; }
