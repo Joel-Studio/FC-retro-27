@@ -178,3 +178,5 @@
 .pt-far .tc, .fk-on:not(.so-fk) .tc { z-index: 4; } .pt-far .tc-zone, .pt-far .tc-home, .pt-far .tc-stick { opacity: 0 !important; pointer-events: none !important; }
 .fk-on:not(.so-fk) .ef-act { opacity: 1 !important; } .fk-on:not(.so-fk) .ef-act .ef-long { opacity: 1 !important; pointer-events: auto !important; } .fk-on.pt-pick:not(.so-fk) .ef-shot { opacity: 0 !important; }
 @media (orientation: portrait) { .fk-on:not(.so-fk) .ef-act .ef-long { right: auto; left: 0; bottom: var(--y); } }
+/* v441: 2K picture: deeper contrast and colour */
+.hd .match-wrap canvas.game { filter: contrast(1.1) saturate(1.12); }

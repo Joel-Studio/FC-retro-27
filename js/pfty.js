@@ -169,7 +169,7 @@
       <div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-pk pff-h t"><div class="pfp" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-pk pff-h b"><div class="pfp" style="--pc:${sc.col}">${o.face}</div></div>
       <div class="pff-w">${hit ? 'A PLAYER OF THE YEAR IS INSIDE!' : 'WHO IS INSIDE?'}</div><div class="pfo-flash"></div><div class="pfo-skip">tap to skip</div>`;
     document.body.appendChild(el);
-    const lite = !!window.RUT_LITE, cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = lite ? 1 : Math.min(devicePixelRatio || 1, 1.5), W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const lite = !!window.RUT_LITE, cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_DPR(), W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     const pk = el.querySelector('.pfo-pk'), pfp = pk.firstElementChild, [ht, hb] = el.querySelectorAll('.pff-h'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap'), beam = el.querySelector('.pff-beam'), word = el.querySelector('.pff-w'), cards = [...el.querySelectorAll('.pff-c')];
     const s = sc.init(W, H), M = Math.min(W, H), cx = W / 2, cy = H * 0.46, COL = hit ? ['#ffd84a', '#fff6d0', '#ff9a3c', '#4fb4ff'] : [sc.col, '#ffffff', '#4fb4ff', '#ffd84a']; s.BURST = sc.BURST; s.col = sc.col;
     const inn = Array.from({ length: lite ? 60 : 140 }, () => ({ a: rnd(0, 6.283), d: rnd(0.35, 1), o: Math.random(), v: rnd(0.8, 1.8), c: COL[Math.random() * 4 | 0] })), out = Array.from({ length: lite ? 90 : 240 }, () => ({ a: rnd(0, 6.283), v: rnd(0.2, 1.3) * M, z: rnd(3, 9), sp: rnd(-9, 9), c: COL[Math.random() * 4 | 0] }));
@@ -217,7 +217,7 @@
     el.className = 'pfo pfo-' + (def.anim || 'storm');
     el.innerHTML = `<canvas></canvas><div class="pfo-cap"><b>${esc(o.title)}</b><i>${esc(o.sub)}</i></div><div class="pfo-pk"><div class="pfp${sc.pixel ? ' px' : ''}" style="--pc:${sc.col}">${o.face}</div></div><div class="pfo-flash"></div><div class="pfo-skip">click to skip</div>`;
     document.body.appendChild(el);
-    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5);
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_DPR();
     let W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     const pk = el.querySelector('.pfo-pk'), pfp = el.querySelector('.pfp'), flash = el.querySelector('.pfo-flash'), cap = el.querySelector('.pfo-cap');
     const s = sc.init(W, H); s.BURST = sc.BURST; s.col = sc.col;
@@ -246,7 +246,7 @@
     el.innerHTML = `<canvas></canvas><div class="pfw-title">PLAYERS OF THE YEAR</div><div class="pfw-clue"><i></i><b></b></div>
       <div class="pfw-stage"><div class="pfw-spin">${cardHTML(c, { tag: c.pftyCeleb || '' })}</div></div><div class="pfw-name"></div><div class="pfo-flash"></div><div class="pfo-skip">click to continue</div>`;
     document.body.appendChild(el);
-    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), W = innerWidth, H = innerHeight, dpr = window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), W = innerWidth, H = innerHeight, dpr = window.RUT_DPR(); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     const clue = el.querySelector('.pfw-clue'), stage = el.querySelector('.pfw-stage'), spin = el.querySelector('.pfw-spin'), name = el.querySelector('.pfw-name'), flash = el.querySelector('.pfo-flash');
     const REV = 1.8, conf = Array.from({ length: window.RUT_LITE ? 80 : 200 }, () => ({ a: rnd(0, 6.283), v: rnd(0.2, 1.2), z: rnd(3, 9), sp: rnd(-8, 8), c: ['#ffd84a', '#fff', '#4fb4ff', '#7cc8ff'][Math.random() * 4 | 0] })); let t = reduce() ? REV : 0, last = performance.now(), raf = 0, ended = false, strikes = [], next = 0.3, ci = -1;
     const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
@@ -325,7 +325,7 @@
     const L = list.filter(Boolean).slice().sort((a, b) => (a.promo === 'pfty') - (b.promo === 'pfty') || a.rating - b.rating).sort((a, b) => a.rating - b.rating); if (!L.length || reduce()) { done(); return; }
     const el = document.createElement('div'), lite = !!window.RUT_LITE, mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }, ways = mix(Object.keys(WAYS)), bursts = mix(BURST), W = innerWidth, H = innerHeight, M = Math.min(W, H), cx = W / 2, cy = H * 0.44; el.className = 'pfo pfrv';
     el.innerHTML = `<canvas></canvas><div class="pfrv-n"></div><div class="pfrv-line"></div><div class="pfrv-st"><div class="pfrv-f"></div><div class="pfrv-b">PFTY</div></div><div class="pfrv-name"></div><div class="pfrv-tray">${L.map(() => '<i></i>').join('')}</div><div class="pfo-flash"></div><button class="pfrv-skip">SKIP</button>`; document.body.appendChild(el);
-    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = lite ? 1 : Math.min(devicePixelRatio || 1, 1.5), $ = s => el.querySelector(s), st = $('.pfrv-st'), fr = $('.pfrv-f'), bk = $('.pfrv-b'), nm = $('.pfrv-name'), no = $('.pfrv-n'), ln = $('.pfrv-line'), fl = $('.pfo-flash'), tray = [...el.querySelectorAll('.pfrv-tray i')]; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+    const cv = el.querySelector('canvas'), g = cv.getContext('2d'), dpr = window.RUT_DPR(), $ = s => el.querySelector(s), st = $('.pfrv-st'), fr = $('.pfrv-f'), bk = $('.pfrv-b'), nm = $('.pfrv-name'), no = $('.pfrv-n'), ln = $('.pfrv-line'), fl = $('.pfo-flash'), tray = [...el.querySelectorAll('.pfrv-tray i')]; cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     let i = -1, t = 0, last = performance.now(), raf = 0, ended = false, S = null, turned = false;
     const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); el.remove(); done(); };
     const next = () => { if (S) { tray[i].innerHTML = S.mini; tray[i].className = 'on' + (S.sp ? ' sp' : ''); } if (++i >= L.length) { end(); return; } const c = L[i], sp = c.promo === 'pfty' ? SPECIAL[c.baseId] || ['bolt', 'spiral', '#4fb4ff', '#ffffff', '#ffd84a', 'PLAYER OF THE YEAR'] : null, top = i === L.length - 1;

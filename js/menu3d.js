@@ -54,7 +54,7 @@ window.RUT = window.RUT || {};
     // confetti hanging in the lights: one draw call
     const n = LITE ? 120 : 420, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), cc = [new T.Color(0x4df3ff), new T.Color(0xff4fa3), new T.Color(0xffe45c)]; for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 64; pos[i * 3 + 1] = Math.random() * 13; pos[i * 3 + 2] = (Math.random() - 0.5) * 56; cc[i % 3].toArray(col, i * 3); }
     const cg = new T.BufferGeometry(); cg.setAttribute('position', new T.BufferAttribute(pos, 3)); cg.setAttribute('color', new T.BufferAttribute(col, 3)); const conf = new T.Points(cg, new T.PointsMaterial({ size: 0.11, vertexColors: true, transparent: true, opacity: 0.75 })); S.add(conf);
-    const s0 = SPOTS[sec] || SPOTS.play; return { T, R, S, C, cv, ball, men, packs, cupG, conf, p: s0.p.slice(), t: s0.t.slice(), from: null, k: 1, stars: '', looks: [], w: 0, h: 0, ft: 16, res: LITE ? 0.75 : Math.min(1.25, window.devicePixelRatio || 1), n: 0, mt: 0 };
+    const s0 = SPOTS[sec] || SPOTS.play; return { T, R, S, C, cv, ball, men, packs, cupG, conf, p: s0.p.slice(), t: s0.t.slice(), from: null, k: 1, stars: '', looks: [], w: 0, h: 0, ft: 16, res: LITE ? 0.75 : window.RUT_HD ? 1.5 : Math.min(1.25, window.devicePixelRatio || 1), n: 0, mt: 0 };
   }
   /** Your best three, drawn with the match renderer and stood on the plinths. */
   function stars() {

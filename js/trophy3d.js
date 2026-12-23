@@ -131,7 +131,7 @@
     el.querySelector('.tl-skip').addEventListener('click', end); addEventListener('keydown', key, true);
     const flat = () => { el.classList.add('flat'); onShot('lift'); setTimeout(() => { if (!over) onShot('photo'); }, 2600); setTimeout(end, 7000); };
     Promise.resolve(RUT.load3D ? RUT.load3D() : null).then(() => {
-      if (over) return; try { const lite = !!window.RUT_LITE, asp = innerHeight / innerWidth, w = Math.round(cl(innerWidth, 480, lite ? 820 : 1440) / 2) * 2, h = Math.round(w * asp / 2) * 2, cv = el.querySelector('canvas'); cv.width = w; cv.height = h; run = start(Object.assign({}, o, { canvas: cv, w, h, lite, onShot, onTick: (t, T) => { bar.style.width = t / T * 100 + '%'; }, onEnd: end })); if (run) snd = sound(); else flat(); } catch (e) { if (window.console) console.warn('trophy scene', e); flat(); }
+      if (over) return; try { const lite = !!window.RUT_LITE, asp = innerHeight / innerWidth, w = Math.round(cl(innerWidth, 480, lite ? 820 : window.RUT_HD ? 1920 : 1440) / 2) * 2, h = Math.round(w * asp / 2) * 2, cv = el.querySelector('canvas'); cv.width = w; cv.height = h; run = start(Object.assign({}, o, { canvas: cv, w, h, lite, onShot, onTick: (t, T) => { bar.style.width = t / T * 100 + '%'; }, onEnd: end })); if (run) snd = sound(); else flat(); } catch (e) { if (window.console) console.warn('trophy scene', e); flat(); }
     }, flat);
     return { end };
   }

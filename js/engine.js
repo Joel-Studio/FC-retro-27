@@ -4921,9 +4921,10 @@ window.RUT = window.RUT || {};
       this._u3n = (this._u3n || 0) + 1; this._u3sum = (this._u3sum || 0) + dt;
       if (this._u3scale == null) { const q = this.startQ(); this._u3scale = q[1]; }
       if (this._u3n >= (this._u3w || 70)) { const av = this._u3sum / this._u3n, u = this._u3scale, q = this._u2q || 1; this._u3w = 150; let ch = false;       // v418: slow: first a softer stadium, then the players, and only then further down; fast: the stadium sharpens again
-        if (av > 0.0225 && !window.RUT_KEEP3D) { ch = true; const f = av > 0.034 ? 0.72 : 0.86; if (u > 0.5) this._u3scale = Math.max(0.5, u * f); else if (q > 0.72) this._u2q = Math.max(0.72, q * f); else if (u > 0.34) this._u3scale = Math.max(0.34, u * f); else if (q > 0.42) this._u2q = Math.max(0.42, q * f); }
-        else if (av < 0.0175 && !document.hidden) { if (q < (this._qTop || 1) - 0.02 && !this._qUp) { this._qUp = 1; ch = true; this._u2q = Math.min(this._qTop, q * 1.12); } else if (u < 1) { ch = true; this._u3scale = Math.min(1, u * 1.1); } }
-        if (ch) try { localStorage.setItem('rut_sharp', JSON.stringify([+(this._u2q || 1).toFixed(3), +this._u3scale.toFixed(3), 1])); } catch (e) { /* storage off */ }
+        if (av > 0.0225 && !window.RUT_KEEP3D) { ch = true; const f = av > 0.034 ? 0.72 : 0.86; const bad = av > 0.05 && window.RUT_RES !== '2k', q0 = bad ? Math.min(0.72, this._qMin) : this._qMin, u0 = bad ? Math.min(0.5, this._uMin) : this._uMin, um = Math.max(0.5, u0), qm = Math.max(0.72, q0);      // v441: under 20 pictures a second it may still go lower, so the game stays playable
+          if (u > um) this._u3scale = Math.max(um, u * f); else if (q > qm) this._u2q = Math.max(qm, q * f); else if (u > u0) this._u3scale = Math.max(u0, u * f); else if (q > q0) this._u2q = Math.max(q0, q * f); else ch = false; }
+        else if (av < 0.0175 && !document.hidden) { if (q < (this._qTop || 1) - 0.02 && !this._qUp) { this._qUp = 1; ch = true; this._u2q = Math.min(this._qTop, q * 1.12); } else if (u < (this._uTop || 1)) { ch = true; this._u3scale = Math.min(this._uTop || 1, u * 1.1); } }
+        if (ch) try { localStorage.setItem('rut_sharp2', JSON.stringify([+(this._u2q || 1).toFixed(3), +this._u3scale.toFixed(3), window.RUT_HD ? 2 : 1])); } catch (e) { /* storage off */ }
         this._u3n = this._u3sum = 0; }
       const lowGPU = !!window.RUT_LOW_GPU, frame3D = this._u3frame = (this._u3frame || 0) + 1;
       const prior = this._stadiumCamera;
@@ -5023,10 +5024,13 @@ void main(){
   };
   /** v418: how sharp to start: [players, ball and HUD; stadium], as a share of 1080 lines. Strong machines get the real pixels of the screen (up to 1.5x); weaker ones start high too and
    *  step down only if frames are really slow. What this device could hold is remembered, so the next match starts there. */
+  const HD_Q = 1440 / 1080;
   P.startQ = function () {
-    const sw = RUT.FigGL && RUT.FigGL.software(), low = !!window.RUT_LOW_GPU, cv = this.canvas, px = cv && cv.clientHeight ? cv.clientHeight * (window.devicePixelRatio || 1) / OUT_H : 1; let k = null;
-    try { k = JSON.parse(localStorage.getItem('rut_sharp') || 'null'); } catch (e) { /* start fresh */ }
-    const top = sw ? 0.5 : low ? 1 : clamp(px, 1, 1.5), q = Array.isArray(k) && k[2] === 1 && k[0] > 0.3 && k[1] > 0.3 ? [Math.min(top, k[0] * 1.08), k[1]] : [top, sw ? 0.34 : low ? 0.6 : 0.9]; this._qTop = top; return q;
+    const sw = RUT.FigGL && RUT.FigGL.software(), low = !!window.RUT_LOW_GPU, hd = !!window.RUT_HD && !sw, cv = this.canvas, px = cv && cv.clientHeight ? cv.clientHeight * (window.devicePixelRatio || 1) / OUT_H : 1; let k = null;
+    try { k = JSON.parse(localStorage.getItem('rut_sharp2') || 'null'); } catch (e) { /* start fresh */ }
+    // v441 (JODIO): a computer starts at 2K (1440 lines) and never goes under 1080 lines by itself; with 2K chosen in Settings it stays at 2K
+    const top = sw ? 0.5 : low ? 1 : hd ? clamp(px, HD_Q, 1.5) : clamp(px, 1, 1.5), force = hd && window.RUT_RES === '2k'; this._qTop = top; this._uTop = hd ? HD_Q : 1; this._qMin = force ? HD_Q : sw || low ? 0.42 : 1; this._uMin = force ? 1 : sw || low ? 0.34 : 0.7;
+    const q = !force && Array.isArray(k) && k[2] === (hd ? 2 : 1) && k[0] > 0.3 && k[1] > 0.3 ? [Math.min(top, k[0] * 1.08), Math.min(this._uTop, k[1])] : [top, sw ? 0.34 : low ? 0.6 : hd ? 1.1 : 0.9]; return [Math.max(this._qMin, q[0]), Math.max(this._uMin, q[1])];
   };
   P.render = function (ctx) {
     if (!GFX.ground) {

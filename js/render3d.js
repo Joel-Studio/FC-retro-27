@@ -112,15 +112,15 @@
   /* ----------------------------------- the stage ----------------------------------- */
   function create(env) {
     const T = THREE, W = env.W, H = env.H, PW2 = W / 2, PH2 = H / 2;
-    const lowGPU = !!window.RUT_LOW_GPU;
+    const lowGPU = !!window.RUT_LOW_GPU, hd = !!window.RUT_HD && !(RUT.FigGL && RUT.FigGL.software());
     if (T.ColorManagement) T.ColorManagement.legacyMode = false;       // v154: hex colours are sRGB, so kits and grass keep their real colour instead of washing out
     const canvas = document.createElement('canvas');
-    const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+    const renderer = new T.WebGLRenderer({ canvas, antialias: hd, powerPreference: 'high-performance', alpha: false });
     renderer.setPixelRatio(1);
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
     renderer.shadowMap.enabled = !lowGPU; renderer.shadowMap.type = T.PCFShadowMap;   // v394: the engine's soft contact shadows replace the costly map on weak GPUs
-    const maxAniso = Math.min(lowGPU ? 2 : 4, renderer.capabilities.getMaxAnisotropy());   // v394: 2x is visually enough at Chromebook resolutions
+    const maxAniso = Math.min(lowGPU ? 2 : hd ? 16 : 4, renderer.capabilities.getMaxAnisotropy());   // v394: 2x is visually enough at Chromebook resolutions
     const scene = new T.Scene();
     scene.background = new T.Color(0x0a0d26);
     scene.fog = new T.Fog(0x1a1a3c, 140, 330);
@@ -129,7 +129,7 @@
     /* ---- light: soft sky fill + one hard floodlight sun that casts the shadows ---- */
     scene.add(new T.HemisphereLight(0xa8b4ff, 0x2f4a26, 0.55));
     const sun = new T.DirectionalLight(0xfff0d0, 1.25);
-    sun.castShadow = true; sun.shadow.mapSize.set(lowGPU ? 384 : 1024, lowGPU ? 384 : 1024);   // v394: compact static shadow map on weak GPUs
+    sun.castShadow = true; sun.shadow.mapSize.set(lowGPU ? 384 : hd ? 2048 : 1024, lowGPU ? 384 : hd ? 2048 : 1024);   // v394: compact static shadow map on weak GPUs
     const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 10; sc.far = 220;
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2.5;
     scene.add(sun); scene.add(sun.target);

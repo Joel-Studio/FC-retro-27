@@ -405,8 +405,10 @@ bringClub(t); }, true);
         ${opt('netq', SET.netq || 'auto', [['auto', 'Auto', 'set from your ping'], ['smooth', 'Smooth', 'no stutter, far / slow links'], ['fast', 'Fast', 'least delay, same Wi-Fi']])}
         <p class="dim" style="font-size:8px;line-height:1.9">Online matches connect directly between the two players, on the same Wi-Fi or different networks (relay servers are used when routers block a direct link). The host's choice is used. For the best results: Lite mode on phones (Performance), Smooth on mobile data.</p></div>
       <div class="px"><h3>Performance</h3>
-        ${opt('perf', SET.perf || 'auto', [['auto', 'Auto', 'Lite on phones / weak PCs'], ['lite', 'Lite mode', '2D, 30 fps, fast'], ['full', 'Full', '3D, 60 fps']])}
-        <p class="dim" style="font-size:8px;line-height:1.9">Lite mode is ${window.RUT_LITE ? '<b class="good">on</b>' : 'off'} on this device. Lite uses 2D Low graphics instead of 3D, and draws at 30 fps (pack openings keep their 3D scenes), for phones and older computers. Changing it reloads the game.</p></div>
+        ${opt('perf', SET.perf || 'auto', [['auto', 'Auto', 'Lite on phones only'], ['lite', 'Lite mode', 'fast, softer picture'], ['full', 'Full', 'high graphics']])}
+        <label class="mt">Picture quality</label>
+        ${opt('res', SET.res || 'auto', [['auto', 'Auto 2K', '2K, never below 1080p unless very slow'], ['2k', 'Always 2K', '1440 lines, needs a good GPU'], ['1080', '1080p', 'faster']])}
+        <p class="dim" style="font-size:8px;line-height:1.9">Lite mode is ${window.RUT_LITE ? '<b class="good">on</b>' : 'off'} on this device. Lite draws a softer picture with fewer effects, for phones and very old computers. Picture quality counts when Lite is off. Changing it reloads the game.</p></div>
       <div class="px"><h3>Language</h3>
         ${opt('lang', SET.lang, [['en', 'English'], ['fr', 'Français']])}
         <p class="dim" style="font-size:8px">Mode français: menus, commentaires et événements du match.</p></div>
@@ -2015,6 +2017,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [441, '22 Dec 2026', ['<b>High graphics on laptops:</b> laptops with a touch screen, 4 cores or 4 GB are no longer treated like phones.', '<b>2K picture:</b> computers now play at 1440 lines with smooth edges, finer shadows and more contrast. Change it in Settings, Performance, Picture quality.']],
     [440, '22 Dec 2026', ['<b>Nobody can take the ball off a goalkeeper</b> who has it in his hands or at his feet in his own box.', '<b>Solid keepers:</b> a slow ball no longer rolls through the goalkeeper. He gathers it, on his feet or on the ground.', '<b>New shooting animations:</b> a full power strike with a jump, a low drive with the chest over the ball, and a finish at full stretch. Every shot has a bigger, longer swing.']],
     [439, '22 Dec 2026', ['<b>No hands on a back pass:</b> when a team-mate plays the ball back, the keeper has to use his feet.']],
     [438, '22 Dec 2026', ['<b>Curved ground passes:</b> passes along the grass now bend, and players with good curve or a passing PlayStyle bend them around a defender in the way.', '<b>Stronger PlayStyles:</b> normal PlayStyles work about 60% harder. Passing PlayStyles are more accurate.', '<b>Better first touch:</b> the ball stays closer when a player takes it in, most of all with First Touch.', '<b>Solid bodies:</b> an opponent\'s pass no longer goes through your players. It hits them, or they win it.']],
@@ -3603,7 +3606,7 @@ bringClub(t); }, true);
       el.innerHTML = `<canvas></canvas><div class="fsp3-cap c1 on" style="top:9%">EVOLVING...</div><div class="fsp3-cap c2" style="top:9%">${esc(d.evo.toUpperCase())}</div><div class="fse-res"><div class="fse-n">+${Math.max(0, d.after - d.before)} OVR</div><div class="fse-s">${esc(d.name.toUpperCase())} · ${d.before} → ${d.after}${d.ps && d.ps.length ? '<br>NEW: ' + esc(d.ps.join(', ')) : ''}</div></div><div class="fsp3-flash"></div><div class="fsp3-out"></div><div class="skip">click to skip</div>`;
       document.body.appendChild(el);
       const cv = el.querySelector('canvas'), W = innerWidth, H = innerHeight;
-      const renderer = new T.WebGLRenderer({ canvas: cv, antialias: !window.RUT_LITE }); renderer.setPixelRatio(window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H, false); renderer.setClearColor(0x0e0414, 1); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+      const renderer = new T.WebGLRenderer({ canvas: cv, antialias: !window.RUT_LITE }); renderer.setPixelRatio(window.RUT_DPR()); renderer.setSize(W, H, false); renderer.setClearColor(0x0e0414, 1); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
       const scene = new T.Scene(), cam = new T.PerspectiveCamera(48, W / H, 0.1, 100); scene.fog = new T.FogExp2(0x1a0828, 0.03);
       scene.add(new T.AmbientLight(0xffffff, 0.45)); const l1 = new T.PointLight(0xff5ad8, 14, 30), l2 = new T.PointLight(0x9a4cff, 14, 30); l1.position.set(-4, 2, 4); l2.position.set(4, -2, 3); scene.add(l1, l2);
       const face = rating => { const c = document.createElement('canvas'); c.width = 400; c.height = 600; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 400, 600); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#ffb3ec'); gr.addColorStop(0.7, '#b04cff'); gr.addColorStop(1, '#4a1a7a'); g.fillStyle = gr; g.fillRect(0, 0, 400, 600);
@@ -3660,7 +3663,7 @@ bringClub(t); }, true);
     el.innerHTML = '<canvas></canvas><div class="fsp3-cap c1">FUTURE STAR</div><div class="fsp3-cap c2">THE NEXT GENERATION</div><div class="fsp3-cap c3">OPENING...</div><div class="fsp3-flash"></div><div class="fsp3-out"></div><div class="skip">click to skip</div>';
     document.body.appendChild(el);
     const cv = el.querySelector('canvas'), W = innerWidth, H = innerHeight;
-    const renderer = new T.WebGLRenderer({ canvas: cv, antialias: !window.RUT_LITE, alpha: false }); renderer.setPixelRatio(window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H, false); renderer.setClearColor(0x0e0414, 1); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+    const renderer = new T.WebGLRenderer({ canvas: cv, antialias: !window.RUT_LITE, alpha: false }); renderer.setPixelRatio(window.RUT_DPR()); renderer.setSize(W, H, false); renderer.setClearColor(0x0e0414, 1); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
     const scene = new T.Scene(); scene.fog = new T.FogExp2(0x1a0828, 0.018);
     const cam = new T.PerspectiveCamera(50, W / H, 0.1, 200);
     scene.add(new T.AmbientLight(0xffffff, 0.3));
@@ -3783,7 +3786,7 @@ bringClub(t); }, true);
   function packGL(el, kind, opts) {
     opts = opts || {};
     const T = window.THREE, cv = el.querySelector('canvas.pfx-gl'), W = innerWidth, H = innerHeight, gold = kind === 'bdor', fsK = kind === 'fstar', cl = kind === 'cl' || fsK;
-    const renderer = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: !window.RUT_LITE }); renderer.setPixelRatio(window.RUT_LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H, false);   // v204: Lite mode keeps the 3D pack scenes, at lighter settings
+    const renderer = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: !window.RUT_LITE }); renderer.setPixelRatio(window.RUT_DPR()); renderer.setSize(W, H, false);   // v204: Lite mode keeps the 3D pack scenes, at lighter settings
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, W / H, 0.1, 100); cam.position.set(0, 1.2, 8.5); cam.lookAt(0, 0.6, 0);
     const P = fsK ? { amb: 0xffd6f4, key: 0xffffff, rim: 0xb04cff, metal: 0xffd9f6, emis: 0x5a0a52, ring: 0xff7ad9, spark: 0xffc2ee } : gold ? { amb: 0xffe6a8, key: 0xffd27a, rim: 0xff9a2a, metal: 0xf4c542, emis: 0x6b4300, ring: 0xffd34a, spark: 0xffdf8a } : cl ? { amb: 0xbfd2ff, key: 0xdbe7ff, rim: 0x3a64ff, metal: 0xe3ebff, emis: 0x0a1c5a, ring: 0x9fc0ff, spark: 0xcfe0ff } : { amb: 0xbfc8ff, key: 0xffffff, rim: 0x7a8cff, metal: 0x9fb4ff, emis: 0x1a2a6a, ring: 0xaab8ff, spark: 0xdfe6ff };
     scene.add(new T.AmbientLight(P.amb, 0.5));
@@ -4035,7 +4038,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
       else if (k === 'pitch') App.pitch = v;
       else if (k === 'camera') { SET.camera = v; App.camMode = v; }
       else if (k === 'netq') { SET.netq = v; }
-      else if (k === 'perf') { SET.perf = v; try { localStorage.setItem(SETKEY, JSON.stringify(SET)); } catch (e) { /* ignore */ } location.reload(); return; }
+      else if (k === 'perf' || k === 'res') { SET[k] = v; try { localStorage.setItem(SETKEY, JSON.stringify(SET)); } catch (e) { /* ignore */ } location.reload(); return; }
       else if (k === 'net') { SET.net = v; try { RUT.Auth.cloud._db = undefined; if (v === 'online') RUT.Auth.cloud.schedule(); } catch (e) { /* ignore */ } toast(v === 'offline' ? 'Offline mode: progress stays on this device until you reconnect.' : 'Online mode is on. Cloud sync started.', 'good'); }
       else if (k === 'gfx') { try { localStorage.setItem('rut_gfx', v); } catch (e) { /* ignore */ } SET.gfx = v; }
       else SET[k] = v;
