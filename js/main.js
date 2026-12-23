@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [461, '23 Dec 2026', ['<b>You are more in control.</b> Players do half as much by themselves: Gametraits and Trickster+ dribbles start on their own half as often. When a pass is on its way and you steer, the receiver follows you and only runs to the ball by himself for the last 8 metres.']],
     [460, '23 Dec 2026', ['<b>Slower game.</b> Matches run almost 30% slower, online too, so you can see what is happening.', '<b>Bigger pitches.</b> Every pitch has 50% more grass: 7v7, 5v5, duels and training.']],
     [459, '23 Dec 2026', ['<b>No card limit any more.</b> Play with as many Team of the Year, Icon or other special cards as you like. The 5M fee is gone.', '<b>Special packs are harder.</b> Special cards are much rarer in every pack that is not guaranteed, and the highest rated ones are rarer in the guaranteed packs too. The chances on each pack are the real ones.', '<b>New card pictures.</b> Realistic, smaller heads and slightly fuller bodies on every card. Haaland has a blond buzz cut, Bellingham has more hair on top and no beard.']],
     [458, '23 Dec 2026', ['<b>Icons and Heroes.</b> 137 Icons and 97 Heroes with their FC 26 / FC 27 ratings, from Pelé and Maradona (95) to the Heroes (85 to 89). Every one has his own look, card and film, 1 or 2 PlayStyles+ and one Gametrait+.', 'Icon Guaranteed Pack: 1M for one Icon. Icon Pack: 550,000, not guaranteed. Hero packs: 700,000 and 400,000. Icons and Heroes always have full chemistry.', '<b>Better heads.</b> Every player has his own head shape, hairline and jawline. Hair, eyes and beards are redrawn in game and on all cards. Haaland has his long hair again, and Messi, Mbappé and Dembélé are redone.']],
@@ -2532,7 +2533,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 24 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 25 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer

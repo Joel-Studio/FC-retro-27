@@ -2301,7 +2301,7 @@ window.RUT = window.RUT || {};
 
   P.humanThink = function (p, dt, c) {
     const inp = c.input, pad = c.pad || c.touch, b = this.ball;
-    if (p.autoUntil > this.t || (!b.owner && !b.shot && b.passTo && b.passTo.p === p && this.phase === 'play')) {   // after a pass / heavy touch the AI runs the player to the ball before you get him back (v166: for as long as the pass is still his)
+    if (!(this.hx >= 25 && (inp.left || inp.right || inp.up || inp.down || pad && len(pad.x || 0, pad.y || 0) > 0.35) && dist(p, b) > 8) && (p.autoUntil > this.t || (!b.owner && !b.shot && b.passTo && b.passTo.p === p && this.phase === 'play'))) {      // v461: steer and he is yours; he only helps himself for the last 8 metres   // after a pass / heavy touch the AI runs the player to the ball before you get him back (v166: for as long as the pass is still his)
       if (b.owner || p.cool.stun > 0 || p.cool.slide > 0) p.autoUntil = 0;
       else { this.aiThink(p, dt); c.queued = null; return; }
     }
@@ -3622,7 +3622,7 @@ window.RUT = window.RUT || {};
   /** Trickster+: a man runs straight at him: one time in three he beats him by himself. Rolled once for each man who comes. */
   P.trickTick = function () {
     const p = this.ball.owner; if (!p || p.isGK || this.phase !== 'play' || this.sp || this.penaltyKick || this.tk % 3 || !this.trick(p) || p.skill || p.cool.skillcd > 0 || p.cool.stun > 0 || p._sw || p._pl || p._cut || this.lkC && this.lkC[p.team]) return; const c = this.ctlOf(p); if (c && (c.strike || c.hold)) return;
-    for (const q of this.players) { if (q.team === p.team || q.isGK || q.cool.stun > 0 || q.cool.fooled > 0) continue; const ax = q.x - p.x, ay = q.y - p.y, d = len(ax, ay); if (d > 4 || d < 1 || ax * p.fx + ay * p.fy < 0.64 * d) continue; const cl = ((p.vx - q.vx) * ax + (p.vy - q.vy) * ay) / d; if (cl < 1.6 || p._tO === q && this.t - p._tT < 2.5) continue; p._tO = q; p._tT = this.t; if (this.rng() < 1 / 3) this.smartDribble(p, p.fx, p.fy, true); return; }
+    for (const q of this.players) { if (q.team === p.team || q.isGK || q.cool.stun > 0 || q.cool.fooled > 0) continue; const ax = q.x - p.x, ay = q.y - p.y, d = len(ax, ay); if (d > 4 || d < 1 || ax * p.fx + ay * p.fy < 0.64 * d) continue; const cl = ((p.vx - q.vx) * ax + (p.vy - q.vy) * ay) / d; if (cl < 1.6 || p._tO === q && this.t - p._tT < 2.5) continue; p._tO = q; p._tT = this.t; if (this.rng() < (this.hx >= 25 ? 1 / 6 : 1 / 3)) this.smartDribble(p, p.fx, p.fy, true); return; }
   };
   P.skill = function (p, kind, dx, dy, own9) {
     if (this.hx >= 21 && !own9 && this.trick(p) && !(this.sp && this.sp.taker === p)) return this.smartDribble(p, len(dx, dy) > 0.2 ? dx / len(dx, dy) : p.fx, len(dx, dy) > 0.2 ? dy / len(dx, dy) : p.fy);      // v451: with Trickster+ every dribble button (and the computer's own idea) becomes the best move for this moment
@@ -4085,7 +4085,7 @@ window.RUT = window.RUT || {};
     if (this.rng() > 0.22 * Math.pow(1 - c, 2)) return;
     const b = this.ball, k = sp + 2.5 + this.rng() * 2;
     b.owner = null; b.last = p; b.vx = p.fx * k; b.vy = p.fy * k; b.vz = 0; b.noPick = p; b.noPickT = 0.28; b.passTo = null;
-    if (this.ctlOf(p)) { p.cool.rush = 1.5; p.autoUntil = this.t + 1.6; }                  // the AI sprints him onto the ball before you get him back
+    if (this.ctlOf(p)) { p.cool.rush = 1.5; p.autoUntil = this.t + (this.hx >= 25 ? 0.8 : 1.6); }                  // the AI sprints him onto the ball before you get him back
     p.cool.trap = 0.4;
     this.fx({ type: 'text', x: p.x, y: p.y - 2, text: 'HEAVY TOUCH', color: '#ffd0a0', life: 0.6 });
   };
@@ -7298,7 +7298,8 @@ void main(){
     const q = dist(T, b); if (left < 0.45) { const k = 0.1; b.vx += ((T.x + T.vx * 0.12 - b.x) * 3.4 + T.vx - b.vx) * k; b.vy += ((T.y + T.vy * 0.12 - b.y) * 3.4 + T.vy - b.vy) * k; } if (q < 1.5 && b.z < 1.5 || left < -0.35 && q < 2.4 && b.z < 2) { b.sure = false; b._str = null; const vx = T.vx, vy = T.vy; this.giveBall(T); T.vx = vx; T.vy = vy; T._burst = this.t + 0.6; T._burstK = 1.04; T._smGo = { x: T.x + S.ux * 6, y: T.y + S.uy * 6, until: this.t + 0.3, K: Math.max(0.8, len(vx, vy) / vm) }; }
   };
     /** cooldown gate: true when the trait may fire now, and starts its cooldown */
-  P.gtGo = function (p, k, cd) { const c = p._gtc || (p._gtc = {}); if ((c[k] || 0) > this.t) return false; if (gtLv(p, k) === 3 && this.hx >= 18) { c[k] = this.t + cd * 2.4; return true; }      // v446: gold never rolls the dice: the caller only asks when the moment is perfect
+  P.gtGo = function (p, k, cd) { const c = p._gtc || (p._gtc = {}); if ((c[k] || 0) > this.t) return false; if (this.hx >= 25 && this.rng() < 0.5) { c[k] = this.t + cd * 2.4; return false; }      // v461 (JODIO): players do half as much by themselves
+    if (gtLv(p, k) === 3 && this.hx >= 18) { c[k] = this.t + cd * 2.4; return true; }      // v446: gold never rolls the dice: the caller only asks when the moment is perfect
        if (this.hx >= 7 && !this.gtRoll(p, k)) { c[k] = this.t + 3.5; return false; } c[k] = this.t + cd / (gtLv(p, k) > 1 ? 0.3 : 0.2);   // v289 (JODIO): Gametraits fire half as often;   // v278 (JODIO): Gametrait+ 30% stronger, comes round 30% sooner
        return true; };
   /** v446: a run that also holds while a man has the ball (before, p._go was only followed when the ball was loose, so these runs never happened) */
