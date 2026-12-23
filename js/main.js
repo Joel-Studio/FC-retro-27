@@ -1821,7 +1821,7 @@ bringClub(t); }, true);
     const fx = U.opp.map((ci, k) => `<div class="row between lg-fx"><span>MD ${k + 1} · <b>${esc(U.clubs[ci].name)}</b> <span class="dim" style="font-size:7px">${Math.round(U.clubs[ci].ovr * 10) / 10} OVR</span></span><span>${U.res[k] ? `<span class="${U.res[k][0] > U.res[k][1] ? 'good' : U.res[k][0] < U.res[k][1] ? 'bad' : 'gold'}">${U.res[k][0]}-${U.res[k][1]}</span>` : k === U.md && U.stage === 'lp' ? '<span class="gold">NEXT</span>' : '-'}</span></div>`).join('');
     const ko = U.ko ? ['po', 'r16', 'qf', 'sf', 'f'].filter(r => U.ko.rounds[r]).map(r => `<div class="mt"><b class="gold" style="font-size:8px">${fmtS(r)}</b>${U.ko.rounds[r].map(([a, b], k) => { const nm = id => (id === -1 ? D().clubName : id == null ? '?' : U.clubs[id].name), w = U.ko.win && U.ko.win[r] ? U.ko.win[r][k] : undefined;
         return `<div class="row between" style="font-size:8px;margin:2px 0;${a === -1 || b === -1 ? 'color:var(--gold,#ffd24a)' : ''}"><span class="${w === a ? 'good' : ''}">${esc(nm(a))}</span><span class="dim">v</span><span class="${w === b ? 'good' : ''}" style="text-align:right">${esc(nm(b))}</span></div>`; }).join('')}</div>`).join('') : '';
-    const status = U.won ? `<p class="good">Champions of Europe! +${fmt(K.stage.win)} coins.</p>` : U.out ? `<p class="bad">Knocked out${U.ko && U.ko.rank > 24 ? ` (${ord(U.ko.rank)} in the league phase)` : ''}.</p>` : '';
+    const status = U.won ? `<p class="good">Champions of Europe! +${fmt(K.stage.win)} coins.</p><button class="btn y" data-act="ucl-show">Watch the trophy lift again</button>` : U.out ? `<p class="bad">Knocked out${U.ko && U.ko.rank > 24 ? ` (${ord(U.ko.rank)} in the league phase)` : ''}.</p>` : '';
     const play = nx ? `<div class="mt"><p style="font-size:9px"><b>Next: ${fmtS(nx.stage)}${nx.stage === 'lp' ? ' matchday ' + (nx.md + 1) + '/8' : ''}</b> v <b>${esc(nx.club.name)}</b> <span class="dim">${Math.round(nx.club.ovr * 10) / 10} OVR</span></p>
       <p class="dim" style="font-size:8px">No daily limit: play as many matches as you like.</p>
       <button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>Play</button> <button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button> <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your XI needs 11 players.</p>'}</div>` : '';
@@ -1871,11 +1871,16 @@ bringClub(t); }, true);
         <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(T5_GOAL_FEE)}. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
       <div class="grid cols-2 mt">${lastHTML}${newsHTML}</div>`;
   }
+  function uclTrophy(x, done) {
+    const cs = State.matchCards(), kit = App.uclKit || (DB.kitFor(clubOfCards(cs))).slice(); RUT.Trophy.show(Object.assign({ name: D().clubName, cards: cs, kit, club: clubOfCards(cs), coins: T5().ucl.UCL.stage.win, title: 'CHAMPIONS OF EUROPE', sub: 'CHAMPIONS LEAGUE' }, x || {}), done);
+  }
   function uclMatch(mode) {
     const C = T5().ucl, nx = C.next(); if (!nx) return;
     if (!C.begin()) return;
     const st = D(), home = { name: st.clubName, short: 'RFC', cards: State.matchCards() }, away = C.opponent(nx.i), styles = [myTac(), withShape(nx.club.tac)];
-    const done = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r), nx.stage) / EARN, after: r => {
+    // v435 (JODIO): the final is won: the trophy lift first, then the result
+    const done = res => { paid(res); if (nx.stage === 'f' && res.won && RUT.Trophy) uclTrophy({ score: res.score.join(' - ') + (res.pens ? ' (' + res.pens.join('-') + ' pens)' : ''), opp: away.name }); };      // paid first, so closing the page cannot lose the coins; the ceremony plays on top
+    const paid = res => finishMatch(res, away, { mult: 1, q: { mode: 'ucl' }, coins: r => C.payout(...penScore(r), nx.stage) / EARN, after: r => {
       rivLearn(r);
       const o = C.record(...(nx.ko ? r.score : penScore(r)), r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
       if (o.champion) return `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>`;
@@ -2010,6 +2015,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [435, '22 Dec 2026', ['<b>Win the Champions League and lift the trophy:</b> a full 3D ceremony with your own team, your captain, confetti, flames and fireworks.', '<b>Aim the long ball:</b> hold LONG BALL and move the landing spot with W A S D, the joystick or the cursor, then let go. A quick tap still finds the marked player.']],
     [434, '22 Dec 2026', ['<b>Champions League:</b> win the trophy for 20,000,000 coins. Every round is longer, pays more (1M to 3M a win) and has a stronger, smarter opponent.', '<b>Champions finals:</b> longer matches, 1,000,000 coins a win and up to 8,000,000 at the end.', '<b>Passes:</b> the player your pass will go to is always marked, and the ball goes to him. Fewer passes are cut out.', '<b>Twice the luck in every pack.</b> The new odds are on the packs.', '<b>Penalties:</b> your keeper now dives to the side you pick.']],
     [433, '22 Dec 2026', ['<b>Free PFTY pack every 30 minutes, even when you are not playing.</b> The clock keeps running with the game closed. Come back within a day and every pack is waiting (up to 48 at a time).']],
     [432, '22 Dec 2026', ['<b>Free kicks on phones, step by step:</b> you have 5 seconds to aim, then you choose where your player stands, then you hold SHOOT.', '<b>Position matters:</b> one side bends the ball in, the other side bends it out, and straight behind the ball is a knuckleball.']],
@@ -2412,7 +2418,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 13 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 14 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -4042,6 +4048,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     't5-play': el => top5Match(+el.dataset.i, +el.dataset.leg, el.dataset.mode),
     't5-next': () => { const o = T5().advance(); if (o) toast(`${T5().LGS[o.lg].name}: ${ord(o.rank)} place, +${fmt(o.reward.coins)} coins${Object.keys(o.reward.packs).length ? ' + ' + RUT.Quests.packText(o.reward.packs) : ''}`, 'good'); updateHeader(); render(); },
     't5-tab': el => { App.t5tab = el.dataset.t; render(); },
+    'ucl-show': () => { if (State.matchCards().filter(Boolean).length < 11) { toast('Your XI needs 11 players.', 'bad'); return; } uclTrophy({ coins: 0 }); },
     'ucl-start': () => { T5().ucl.start(); State.save(); render(); },
     'ucl-quit': async () => { if (!(await askYes('Leave this Champions League season? Your progress in it is lost.', 'Leave', true))) return; T5().ucl.quit(); render(); },
     'ucl-play': el => uclMatch(el.dataset.mode),

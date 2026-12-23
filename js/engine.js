@@ -1020,6 +1020,7 @@ window.RUT = window.RUT || {};
       const hv = len(target.vx, target.vy), runs = hv > 2.5 && ((target.vx * dir) > 2.5 || (target.run && target.run.until > this.t));
       if (runs) { const lead = 3 + 2 * (o.power != null ? o.power : nrm(s.vision)) + (p.pf['Long Ball Pass'] || 0); tx += target.vx / hv * lead; ty += target.vy / hv * lead; }
     }
+    if (o.at) { tx = o.at.x; ty = o.at.y; }      // v435: exactly where the player put the marker
     if (through) {
       // v92: a through ball always ends up 1 to 3 m in front of the runner (the power bar picks the 1-3 m), whoever plays it. It is aimed with the real roll of the ball
       // (friction slows it, so the runner has moved on by the time it arrives), always has the pace to get there, and carries no aim error.
@@ -1069,7 +1070,7 @@ window.RUT = window.RUT || {};
     const wideX = this.hx >= 9 && Math.abs(p.y - PH2) > 12 && Math.abs((dir > 0 ? PITCH_W : 0) - p.x) < PITCH_W * 0.36;      // v426: a cross
     const lofted = !through && (o.lob || (o.power == null && (dd > 28 || (dd > 12 && this.laneBlocked(p, { x: tx, y: ty }) > 0))));
     let vz = 0;
-    const boxCross = lofted && !p.isGK && dd > 14 && this.inBox({ x: tx, y: ty }, 1 - p.team);
+    const boxCross = !(o.at && !this.players.some(q => q.team === p.team && q !== p && dist(q, o.at) < 5)) && lofted && !p.isGK && dd > 14 && this.inBox({ x: tx, y: ty }, 1 - p.team);
     const whip = (p.pf['Whipped Pass'] || (boxCross && target && (target.card.position === 'ST' || target.card.position === 'CF' || target.slot >= 8) ? 0.9 : 0)) && lofted && (crossing || boxCross || Math.abs(p.y - PH2) > 14) || (wideX && boxCross ? 0.8 : 0);          // v105: a curled cross with added pace
     if (boxCross) {                                                                // v92: a long ball to a man in the box is a high cross that arrives at head height
       const T = clamp(0.8 + dd / 20, 1.3, 2.9) * (whip ? 0.9 : 1), dg = this.ballM.drag;
@@ -2158,6 +2159,10 @@ window.RUT = window.RUT || {};
     const fit = Math.min(r.width / cv.width, r.height / cv.height), ox = (r.width - cv.width * fit) / 2, oy = (r.height - cv.height * fit) * (innerWidth < innerHeight ? 0 : 0.5);      // upright phones draw the picture at the top
     return { x: (cx - r.left - ox) / fit * (VIEW_W / cv.width), y: (cy - r.top - oy) / fit * (VIEW_H / cv.height) };
   };
+  /** v435: the team-mate who gets to a spot first, for a long ball played there. */
+  P.lobMan = function (p, q) {
+    let best = null, bt = 1e9; this.players.forEach(o => { if (o.team !== p.team || o === p || o.isGK) return; const t = len(o.x + o.vx * 0.6 - q.x, o.y + o.vy * 0.6 - q.y) / (o.sprintMax || 8); if (t < bt) { bt = t; best = o; } }); return best;
+  };
   /** The mouse: hold left = SHOOT, hold right = PASS, wheel button = THROUGH BALL, all towards the cursor. At free kicks, corners and penalties moving it moves the target. ('aim' = a finger on the goal, only aims.) */
   P.mouse = function (type, cx, cy, who, btn) {
     const pt = this.screenToPitch(cx, cy); if (!pt) return;
@@ -2186,6 +2191,7 @@ window.RUT = window.RUT || {};
   P.mousePad = function (c) {
     const M = c && c.mouseP, p = c && c.controlled, b = this.ball, pr = this.proj; if (!M || !pr || !c.mouseK || !p) return null; const I = this.net ? this.net.cur : c.input; if (I.up || I.down || I.left || I.right) { if (!c.mBtn) c.mouseK = false; return null; }
     const S = this.spMode(p, c);
+    if (!S && c.hold === 'lob' && c.lob && b.owner === p) { if (performance.now() - (c.mouseOn || 0) > 6000) return null; const q = this.underCursor(M, (x, y) => pr(x, y, 0), c.lob.x, c.lob.y), ex = q[0] - c.lob.x, ey = q[1] - c.lob.y, l = len(ex, ey), v = Math.min(1, l / (LOB_V * 0.07)); return l < 0.4 ? { x: 0, y: 0, sprint: false, m: 1 } : { x: ex / l * v, y: ey / l * v, sprint: false, m: 1 }; }      // v435: the landing spot follows the cursor
     if (S) { let wa, wh; if (S.lng) { const w = c.lngW || this.lngAt(M, S); wa = w[0]; wh = w[1]; }
       else if (S.corner) { const q = this.underCursor(M, (x, y) => pr(x, y, 0), S.cx, S.cy); wa = (q[1] - S.cy) / 12; wh = 0.55 + (q[0] - S.cx) / (9 * S.dir); }
       else { const q = this.underCursor(M, (y, z) => pr(S.gx, y, z), PH2, 1.2), H = GOAL_HALF - (S.pen ? 0.35 : 0.55); wa = (q[0] - PH2) / H; wh = (q[1] - (S.pen ? 0.25 : 0.35)) / 2.75; }
@@ -2228,6 +2234,15 @@ window.RUT = window.RUT || {};
     else if (L > 0) { p.tx = dx / Math.max(1, L) * max; p.ty = dy / Math.max(1, L) * max; } else if (p.cool.follow > 0) { p.tx = p.fx * 3.4; p.ty = p.fy * 3.4; } else { p.tx = 0; p.ty = 0; }      // v420: he runs out of the shot
     if (b.owner === p && (this.penaltyKick || (this.sp && this.sp.taker === p) || p._runUp)) { p.tx = 0; p.ty = 0; p.sprinting = false; p.vx = 0; p.vy = 0; }   // v188: the taker of a penalty, free kick or corner stays put (A / D only aim)
 
+    // v435 (JODIO): hold LONG BALL and move the landing spot yourself: W A S D, the stick or the cursor. A quick tap still finds the marked man
+    if (this.hx >= 14 && c.hold === 'lob' && b.owner === p && !spm && !this.sp && !this.penaltyKick && this.phase === 'play' && !p.isGK) {
+      c.lobT = (c.lobT || 0) + dt;
+      if (!c.lob) { const o = c.tgt && c.tgt.o, d = o ? clamp(dist(p, o), 14, 75) : 32, a = o ? Math.atan2(o.y + o.vy * 0.9 - p.y, o.x + o.vx * 0.9 - p.x) : Math.atan2(p.fy, p.fx); c.lob = { x: clamp(p.x + Math.cos(a) * d, 2, PITCH_W - 2), y: clamp(p.y + Math.sin(a) * d, 2, PITCH_H - 2), mv: 0 }; }
+      const q = c.lob, l = len(dx, dy); if (l > 0.05) { const k = Math.min(1, l) / l, v = LOB_V * (pad && (pad.x || pad.y) ? 1 : Math.min(1, 0.45 + c.lobT * 0.9)); q.x += dx * k * v * dt; q.y += dy * k * v * dt; q.mv = 1; }
+      { const rx = q.x - p.x, ry = q.y - p.y, r = len(rx, ry) || 1, R = clamp(r, 9, 78) / r; q.x = clamp(p.x + rx * R, 1.5, PITCH_W - 1.5); q.y = clamp(p.y + ry * R, 1.5, PITCH_H - 1.5); }
+      const gx9 = q.x - p.x, gy9 = q.y - p.y, g9 = len(gx9, gy9) || 1; if (c.lobT > 0.16) { p.fx = gx9 / g9; p.fy = gy9 / g9; } dx = dy = 0;      // the stick is busy with the target: he keeps rolling the way he was going
+      if (c.lobGo == null) c.lobGo = [p.vx, p.vy]; dx = 0; dy = 0;
+    } else if (c.hold !== 'lob' && !(c.queued === 'lob')) { c.lob = null; c.lobT = 0; c.lobGo = null; }
     // power bars fill while the button is held on the ball (shots fill a little slower than passes)
     if (c.hold) {
       if (b.owner !== p) c.hold = null;
@@ -2256,20 +2271,20 @@ window.RUT = window.RUT || {};
       }
     }
     if (c.grace > 0) c.grace -= dt;
-    if (p._sw) { const w = p._sw; if (b.owner !== p || w.got !== b.gotT || p.cool.stun > 0 || p.cool.slide > 0) p._sw = null; else { p.tx *= 0.9; p.ty *= 0.9; if (this.t >= w.at - 1e-6) { this.pass(p, w.o, w.act === 'through', { power: w.power, lob: w.act === 'lob' }); p._sw = null; } c.queued = null; return; } }
+    if (p._sw) { const w = p._sw; if (b.owner !== p || w.got !== b.gotT || p.cool.stun > 0 || p.cool.slide > 0) p._sw = null; else { p.tx *= 0.9; p.ty *= 0.9; if (this.t >= w.at - 1e-6) { this.pass(p, w.o, w.act === 'through', { power: w.power, lob: w.act === 'lob', at: w.spot }); p._sw = null; } c.queued = null; return; } }
     // one-shot actions are queued by the keyboard / pad handlers
-    const act = c.queued; c.queued = null;
+    const act = c.queued; c.queued = null; const spot = act === 'lob' && c.lob && (c.lob.mv || c.lobT > 0.3) ? { x: c.lob.x, y: c.lob.y } : null; if (act) { c.lob = null; c.lobT = 0; c.lobGo = null; }
     // v434 (JODIO): the man the pass will go to is marked all the time, and the ball goes to the man who is marked
     if (this.hx >= 13) { if (b.owner !== p || spm || this.penaltyKick || c.hold === 'shoot') { if (!act) c.tgt = null; }
-      else if (!act) { const k = c.hold && c.hold !== 'shoot' ? c.hold : 'pass'; c.tgt = { k, o: this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, k === 'through', c.hold ? c.charge : 0.12, k === 'lob') }; } }
+      else if (!act) { const k = c.hold && c.hold !== 'shoot' ? c.hold : 'pass'; c.tgt = { k, o: k === 'lob' && c.lob && (c.lob.mv || c.lobT > 0.3) ? this.lobMan(p, c.lob) : this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, k === 'through', c.hold ? c.charge : 0.12, k === 'lob') }; } }
     const marked = a => this.hx >= 13 && c.tgt && c.tgt.k === a && c.tgt.o ? c.tgt.o : null;
     if (!act || p.cool.slide > 0) return;
     const hasBall = b.owner === p, power = c.power;
     if (SKILL_KEYS[act]) { if (hasBall) this.skill(p, act, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy); return; }
     if (hasBall) {
       if (this.hx >= 7 && !spm && !this.sp && !this.penaltyKick && this.phase === 'play' && !p._runUp && (act === 'pass' || act === 'through' || act === 'lob')) {      // v421: the leg swings first (about an eighth of a second), so the ball leaves when the boot meets it and he has turned to his man
-        const t = marked(act) || this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
-        if (t) p._sw = { o: t, act, power, t0: this.t, at: this.t + (b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0 : this.t - (b.gotT == null ? -9 : b.gotT) < 0.3 ? 0.07 : act === 'lob' ? 0.15 : 0.13), got: b.gotT, foot: this.strikeFoot(p, t.x - p.x, t.y - p.y) };
+        const t = spot ? this.lobMan(p, spot) : marked(act) || this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
+        if (t) p._sw = { spot, o: t, act, power, t0: this.t, at: this.t + (b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45 ? 0 : this.t - (b.gotT == null ? -9 : b.gotT) < 0.3 ? 0.07 : act === 'lob' ? 0.15 : 0.13), got: b.gotT, foot: this.strikeFoot(p, t.x - p.x, t.y - p.y) };
       } else if (act === 'pass' || act === 'through' || act === 'lob') {
         const t = marked(act) || this.pickTarget(p, L > 0 ? dx / L : p.fx, L > 0 ? dy / L : p.fy, act === 'through', power, act === 'lob');
         if (t) this.pass(p, t, act === 'through', { power, lob: act === 'lob' });
@@ -6022,6 +6037,12 @@ void main(){
         if (off && s.x > -900) {      // off the picture: an arrow at the edge points at him
           const X = clamp(s.x, 16, VIEW_W - 16), Y = clamp(s.y, 34, VIEW_H - 40), a = Math.atan2(s.y - Y, s.x - X); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-3, -5.5); ctx.lineTo(-3, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); this.fcText(ctx, q.card.name.split(' ').pop().toUpperCase().slice(0, 10), clamp(X, 34, VIEW_W - 34), Y - 9, `rgb(${col})`, 'center', 7, 800);
         } else if (s.x > -900) { ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(s.x - 4, s.y - 5); ctx.lineTo(s.x + 4, s.y - 5); ctx.lineTo(s.x, s.y); ctx.closePath(); ctx.fill(); ctx.stroke(); } } }
+    { const c = this.net ? this.ctls[this.net.me] : this.ctls[this.human], q = c && c.hold === 'lob' && c.lob, p = c && c.controlled; if (q && p && b.owner === p && this.phase === 'play' && (q.mv || c.lobT > 0.16)) {      // v435: where the long ball comes down
+        const D9 = len(q.x - b.x, q.y - b.y), hz = 2 + D9 * 0.12, T9 = performance.now() / 1000; ctx.save(); ctx.lineCap = 'round';
+        const P9 = []; for (let i = 0; i <= 34; i++) { const u = i / 34; P9.push(proj(b.x + (q.x - b.x) * u, b.y + (q.y - b.y) * u, 0.2 + Math.sin(u * Math.PI) * hz)); }
+        for (let i = 1; i < P9.length; i++) { if (P9[i].x < -900 || P9[i - 1].x < -900) continue; const w = (i / 34 * 3 - T9 * 1.6) % 1, on = (w + 1) % 1 < 0.62; if (!on) continue; ctx.strokeStyle = `rgba(255,190,80,${0.35 + 0.6 * i / 34})`; ctx.lineWidth = 1 + 1.4 * i / 34; ctx.beginPath(); ctx.moveTo(P9[i - 1].x, P9[i - 1].y); ctx.lineTo(P9[i].x, P9[i].y); ctx.stroke(); }
+        ring(q.x, q.y, 2.3, 'rgba(0,0,0,.45)', 3.4); ring(q.x, q.y, 2.3, '#ffb347', 1.9); ring(q.x, q.y, 2.3 * (1 - (T9 * 1.3) % 1), 'rgba(255,228,150,.9)', 1.1); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + T9, A = proj(q.x + Math.cos(a) * 1.7, q.y + Math.sin(a) * 1.7, 0), B = proj(q.x + Math.cos(a) * 3, q.y + Math.sin(a) * 3, 0); ctx.strokeStyle = '#ffe4a0'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); }
+        const s9 = proj(q.x, q.y, 0); if (s9.x > -900) this.fcText(ctx, Math.round(D9) + ' M', s9.x, s9.y + 12, '#ffe4a0', 'center', 7.5, 800); ctx.restore(); } }
     // v419: a direct free kick. The target sits in the goal and moves in all directions; the line is the ball's real flight with the power you hold, and it turns red where the wall would get it
     if (!this.penaltyKick && sp && sp.kind === 'FREE KICK' && sp.taker && this.ctlOf(sp.taker) && b.owner === sp.taker && !sp.taker._runUp && this.phase === 'play' && Math.abs((this.teams[sp.taker.team].dir > 0 ? PITCH_W : 0) - b.x) < 40) {
       const p = sp.taker, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, c = this.ctlOf(p) || {}, aim = c.spAim || 0, kn = !!c.spKnuckle, out = (c.spCurve || 1) < 0, S = p.card.sub, pw = c.hold === 'shoot' ? c.charge || 0 : 0.62;
@@ -6332,6 +6353,7 @@ void main(){
   // Both machines build the same match (same seed, same two squads) and run the same fixed 60 Hz simulation. Only controller inputs travel:
   // what I press at tick n is played at tick n + D on both machines, so the two simulations never differ. The sim waits (and says so) when
   // the other side's inputs for the tick haven't arrived yet. Every second both sides compare a hash of the state to spot a desync.
+  const LOB_V = 46;      // v435: metres a second the landing spot of a long ball moves
   const NET_ACTS = ['pass', 'shoot', 'through', 'lob', 'roll', 'step', 'feint', 'knock', 'sig'], NET_ACT_ID = {}; NET_ACTS.forEach((a, i) => { NET_ACT_ID[a] = i; });
   /** net = { me: 0|1, send(msg) }. D = input delay in ticks (8 = 133 ms). */
   P.netSetup = function (net) {
