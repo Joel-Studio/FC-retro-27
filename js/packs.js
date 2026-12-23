@@ -103,7 +103,7 @@ window.RUT = window.RUT || {};
   /** v409: which PFTY pick (1-based) a pack gives: higher overalls are rarer; `pool` 'featured' keeps to the 13 Featured cards. */
   function pftyPick(r, cfg) {
     const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
-    const w = P.map((p, i) => (!ids[i] || (cfg.pool === 'featured' && p.set !== 'featured')) ? 0 : (1 / (1 + Math.pow(Math.max(0, p.rating - 89), 2) * 0.35)) * (cfg.featuredBoost && p.set === 'featured' ? cfg.featuredBoost : 1));
+    const w = P.map((p, i) => (!ids[i] || (cfg.pool === 'featured' && p.set !== 'featured')) ? 0 : (1 / (1 + Math.pow(Math.max(0, p.rating - 89), 2) * 0.6)) * (cfg.featuredBoost && p.set === 'featured' ? cfg.featuredBoost : 1));
     let x = r() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < w.length; i++) { if (w[i] && (x -= w[i]) <= 0) return i + 1; }
     return w.findIndex(v => v > 0) + 1;
@@ -126,7 +126,7 @@ window.RUT = window.RUT || {};
   // v434 (JODIO): twice the luck in every pack. The best band (and 86-87 in the ordinary gold packs) and every promo chance count double, up to 100%; the odds on the pack are worked out again.
   const LUCK = 2;
   Object.values(PACKS).forEach(p => {
-    if (p.tier === 'bdor' || p.lucky434) return; p.lucky434 = true;
+    if (p.tier === 'bdor' || p.lucky434 || p.pfty || p.team) return; p.lucky434 = true;
     if (p.bands.length === 1) { const [a, b, w] = p.bands[0]; p.bands = [[a, b, w], [Math.ceil((a + b) / 2), b, w]]; }      // one band only: its better half is twice as likely
     else {
       const tot = p.bands.reduce((a, b) => a + b[2], 0), low = p.bands[0][0], best = p.bands[p.bands.length - 1][0], good = b => b[0] === best || low < 83 && b[0] >= 86, g = p.bands.filter(good).reduce((a, b) => a + b[2], 0) / tot, to = Math.min(0.9, g * LUCK);
@@ -139,6 +139,11 @@ window.RUT = window.RUT || {};
     if (p.odds) p.odds = p.odds.map(t => t.replace(/^(8[78])\+ player: (?:about )?(?!100)[\d.]+%( a slot)?$/, (m, n) => `${n}+ player: about ${from(+n)}% a slot`)
       .replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card|PFTY card|TOTY card): [\d.]+%/, (m, n) => { const v = /^TOTY/.test(n) ? p.team.chance : /^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : /^Fut/.test(n) ? p.fstarChance : p.pfty.chance; return n + ': ' + pc(v); }));
   });
+
+  // v459 (JODIO: make the special packs hard): no double luck in the packs of special cards, and these are the real chances of a special card. Guaranteed packs keep their promise.
+  const HARD = { pftyh: 0.05, pftya: 0.02, pftyw: 0.04, pftyc: 0.06, pftyv: 0.1, pftyn: 0.18, tyafc: 0.025, typsg: 0.025, tylg: 0.03, potl: 0.02, iconp: 0.05, herop: 0.07 };
+  Object.keys(HARD).forEach(id => { const p = PACKS[id], q = p && (p.pfty || p.team); if (!q) return; q.chance = HARD[id]; if (p.odds) p.odds = p.odds.map((t, i) => i ? t : t.replace(/: [\d.]+%/, ': ' + Math.round(HARD[id] * 1000) / 10 + '%')); });
+  ['clChance', 'nlstarChance', 'nlpofmChance', 'fstarChance'].forEach(k => Object.values(PACKS).forEach(p => { if (!p[k] || p[k] >= 1 || p.tier === 'bdor') return; p[k] = Math.round(p[k] * 500) / 1000; const L = { clChance: 'CL promo card', nlstarChance: 'Nations League Star(?: card)?', nlpofmChance: 'NLPOFM card', fstarChance: 'Future Star card' }[k]; if (p.odds) p.odds = p.odds.map(t => t.replace(new RegExp('^(' + L + '): [\\d.]+%'), (m, n) => n + ': ' + Math.round(p[k] * 1000) / 10 + '%')); }));
 
   function pickBand(bands, r) {
     const total = bands.reduce((a, b) => a + b[2], 0);
@@ -264,7 +269,7 @@ window.RUT = window.RUT || {};
     let pfIdx = -1, pfN = 0;   // v409 (JODIO): a Players of the Year card takes the place of the weakest pull
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
     let tyIdx = -1, tyN = 0; const tyP = def.team && (def.team.promos ? def.team.promos[Math.floor(r() * def.team.promos.length)] : def.team.promo); if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
-      const T = RUT.TEAM_PROMO[tyP].picks, lg = RUT.TEAM_PROMO[tyP].league, w = RUT.TEAM_PROMO[tyP].legend ? T.map(p => 1 / Math.pow(1.45, Math.max(0, p.rating - 87))) : T.map((p, i) => RUT.DB.TEAM_IDS[tyP][i] ? (p.rating >= 97 ? 0.4 : p.rating >= 96 ? 0.7 : lg && p.rating >= 95 ? 0.6 : 1.25) : 0);
+      const T = RUT.TEAM_PROMO[tyP].picks, lg = RUT.TEAM_PROMO[tyP].league, w = RUT.TEAM_PROMO[tyP].legend ? T.map(p => 1 / Math.pow(1.55, Math.max(0, p.rating - 87))) : T.map((p, i) => RUT.DB.TEAM_IDS[tyP][i] ? (p.rating >= 97 ? 0.12 : p.rating >= 96 ? 0.3 : p.rating >= 95 ? 0.6 : 1.25) : 0);
       if (def.team.xi) { const s = [0, 0]; w.forEach((v, i) => { s[i < 11 ? 0 : 1] += v; }); w.forEach((v, i) => { w[i] = i < 11 ? v / s[0] * def.team.xi : v / s[1] * (1 - def.team.xi); }); }      // v450 (JODIO): the guaranteed pack promises a TOTY card, a starting eleven card (the first 11 picks) is only a chance
       let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
       if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }

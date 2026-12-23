@@ -718,7 +718,7 @@ bringClub(t); }, true);
         <div class="row" style="margin-left:auto"><label class="dim" for="sq-form" style="font-size:11px">Formation</label> <select id="sq-form">${Engine.F7.map(k => `<option value="${k}" ${fk === k ? 'selected' : ''}>${esc(State.FORMS[k].name)}</option>`).join('')}</select>
           <button class="btn y sm" data-act="squad-auto">Auto-build best 7</button><button class="btn sm" data-act="squad-clear">Clear</button></div></div>
       <div class="fut-main"><div class="fut-stage">${pitchHTML(slots, 'squad-slot')}<div class="fut-form">${esc(State.FORMS[fk].name)}</div></div>
-        <div class="fut-side">${(h => h ? `<h3>Special cards <span class="dim" style="font-size:10px">max ${CAP_N} of a type</span></h3>${h}` : '')(capHTML(cards))}<h3>Squad stats</h3>${['pac', 'sho', 'pas', 'dri', 'def', 'phy'].map(k => statBar(k.toUpperCase(), avg(k))).join('')}
+        <div class="fut-side"><h3>Squad stats</h3>${['pac', 'sho', 'pas', 'dri', 'def', 'phy'].map(k => statBar(k.toUpperCase(), avg(k))).join('')}
           <h3 class="mt">PlayStyles+ in XI</h3><div>${Object.keys(pss).map(p => `<span class="pill ps${/\+$/.test(p) ? '' : ' silver'}" title="${esc(PS_DESC[p] || PS_DESC[p.replace(/\+$/, '') + '+'] || '')}">${esc(PS_ICON[p] || PS_ICON[p.replace(/\+$/, '') + '+'] || '')} ${esc(p)} ×${pss[p]}</span>`).join('') || '<span class="dim">None yet</span>'}</div>
           ${lkSquad(cards)}<p class="dim" style="font-size:10px;margin-top:10px">Tap a card to swap the player. Chem: club 2/3/4, nation 2/3/5, league 2/4/5 in-position players give 1/2/3 points (max 3 each). Out-of-position players get 0.</p></div></div>
       <div class="fut-bench">${benchHTML()}</div></div>`;
@@ -786,38 +786,18 @@ bringClub(t); }, true);
       rows, act: mode + '-pick', slot: slotIdx, pos, extra: mode === 'sbc' ? c => c.position + ' · ' + fmt(c.value) : c => c.position + ' · ' + c.rating });
   }
 
-  /* v455 (JODIO): at most 3 cards of one special type in the team that plays. Team of the Year counts Arsenal and Paris together, every other type counts by itself. 5M coins lifts the limit of one type for good. */
-  const CAP_N = 3, CAP_FEE = 5000000, CAP_NAME = { toty: 'Team of the Year', potl: 'Player of the League', pfty: 'Player of the Year', tots: 'Team of the Season', bdor: "Ballon d'Or", award: 'Award winner', lpotw: 'Player of the Week', lpotm: 'Player of the Month', clpromo: 'Champions League', nlstar: 'Nations League', fstar: 'Future Star', icon: 'Icon', hero: 'Hero' };
-  const capOf = c => { if (!c) return ''; let k = c.promo || (c.award ? 'award' : c.bdorRank ? 'bdor' : ''); if (!k && c.id) { const d = DB.get(c.id); k = d && d.promo || ''; } const T = TPR[k]; return T && !T.league ? 'toty' : k; };
-  const capName = k => CAP_NAME[k] || (TPR[k] ? 'Team of the League · ' + (TPR[k].short === 'PARIS' ? 'PSG' : TPR[k].short || k) : String(k).toUpperCase());
-  const capFree = k => !!(D().capOk && D().capOk[k]);
-  function capCount(cards) { const n = {}; cards.forEach(c => { const k = capOf(c); if (k) n[k] = (n[k] || 0) + 1; }); return n; }
-  const capOver = cards => { const n = capCount(cards); return Object.keys(n).filter(k => n[k] > CAP_N && !capFree(k)).map(k => ({ k, n: n[k] })); };
-  /** Calls go() when the team may play; otherwise explains the limit and offers the 15M fee. */
-  function capCheck(cards, go) {
-    const over = capOver(cards); if (!over.length) { go(); return true; }
-    const x = over[0], can = D().coins >= CAP_FEE;
-    modal(`<h2>Too many ${esc(capName(x.k))} cards</h2><p>You have <b class="gold">${x.n}</b> of them in this team. The limit is <b>${CAP_N}</b> playing at the same time.</p>
-      <p class="dim">Take ${x.n - CAP_N} out, or pay ${fmt(CAP_FEE)} coins once and play with as many ${esc(capName(x.k))} cards as you like from now on.</p>
-      <div class="row mt"><button class="btn y" id="cap-pay" ${can ? '' : 'disabled'}>Pay ${fmt(CAP_FEE)}</button><button class="btn" id="cap-team">Change my team</button></div>${can ? '' : `<p class="bad">You need ${fmt(CAP_FEE - D().coins)} more coins.</p>`}`);
-    $('#cap-pay').onclick = () => { if (D().coins < CAP_FEE) return; State.addCoins(-CAP_FEE, 'No limit for ' + capName(x.k) + ' cards'); (D().capOk || (D().capOk = {}))[x.k] = 1; State.save(); updateHeader(); closeModal(); toast(capName(x.k) + ': no limit any more', 'good'); capCheck(cards, go); };
-    $('#cap-team').onclick = () => { closeModal(); App.view = 'squad'; render(); };
-    return false;
-  }
-  const capHTML = cards => { const n = capCount(cards), ks = Object.keys(n); return ks.length ? `<div class="cap-row">${ks.map(k => `<span class="pill ${capFree(k) ? 'good' : n[k] > CAP_N ? 'bad' : n[k] === CAP_N ? 'gold' : ''}">${esc(capName(k))} ${n[k]}${capFree(k) ? '' : '/' + CAP_N}</span>`).join(' ')}</div>` : ''; };
-
   function autoBuildSquad() {
     const st = D(), used = new Set(), slots = new Array(State.XI).fill(null);
-    const pool = st.club.map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating), cn = {}, room = p => { const k = capOf(p.c); return !k || capFree(k) || (cn[k] || 0) < CAP_N; }, took = p => { const k = capOf(p.c); if (k) cn[k] = (cn[k] || 0) + 1; };      // v455: never more than 3 of one special type
+    const pool = st.club.map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating);
     // fill exact positions first, best rating
     State.FORMATION.forEach((pos, i) => {
-      const x = pool.find(p => !used.has(p.id) && room(p) && p.c.altPositions.includes(pos));
-      if (x) { slots[i] = x.id; used.add(x.id); took(x); }
+      const x = pool.find(p => !used.has(p.id) && p.c.altPositions.includes(pos));
+      if (x) { slots[i] = x.id; used.add(x.id); }
     });
     State.FORMATION.forEach((pos, i) => {
       if (slots[i] || pos === 'GK') return;
-      const x = pool.find(p => !used.has(p.id) && room(p) && p.c.position !== 'GK');
-      if (x) { slots[i] = x.id; used.add(x.id); took(x); }
+      const x = pool.find(p => !used.has(p.id) && p.c.position !== 'GK');
+      if (x) { slots[i] = x.id; used.add(x.id); }
     });
     st.squad.slots = slots;
   }
@@ -2060,6 +2040,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [459, '23 Dec 2026', ['<b>No card limit any more.</b> Play with as many Team of the Year, Icon or other special cards as you like. The 5M fee is gone.', '<b>Special packs are harder.</b> Special cards are much rarer in every pack that is not guaranteed, and the highest rated ones are rarer in the guaranteed packs too. The chances on each pack are the real ones.', '<b>New card pictures.</b> Realistic, smaller heads and slightly fuller bodies on every card. Haaland has a blond buzz cut, Bellingham has more hair on top and no beard.']],
     [458, '23 Dec 2026', ['<b>Icons and Heroes.</b> 137 Icons and 97 Heroes with their FC 26 / FC 27 ratings, from Pelé and Maradona (95) to the Heroes (85 to 89). Every one has his own look, card and film, 1 or 2 PlayStyles+ and one Gametrait+.', 'Icon Guaranteed Pack: 1M for one Icon. Icon Pack: 550,000, not guaranteed. Hero packs: 700,000 and 400,000. Icons and Heroes always have full chemistry.', '<b>Better heads.</b> Every player has his own head shape, hairline and jawline. Hair, eyes and beards are redrawn in game and on all cards. Haaland has his long hair again, and Messi, Mbappé and Dembélé are redone.']],
     [456, '23 Dec 2026', ['<b>Walkout films.</b> A special card that comes out of a pack now gets his own film: he walks in through the dark, his country, position and club pass by, the lights go on, he shows what he is known for, his card is built and he celebrates next to it. The whole opening lasts 40 seconds or more. Every player has his own entrance, world, moves and title. Tap for the next part, SKIP to end it.', '<b>Card limit:</b> lifting the limit of 3 for one card type costs 5M.']],
     [455, '23 Dec 2026', ['<b>Champions League knockouts are two legs</b>, played back to back: leg 1 is 5v5, leg 2 is 7v7, and the goals of both count. After leg 1 you go down the tunnel: welcome to leg 2.', '<b>New match preview</b> on Champions League nights: the two stars face to face, both teams compared, and what is at stake.', '<b>Smarter, organized AI.</b> One man goes to the ball, one covers, everybody else takes his own opponent. The computer also decides by itself when to use a connection or a special moment.', '<b>3 card limit.</b> At most 3 Team of the Year cards (all clubs together) and at most 3 of every other special type can play at once. 5M coins lifts the limit of one type for good.', '<b>Goals against cost coins:</b> 75% of what a goal you score pays. A defeat costs 75% of a win.', '<b>The ball is always a real 3D ball</b>, the same size next to the players in every camera, and it goes into the net, behind the threads. The cameras that made the players big (Wide, Close, Touchline, End to end) are gone.']],
@@ -2465,7 +2446,7 @@ bringClub(t); }, true);
       e.stopPropagation(); const b = e.target.closest('[data-sp]'); if (!b) return; const k = +b.dataset.k;
       if (b.dataset.sp === 'close') { pop.remove(); m.paused = S.wasPaused; return; }
       if (b.dataset.sp === 'out') outSlot = outSlot === k ? null : k;
-      if (b.dataset.sp === 'in' && outSlot != null) { const c = S.pool[k], ov = capOver(m.players.filter(p => p.team === 0 && !p.dummy && p.slot !== outSlot).map(p => p.card).concat([c])).find(q => q.k === capOf(c)); if (ov) toast('Only ' + CAP_N + ' ' + capName(ov.k) + ' cards can play at once', 'bad'); else if (m.substitute(0, outSlot, c)) { S.pool.splice(k, 1); S.used++; toast(c.name + ' comes on', 'good'); } outSlot = null; }
+      if (b.dataset.sp === 'in' && outSlot != null) { const c = S.pool[k]; if (m.substitute(0, outSlot, c)) { S.pool.splice(k, 1); S.used++; toast(c.name + ' comes on', 'good'); } outSlot = null; }
       draw();
     });
     draw();
@@ -2506,9 +2487,6 @@ bringClub(t); }, true);
   function runMatch(o) {
     if (App.rushOnce && !o.online && !o.training && !o.duel) { App.rushOnce = false; o.rush = true; o.pitch = RUSH_PITCH; o.halfSeconds = 60; o.noIntro = true; o.tag = (o.tag ? o.tag + ' · ' : '') + 'Rush 5v5'; }   // v323: Rush buttons next to Play / Watch everywhere
     if (o.rush && !o._rushSet && !o.online && o.home && o.home.name === D().clubName) { rushSetup(o, () => { o._rushSet = true; runMatch(o); }); return; }   // v329: pick positions and movement first
-    if (!o._capOk && !o.online && !o.training && !o.duel && o.home && o.home.name === D().clubName) {      // v455: the 3 card limit
-      const hc = (o.home.cards || []).filter(Boolean), on = !o.rush ? hc : o.rushSetup ? [hc[0]].concat(o.rushSetup.map(r => r.card)) : [hc[0]].concat(hc.slice(1).sort((a, b) => b.rating - a.rating).slice(0, 4));
-      if (capOver(on).length) { capCheck(on, () => { o._capOk = true; runMatch(o); }); return; } }
     if (seven(o)) { o.n7 = true; o.pitch = Engine.PITCH7; ['home', 'away'].forEach((k, i) => { const t = o[k]; if (t && t.cards && t.cards.length > 7) o[k] = Object.assign({}, t, { cards: Engine.pick7(t.cards, Engine.form7((o.styles || [])[i], t.cards)) }); }); }
     if (!o.online && !o.training && !o.agg && RUT.MenuFX) RUT.MenuFX.enter();   // v328: "Entering the grounds"
     const humans = o.humans || [], two = humans.length > 1 && !o.online;
@@ -2924,7 +2902,6 @@ bringClub(t); }, true);
     }
   }
   function onlineStartSession(role, code, transport, quick) {
-    if (!duelMode() && capOver(State.squadCards()).length) { capCheck(State.squadCards(), () => onlineStartSession(role, code, transport, quick)); return; }      // v455
     if (!Net) { toast('Online play is not available in this build.', 'bad'); return; }
     if (transport) code = 'DIRECT';
     else { code = Net.normCode(code); if (code.length < 4) { toast('Enter the game code.', 'bad'); return; }
@@ -2986,7 +2963,6 @@ bringClub(t); }, true);
     if (SET.net === 'offline') { if (kind) { toast('Offline mode: you face an AI rival.', 'good'); rivalsAI(kind, gm); } else toast('Offline mode is on. Switch to Online mode in Settings to play online.', 'bad'); return; }   // v198
     if (kind && duelMode()) { SET.onlineMode = 'club'; saveSet(); }               // Rivals and Champions are always Club XI
     if (!duelMode() && !onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad → Auto-build.', 'bad'); return; } }
-    if (!duelMode() && capOver(State.squadCards()).length) { capCheck(State.squadCards(), () => quickSearch(skip, kind, gm)); return; }      // v455
     if (App.quick && App.quick.q) App.quick.q.close();
     const duel = duelMode(), Q = App.quick = { status: 'Searching for an opponent...', online: 1, skip: skip || [], q: null, t0: Date.now(), kind: kind || null, gm };
     if (kind) Q.ai = setTimeout(() => { if (App.quick !== Q) return; clearTimeout(Q.wide); Q.q.close(); App.quick = null; toast('No player free right now: you face an AI rival.', 'good'); rivalsAI(kind, gm); }, RIV_WAIT * 1000);
