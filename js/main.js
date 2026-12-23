@@ -2041,6 +2041,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [463, '23 Dec 2026', ['<b>The ball is 50% faster:</b> passes, shots and crosses fly the same path in less time.', '<b>You decide when your keeper rushes out.</b> Without the ball press Q or SPACE; on a phone press KEEPER. He stays in his goal otherwise. Only the Sweeper Keeper Gametrait makes a keeper come out by himself. Computer keepers follow the same rule.']],
     [462, '23 Dec 2026', ['<b>Two views are back:</b> Touchline (low, close to the grass) and End to end (behind your team). Pick them in Settings or with the Camera button in a match.']],
     [461, '23 Dec 2026', ['<b>You are more in control.</b> Players do half as much by themselves: Gametraits and Trickster+ dribbles start on their own half as often. When a pass is on its way and you steer, the receiver follows you and only runs to the ball by himself for the last 8 metres.']],
     [460, '23 Dec 2026', ['<b>Slower game.</b> Matches run almost 30% slower, online too, so you can see what is happening.', '<b>Bigger pitches.</b> Every pitch has 50% more grass: 7v7, 5v5, duels and training.']],
@@ -2520,7 +2521,7 @@ bringClub(t); }, true);
         <span>${o.live ? "" : hint}</span>
         <span>${ping}${btnTac}${btnSub}${btnCam}${btnSp}${btnGfx}${btnSpeed}${btnPause}${humans.length ? btnKeys : ''}${btnSnd}${btnFull}${btnQuit}</span></div>`;
     const tcHTML = `<div class="tc"><div class="tc-zone"><span class="tc-home"><i></i></span></div><div class="tc-stick"><i></i></div>
-        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT'], ['skill', 'DRIBBLE'], ['long', 'LONG BALL']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k] || (k === 'long' ? '<path d="M4 25C8 8 20 6 26 19"/><path d="M27 12l-.6 8-7-3"/><circle class="f" cx="5" cy="26" r="3.4"/>' : '')  || '<path d="M5 25c4 0 3-7 7-7s3 7 7 7 3-9 7-9"/><path d="M22 12l5 4-4 5"/><circle class="f" cx="9" cy="9" r="4"/>'}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k] || ''}</svg><b>${l}</b><small></small><em class="lk-l">${'ABCDEF'[['dash', 'pass', 'thru', 'shot', 'skill', 'long'].indexOf(k)]}</em></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
+        <div class="ef-act" data-mode="att">${[['dash', 'DASH'], ['pass', 'PASS'], ['thru', 'THROUGH'], ['shot', 'SHOOT'], ['skill', 'DRIBBLE'], ['long', 'LONG BALL']].map(([k, l]) => `<div class="ef-b ef-${k}" data-ef="${k}" role="button" aria-label="${l}"><i class="ef-ring"></i><svg class="ef-i ia" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.att[k] || (k === 'long' ? '<path d="M4 25C8 8 20 6 26 19"/><path d="M27 12l-.6 8-7-3"/><circle class="f" cx="5" cy="26" r="3.4"/>' : '')  || '<path d="M5 25c4 0 3-7 7-7s3 7 7 7 3-9 7-9"/><path d="M22 12l5 4-4 5"/><circle class="f" cx="9" cy="9" r="4"/>'}</svg><svg class="ef-i id" viewBox="0 0 32 32" aria-hidden="true">${EF_ICON.def[k] || (k === 'skill' ? '<path d="M9 27V15a2 2 0 0 1 4 0v-7a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v11c0 4-3 6-6 6z"/><path d="M10 23h14"/>' : '')}</svg><b>${l}</b><small></small><em class="lk-l">${'ABCDEF'[['dash', 'pass', 'thru', 'shot', 'skill', 'long'].indexOf(k)]}</em></div>`).join('')}<div class="ef-tip" aria-live="off"></div></div><div class="tc-rot">↻ Rotate your phone for a wider pitch</div></div>`;
     const bottom = !humans.length ? '<div class="match-bar mb-bot"><span class="dim">Sit back and enjoy the pixels.</span></div>'
       : touch ? tcHTML
       : `<div class="match-bar mb-bot"><div class="pad">${['left', 'up', 'down', 'right'].map(d => `<button class="btn sm" data-pad="${d}">${{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}</button>`).join('')}<button class="btn sm" data-pad="sprint">SPR</button></div>
@@ -2534,7 +2535,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 25 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 26 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2672,7 +2673,7 @@ bringClub(t); }, true);
     //   no ball:  DASH hold = sprint | PRESSURE hold = close him down, tap = tackle | SWITCH | SLIDE
     // Everything goes through m.press, so online matches and recordings see ordinary button presses.
     const act = wrap.querySelector('.ef-act'), tip = act.querySelector('.ef-tip'), btn = k => act.querySelector('.ef-' + k), held = {};
-    const LAB = { att: { dash: ['DASH', 'flick = skill'], pass: ['PASS', 'flick ↕ lofted'], thru: ['THROUGH', 'flick ↕ lofted'], shot: ['SHOOT', '↑ chip · ↔ curl'], skill: ['DRIBBLE', 'tap'], long: ['LONG BALL', 'hold = further'] }, def: { dash: ['DASH', 'hold to run'], pass: ['PRESSURE', 'tap = tackle'], thru: ['SWITCH', 'next man'], shot: ['SLIDE', 'last resort'], skill: ['DRIBBLE', ''], long: ['LONG BALL', ''] } };
+    const LAB = { att: { dash: ['DASH', 'flick = skill'], pass: ['PASS', 'flick ↕ lofted'], thru: ['THROUGH', 'flick ↕ lofted'], shot: ['SHOOT', '↑ chip · ↔ curl'], skill: ['DRIBBLE', 'tap'], long: ['LONG BALL', 'hold = further'] }, def: { dash: ['DASH', 'hold to run'], pass: ['PRESSURE', 'tap = tackle'], thru: ['SWITCH', 'next man'], shot: ['SLIDE', 'last resort'], skill: ['KEEPER', 'rush out'], long: ['LONG BALL', ''] } };
     const onBall = () => { const c = m.ctls && m.ctls[m.human]; return !!(c && c.controlled && m.ball.owner === c.controlled); };
     const buzz = n => { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) { /* no motor */ } };
     let tipT = 0; const say = t => { tip.textContent = t; tip.classList.remove('go'); void tip.offsetWidth; tip.classList.add('go'); clearTimeout(tipT); tipT = setTimeout(() => tip.classList.remove('go'), 700); };
@@ -2703,7 +2704,7 @@ bringClub(t); }, true);
     act.addEventListener('pointermove', e => { const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId || h.fl) return; const dx = e.clientX - h.x, dy = e.clientY - h.y; if (Math.hypot(dx, dy) > 24) flick(h, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); });
     const up = e => {
       const b = e.target.closest('[data-ef]'), h = b && held[b.dataset.ef]; if (!h || h.id !== e.pointerId) return; delete held[h.k]; b.classList.remove('down'); const quick = e.timeStamp - h.t < 230;
-      if (h.k === 'skill') { if (m.smOffer && m.smOffer()) { tap('mom'); buzz(26); return; } if (!h.fl && onBall()) dribble(); return; }
+      if (h.k === 'skill') { if (m.smOffer && m.smOffer()) { tap('mom'); buzz(26); return; } if (!h.fl && onBall()) dribble(); else if (!onBall()) { tap('sig'); say('KEEPER OUT'); buzz(20); } return; }
       if (h.k === 'dash') { dash = false; send(); if (quick && !h.fl && h.on && onBall()) { tap('knock'); say('SHARP TOUCH'); } return; }
       m.press(h.a, false); if (h.k === 'pass' && !h.on && quick) { tap('pass'); say('TACKLE'); }
     };

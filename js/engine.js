@@ -408,6 +408,7 @@ window.RUT = window.RUT || {};
     this.cfg = cfg; this.n7 = SEVEN = !!cfg.n7 && !cfg.rush && !cfg.duel && !cfg.training; this.quick = !!cfg.rush || this.n7;      // v444 (JODIO): 7v7 with the quick feet of 5v5
     { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge), BG = cfg.training && !Array.isArray(cfg.pitch) ? 1.225 : 1; setPitch(sz[0] * BG, sz[1] * BG); setGoal((cfg.hx | 0) >= 8); setCap((cfg.hx | 0) >= 21); }
     let seed = cfg.seed != null ? cfg.seed : (Math.random() * 1e9) | 0;
+    this.bk = (cfg.hx | 0) >= 26 ? 1.5 : 1; this.gkR = [0, 0];
     this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
     this.rng = RUT.DB.rng(seed);
     this.seed0 = seed; this.tk = 0; this.rs = [mkRS(), mkRS()]; this._po = -1; this._ls = [null, null]; this.rec = null; this.reel = null;     // v108: recorder / reel state
@@ -1065,7 +1066,7 @@ window.RUT = window.RUT || {};
     // aim at where he will be: solve the interception point (ball speed vs his run) instead of a single linear lead
     let tx = target.x, ty = target.y;
     const roll13 = this.hx >= 13 && !o.lob && !through;      // v434 (JODIO): the lead is worked out with the ball's real roll, so it meets the runner instead of arriving behind him
-    for (let it = 0; it < 4; it++) { const D9 = len(tx - p.x, ty - p.y), R9 = roll13 && D9 < 28 ? rollSim(speed, this.surf.roll, D9) : null; if (R9 && R9.ok) { tx = target.x + target.vx * R9.t; ty = target.y + target.vy * R9.t; continue; } const tr = D9 / speed; tx = target.x + target.vx * tr * 0.95; ty = target.y + target.vy * tr * 0.95; }
+    for (let it = 0; it < 4; it++) { const D9 = len(tx - p.x, ty - p.y), R9 = roll13 && D9 < 28 ? rollSim(speed, this.surf.roll, D9) : null; if (R9 && R9.ok) { tx = target.x + target.vx * R9.t / this.bk; ty = target.y + target.vy * R9.t / this.bk; continue; } const tr = D9 / speed / this.bk; tx = target.x + target.vx * tr * 0.95; ty = target.y + target.vy * tr * 0.95; }
     // v205 (JODIO): a long ball to a team-mate who is making a run is played into his path, like a lofted through ball
     if ((o.lob || (o.power == null && d > 28)) && !through && !p.isGK && len(tx - p.x, ty - p.y) >= 25) {
       const hv = len(target.vx, target.vy), runs = hv > 2.5 && ((target.vx * dir) > 2.5 || (target.run && target.run.until > this.t));
@@ -1088,7 +1089,7 @@ window.RUT = window.RUT || {};
       for (let it = 0; it < 12; it++) {
         const d0 = len(tx - p.x, ty - p.y);
         speed = weigh(d0);
-        const tt = rollSim(speed, rf, d0).t;
+        const tt = rollSim(speed, rf, d0).t / this.bk;
         tx = target.x + target.vx * tt + ux * lead; ty = target.y + target.vy * tt + uy * lead;
       }
       tx = clamp(tx, 1, PITCH_W - 1); ty = clamp(ty, 1, PITCH_H - 1);
@@ -1176,7 +1177,7 @@ window.RUT = window.RUT || {};
     }
     let gc = this.hx >= 15 && !vz && !pspin && !p.isGK && !(this.sp && this.sp.kind !== 'FREE KICK') ? this.grassCurl(p, target, ang, speed, dd) : null; if (gc && through && !gc.hard && !(this.hx >= 19 && p.pf['Incisive Pass'])) gc = null; if (gc && pinged && !gc.hard && !through && this.hx >= 19) gc = null; if (gc) { ang2 = gc.ang; pspin = gc.spin; if (gc.hard || this.hx >= 19 && through) ptrail = 'finesse'; }
     this.kick(p, Math.cos(ang2) * speed, Math.sin(ang2) * speed, vz, pspin, ptrail);
-    this.ball.passTo = { p: target, x: tx, y: ty, hv: fixed }; this.ball._str = null; if (str) { const f = flightSim(speed, vz, this.ballM.drag, dd); this.ball.sure = true; this.ball._sureT = 0; this.ball._str = { p: target, x: tx, y: ty, ux: str.ux, uy: str.uy, at: this.t + (f.ok ? f.t : dd / speed) }; if (!this.headless) this.fx({ type: 'ring', x: tx, y: ty, life: 1.1, color: '#ffd36a' }); } if (gc) this.ball.passTo.cv = 1;
+    this.ball.passTo = { p: target, x: tx, y: ty, hv: fixed }; this.ball._str = null; if (str) { const f = flightSim(speed, vz, this.ballM.drag, dd); this.ball.sure = true; this.ball._sureT = 0; this.ball._str = { p: target, x: tx, y: ty, ux: str.ux, uy: str.uy, at: this.t + (f.ok ? f.t : dd / speed) / this.bk }; if (!this.headless) this.fx({ type: 'ring', x: tx, y: ty, life: 1.1, color: '#ffd36a' }); } if (gc) this.ball.passTo.cv = 1;
     if (pspin && !gc && !(cnC && cnC.spKnuckle)) { this.ball.sure = true; this.ball._sureT = 0; }   // v259 (JODIO): a curving pass (Whipped Pass+, Trivela / outside of the boot, curled corner) always goes to the player it was aimed at
     if (this.hx >= 18 && this.sp && this.sp.kind === 'CORNER' && this.lkCorner && this.lkCorner(p.team, p) === target) { this.ball.sure = true; this.ball._sureT = 0; target._lkHd = this.t + 3; target._lkB = this.t + 3; this.lkShow(p.team, this._lkCk, [p, target]); }
     this.ball.cross = boxCross ? { p: target, x: tx, y: ty, t: this.t } : null;
@@ -3804,14 +3805,14 @@ window.RUT = window.RUT || {};
         if (Math.abs(ey - PH2) < GOAL_HALF + 0.15 && Math.abs(ey - p.dive.y) > 1.6) { p.dive.y = clamp(ey, PH2 - GOAL_HALF - 0.5, PH2 + GOAL_HALF + 0.5); if (p.dive.y0 != null) p.dive.y = clamp(p.dive.y, p.dive.y0 - 3.3, p.dive.y0 + 3.3); p.dvSide = ey >= p.y ? 1 : -1; } }
     }
     if (this.hx >= 5 && !b.owner && b.shot && b.shot.pen && b.shot.team !== p.team && p._guess != null && b.vx * dir < -2.5) {      // v419: a penalty. He commits as it is struck: to the side he picked, or to the right one when he reads the taker's hips
-      if (this.hx >= 10) { if (b.shot._t0 == null) { b.shot._t0 = this.t; b.shot._dl = clamp(Math.abs(b.x - gx) / Math.abs(b.vx) - 0.3, 0.1, 0.5); } if (this.t - b.shot._t0 < b.shot._dl) { p.tx = 0; p.ty = 0; return; } }      // v430 (JODIO): he waits on his line for the strike, then goes: up to half a second after it, as late as he still can
+      if (this.hx >= 10) { if (b.shot._t0 == null) { b.shot._t0 = this.t; b.shot._dl = clamp(Math.abs(b.x - gx) / Math.abs(b.vx) / this.bk - 0.3, 0.1, 0.5); } if (this.t - b.shot._t0 < b.shot._dl) { p.tx = 0; p.ty = 0; return; } }      // v430 (JODIO): he waits on his line for the strike, then goes: up to half a second after it, as late as he still can
       const tl = Math.max(0.05, (gx + dir * 0.4 - b.x) / b.vx), ey = b.y + b.vy * tl, zt = Math.max(0, b.z + b.vz * tl - 4.9 * tl * tl), act = Math.abs(ey - PH2) < 1.6 ? 0 : ey > PH2 ? 1 : -1, gs = p._read ? act : p._guess; p._guess = null; p._read = false;
       const right = gs === act, y = gs === 0 ? PH2 : right ? clamp(ey, PH2 - GOAL_HALF, PH2 + GOAL_HALF) : PH2 + gs * (GOAL_HALF * (0.5 + 0.3 * this.rng())), hi = right ? zt > 1.1 : this.rng() < 0.35; b.shot.pg = right ? 1 : 0;
       p.dive = { y, t: 0, react: 0.02, hi, far: gs !== 0 }; if (gs !== 0 || hi) { p.dvT = 0; p.dvHi = hi; p.dvZ = right ? zt : 1.4; p.dvSide = y >= p.y ? 1 : -1; } return;
     }
     // a shot or a ball into the area: read where it will cross the keeper's position and how high, then go for it
     if (!b.owner && b.shot && b.shot.team !== p.team && b.vx * dir < -2.5 && p.dvT == null) {      // a real shot only: passes and clearances are not dived at
-      const tk = (p.x - b.x) / b.vx, tl = (gx + dir * 0.4 - b.x) / b.vx, h10 = this.hx >= 10; if (b.shot._t0 == null) { b.shot._t0 = this.t; b.shot._dl = Math.max(0.12, Math.min(0.5, tl - 0.3)); } const hold = h10 && this.t - b.shot._t0 < b.shot._dl;      // v430 (JODIO): he reads the shot and dives half a second after it is struck (sooner only when the ball would already be past him)
+      const tk = (p.x - b.x) / b.vx, tl = (gx + dir * 0.4 - b.x) / b.vx, h10 = this.hx >= 10; if (b.shot._t0 == null) { b.shot._t0 = this.t; b.shot._dl = Math.max(0.12, Math.min(0.5, tl / this.bk - 0.3)); } const hold = h10 && this.t - b.shot._t0 < b.shot._dl;      // v430 (JODIO): he reads the shot and dives half a second after it is struck (sooner only when the ball would already be past him)
       if (tl > 0 && tl < 3.4) {                                                                        // even a ball that has already got past him: he turns and throws himself at it
         const sh = b.shot, curly = sh.curl > 0.12 && sh.aimY != null;
         if (curly && sh.fool == null) sh.fool = (sh.fk || b.trailType === 'finesse') && this.rng() < (0.95 - 0.4 * nrm(((s.gkReflexes || 60) + (s.gkPositioning || 60)) / 2) - 0.1 * (p.pf['Far Reach'] || 0) - (sh.fk ? 0.35 : 0)) * (this.ctls[p.team] ? 1 : 0.35);   // v309: AI keepers are wrong-footed far less often   // v207: from his line at a free kick he reads the bend better   // v149: a finesse shot starts wide; the keeper goes with where it looks headed and is sometimes wrong-footed when it bends
@@ -3821,7 +3822,7 @@ window.RUT = window.RUT || {};
         const endY = real != null ? real : curly ? sh.aimY : b.y + b.vy * tl, onTarget = Math.abs(endY - PH2) < GOAL_HALF + 0.15 && zl < GOAL_H + 0.1 && zl > -0.5;        // inside the posts and under the bar, or he stays on his feet
         if (onTarget && this.hx >= 6 && !sh.pen) {      // v420: he does not throw himself down while the ball is still on its way. He gets his feet across to where it is going and goes only when he has to
           const gap = Math.abs(endY - p.y), need = 0.16 + Math.max(0, gap - 0.9) / (7.5 + 5 * nrm(s.gkDiving)), wait = clamp(need + 0.07, 0.24, 0.6);
-          if (hold || tl > wait && !(h10 && tl < 0.3)) { this.face(p, b.x - p.x, b.y - p.y); p.tx = clamp((gx + dir * 0.7 - p.x) * 4, -3, 3); const v = (3.1 + 1.5 * nrm(s.gkPositioning || 60)) * (h10 ? 1.35 : this.hx >= 8 ? 2 : 1); p.ty = clamp((endY - p.y) * 4, -v, v); return; }
+          if (hold || tl / this.bk > wait && !(h10 && tl / this.bk < 0.3)) { this.face(p, b.x - p.x, b.y - p.y); p.tx = clamp((gx + dir * 0.7 - p.x) * 4, -3, 3); const v = (3.1 + 1.5 * nrm(s.gkPositioning || 60)) * (h10 ? 1.35 : this.hx >= 8 ? 2 : 1); p.ty = clamp((endY - p.y) * 4, -v, v); return; }
         }
         if (onTarget) {
           // anticipation: the sharper the reflexes and positioning, the sooner he moves; a keeper who guesses the corner early gets there
@@ -3837,22 +3838,32 @@ window.RUT = window.RUT || {};
         }
       }
     }
-    // crosses and high balls: come off the line and claim it when he can get there first
+    // v463 (JODIO): the keeper only leaves his goal when you press the button for it (Q / SPACE without the ball, KEEPER on a phone) or when his Sweeper Keeper Gametrait sends him
+    const stay = this.hx >= 26;
+    if (stay && this.gkR[p.team] > this.t) {
+      const o = b.owner; if (o && o.team === p.team || b.shot && b.shot.team !== p.team || Math.abs(b.x - gx) > 45) this.gkR[p.team] = 0;
+      else {
+        const t9 = o ? 0 : Math.min(0.6, dist(p, b) / 14) * this.bk, qx = o ? o.x - dir * 0.8 : b.x + b.vx * t9, qy = o ? o.y : b.y + b.vy * t9; this.seek(p, clamp(qx, 0.5, PITCH_W - 0.5), clamp(qy, 1, PITCH_H - 1), true);
+        if (o && dist(p, o) < 2.4) { const box = this.inBox(p, p.team); p.rushT = (p.rushT || 0) + dt; if (p.rushT > (box ? 0.3 : 0.45) - 0.2 * nrm(s.gkHandling)) { p.rushT = 0; this.gkR[p.team] = 0; if (this.rng() < clamp(0.45 + 0.35 * nrm(s.gkPositioning) + 0.2 * (p.pf['1v1 Close Down'] || 0) - 0.25 * nrm(o.card.sub.dribbling || 60), 0.3, 0.85)) { o.cool.stun = Math.max(o.cool.stun || 0, 0.4); if (box) { this.claim(p, 'KEEPER!'); this.giveBall(p); } else { b.owner = null; b.last = p; b.vx = dir * 13; b.vy = (this.rng() - 0.5) * 12; b.vz = 3; b.shot = null; b.passTo = null; b.noPick = o; b.noPickT = 0.4; this.say(p.name + ' CLEARS IT'); } } else p.cool.stun = 0.6; } }
+        else p.rushT = 0;
+        return;
+      }
+    }
     const h8 = this.hx >= 8, swp = p.tr.has('swp'), stk = p.tr.has('stk'), cmd = p.tr.has('cmd');
     const inBox = Math.abs(b.x - gx) < (swp ? 22 : 16.5) && Math.abs(b.y - PH2) < 20;
     const rush = 0.75 + 0.45 * nrm(s.gkPositioning) + (swp ? 0.25 : 0) + 0.25 * (p.pf['Cross Claimer'] || 0) + (h8 ? 0.45 : 0);   // good keepers come for loose balls they can win
     const chaser = this.chaserFor(1 - p.team);
-    if (!b.owner && inBox && b.z > 0.9 && (b.vx * dir) < 4) {
+    if (!b.owner && inBox && b.z > 0.9 && (b.vx * dir) < 4 && (!stay || dist(p, b) < 7)) {
       const tl = (b.vz + Math.sqrt(Math.max(0, b.vz * b.vz + 19.62 * b.z))) / 9.81;      // when it comes down
       const lx = b.x + b.vx * tl, ly = b.y + b.vy * tl;
       if (Math.abs(lx - gx) < (cmd ? 18 : 15) + 3 * (p.pf['Cross Claimer'] || 0) && Math.abs(ly - PH2) < (cmd ? 22 : 18) && (!chaser || dist(p, { x: lx, y: ly }) < dist(chaser, { x: lx, y: ly }) * rush + 1)) { this.claim(p, 'KEEPER!'); this.seek(p, lx - dir * 0.5, ly, true); return; }
     }
-    if (!b.owner && (inBox || (Math.abs(b.x - gx) < 24 && Math.abs(b.y - PH2) < 20 && nrm(s.gkPositioning) > 0.55)) && chaser && dist(p, b) < dist(chaser, b) * rush && b.z < 2.2) {
+    if (!b.owner && (!stay || dist(p, b) < 5 && inBox) && (inBox || (Math.abs(b.x - gx) < 24 && Math.abs(b.y - PH2) < 20 && nrm(s.gkPositioning) > 0.55)) && chaser && dist(p, b) < dist(chaser, b) * rush && b.z < 2.2) {
       this.claim(p, 'KEEPER!'); this.seek(p, b.x, b.y, true); return;
     }
     // sweeping: a ball played in behind the line that he can reach before the attacker, he comes out and gets it
     { const ki = clamp(p.iq, 0, 1);
-      if (!b.owner && !b.shot && ki > (h8 ? 0.2 : 0.55) && Math.abs(b.x - gx) < (h8 ? 16 + 14 * ki : 9 + 9 * ki) && !p.tr.has('stk')) {
+      if (!stay && !b.owner && !b.shot && ki > (h8 ? 0.2 : 0.55) && Math.abs(b.x - gx) < (h8 ? 16 + 14 * ki : 9 + 9 * ki) && !p.tr.has('stk')) {
         const px2 = b.x + b.vx * 0.7, py2 = b.y + b.vy * 0.7, tK = dist(p, { x: px2, y: py2 }) / Math.max(4, p.sprintMax);
         let tO = 1e9; this.players.forEach(o => { if (o.team !== p.team && !o.isGK) tO = Math.min(tO, dist(o, { x: px2, y: py2 }) / Math.max(4, o.sprintMax)); });
         if (b.z < 2 && tK < tO * ((h8 ? 0.72 : 0.58) + 0.2 * ki)) { this.claim(p, 'KEEPER!'); this.seek(p, px2, py2, true); return; }
@@ -3865,7 +3876,7 @@ window.RUT = window.RUT || {};
     // diving at the feet: a dribbler at close range inside the box, the keeper may throw himself at the ball
     if (car && b.owner === car && Math.abs(car.x - gx) < 20 && Math.abs(car.y - PH2) < 22 && !this.ctlOf(p)) {
       const dc = dist(p, car);
-      if (dc < 6.5 && dc > 1.4 && Math.abs(car.x - gx) < 20 && p.dvT == null && !p.feet && this.t > (p.feetCD || 0)) {   // a dribbler at close range: the keeper may dive at his feet for the ball
+      if (dc < (stay ? 3 : 6.5) && dc > 1.4 && Math.abs(car.x - gx) < 20 && p.dvT == null && !p.feet && this.t > (p.feetCD || 0)) {   // a dribbler at close range: the keeper may dive at his feet for the ball
         p.feetCD = this.t + 2.5;
         if (this.rng() < 0.85) {
           const cs = car.card.sub, win = clamp(0.5 + 0.3 * nrm(s.gkHandling) + 0.15 * nrm(s.gkDiving) - 0.35 * nrm(((cs.dribbling || 60) + (cs.ballControl || 60)) / 2) - (car.skill ? 0.2 : 0), 0.15, 0.85);
@@ -3879,9 +3890,10 @@ window.RUT = window.RUT || {};
     }
     // one on one: the attacker is clean through with no defender near him, so he closes him down fast and spreads himself
     let oneOne = false;
-    if (car && dBall < 20 && Math.abs(car.y - PH2) < 14 && nrm(s.gkPositioning) > 0.4 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < 8)) { adv = clamp(dBall * 0.55, 3, 11); oneOne = true; }
+    if (stay) adv = Math.min(adv, 4.5);
+    if (!stay && car && dBall < 20 && Math.abs(car.y - PH2) < 14 && nrm(s.gkPositioning) > 0.4 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < 8)) { adv = clamp(dBall * 0.55, 3, 11); oneOne = true; }
     // keeper rush: an attacker running at goal in the box area, the keeper charges out at him and smothers the ball at his feet
-    if (car && (!oneOne || h8) && Math.abs(car.x - gx) < (h8 ? 31 : 24) + 4 * (p.pf['1v1 Close Down'] || 0) && Math.abs(car.y - PH2) < (h8 ? 22 : 18) && (car.x - gx) * dir > 0 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < (h8 ? 3 : 5))) {
+    if (!stay && car && (!oneOne || h8) && Math.abs(car.x - gx) < (h8 ? 31 : 24) + 4 * (p.pf['1v1 Close Down'] || 0) && Math.abs(car.y - PH2) < (h8 ? 22 : 18) && (car.x - gx) * dir > 0 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < (h8 ? 3 : 5))) {
       const dc = dist(p, car);
       if (h8 && Math.abs(car.x - gx) > 15) { const k = clamp(1.05 - Math.abs(car.x - gx) / 32, 0.12, 0.55), sx = gx + (car.x - gx) * k, sy = PH2 + (car.y - PH2) * k; this.seek(p, sx, sy, dist(p, { x: sx, y: sy }) > 2.5); p.rushT = 0; return; }      // v425: from range he comes out part of the way and stays on the line of the shot; he charges once the man is close
       this.seek(p, car.x - dir * 1.2, car.y, true);
@@ -4130,6 +4142,7 @@ window.RUT = window.RUT || {};
     const b = this.ball;
     if (b.noPickT > 0) { b.noPickT -= dt; if (b.noPickT <= 0) b.noPick = null; }
     if (b.owner) { this.stickBall(dt); return; }
+    dt *= this.bk;      // v463 (JODIO): a free ball flies the same path, half as fast again
     // sidespin bends the flight path (Magnus force perpendicular to the velocity: it rotates the heading at a rate set by the spin,
     // so a curler swerves more late in its flight as drag slows it); a rolling ball is barely deflected. It bleeds off with time and a heavier air.
     if (b.spin) {
@@ -6629,6 +6642,7 @@ void main(){
     if (down && this.lkC && this.lkC[c.team]) { if (a !== 'shoot') return; this.lkC[c.team] = null; this.lkNext[c.team] = this.t + 5; }      // during the combo only SHOOT breaks in: he shoots instead
     if (this.phase === 'replay') { if (down && !this.net) this._rpT = 1e9; return; }
     if (this.phase === 'goal' && down && !this.net && !this.training && this._gT != null && this._gT - this.phaseT > 0.7) { this.phaseT = Math.min(this.phaseT, 0.01); return; }   // v335 (JODIO): any button skips the goal celebration                 // any button skips the replay (not online)
+    if (a === 'sig' && this.hx >= 26 && this.phase === 'play' && !this.sp && !(this.ball.owner && this.ball.owner.team === c.team)) { if (down) { this.gkR[c.team] = this.t + 2.5; if (!this.headless) { const g = this.players.find(q => q.isGK && q.team === c.team); if (g) this.fx({ type: 'text', x: g.x, y: g.y - 3, text: 'KEEPER OUT!', color: '#5fe39a', life: 1 }); } } return; }      // v463: without the ball this button sends your keeper out
     if (SKILL_KEYS[a]) { if (down) c.queued = a; return; }   // skill moves are single taps
     if (a === 'lob') c.pressHeld = down;
     const onBall = this.ball.owner && this.ball.owner === c.controlled;
@@ -7355,11 +7369,14 @@ void main(){
       if ((lv = gtLv(p, 'crash')) && hasBall && !p.isGK && Math.abs(car.x - gx) < 38 && Math.abs(car.y - PH2) > 14 && Math.abs(p.x - gx) > 14 && this.gtGo(p, 'crash', 5 - Math.min(2, lv))) {
         this.gtPop(p, 'crash'); this.gtRun(p, clamp(gx - dir * (9 + (lv > 1 ? 0 : 2)), 3, PITCH_W - 3), PH2 + (p.y > PH2 ? 4 : -4), 2.5);
       }
+      if (this.hx >= 26 && p.isGK && car && car.team !== p.team && !car.isGK && (lv = gtLv(p, 'sweep')) && !(this.gkR[p.team] > this.t)) {      // v463: a man clean through: the Sweeper Keeper goes out to him
+        const og = dir > 0 ? 0 : PITCH_W, d9 = Math.abs(car.x - og); if (d9 < 24 && d9 > 6 && Math.abs(car.y - PH2) < 16 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, car) < 4) && this.gtGo(p, 'sweep', 3)) { this.gtPop(p, 'sweep'); this.gkR[p.team] = this.t + 2; }
+      }
       if ((lv = gtLv(p, 'sweep')) && p.isGK && !car && !b.shot && (p._gtc && p._gtc.sweep > this.t ? false : true)) {
         const og = dir > 0 ? 0 : PITCH_W, bd = Math.abs(b.x - og);
         if (bd < 16 + 2 * lv && bd > 9 && Math.abs(b.y - PH2) < 22 && !this.players.some(o => o.team === p.team && !o.isGK && dist(o, b) < dist(p, b))) {
           const opp = this.players.some(o => o.team !== p.team && dist(o, b) < dist(p, b) - 2);
-          if ((!opp || lv > 1) && this.gtGo(p, 'sweep', 3)) { this.gtPop(p, 'sweep'); p._go = { x: b.x, y: b.y, until: this.t + 1.2 }; }
+          if ((!opp || lv > 1) && this.gtGo(p, 'sweep', 3)) { this.gtPop(p, 'sweep'); if (this.hx >= 26) this.gkR[p.team] = this.t + 1.8; else p._go = { x: b.x, y: b.y, until: this.t + 1.2 }; }
         }
       }
     });

@@ -94,6 +94,6 @@ window.RUT = window.RUT || {};
   RUT.Keys = {
     open(m) { if (box) return; match = m || null; if (match) { was = match.paused; if (!match.net) match.paused = true; } box = document.createElement('div'); box.className = 'kb'; box.innerHTML = '<div class="kb-w" role="dialog" aria-label="Keyboard buttons"><h2>Keyboard buttons</h2><p class="kb-m">Click a move, then press the key you want.</p><div class="kb-g"></div><div class="kb-f"><button class="kb-d">Reset to default</button><button class="kb-x">Done</button></div></div>'; (document.fullscreenElement || document.body).append(box); draw();
       box.addEventListener('click', e => { e.stopPropagation(); const r = e.target.closest('.kb-r'); if (r) { wait = r.dataset.a; r.blur(); draw(); } else if (e.target.closest('.kb-d')) { cur = Object.assign({}, DEF); wait = null; save(); box.querySelector('.kb-m').textContent = 'Back to the default keys.'; } else if (e.target === box || e.target.closest('.kb-x')) close(); }); },
-    hint: () => ['pass', 'shoot', 'through', 'lob', 'sprint', 'sig'].map(a => `<span class="kbd">${nice(cur[a])}</span>${{ through: 'thru', sig: 'skill' }[a] || a}`).join(' ') + ' \u00b7 hold = power', apply, cur: () => cur };
+    hint: () => ['pass', 'shoot', 'through', 'lob', 'sprint', 'sig'].map(a => `<span class="kbd">${nice(cur[a])}</span>${{ through: 'thru', sig: 'skill / keeper out' }[a] || a}`).join(' ') + ' \u00b7 hold = power', apply, cur: () => cur };
   if (document.readyState === 'complete') apply(); else addEventListener('load', apply);
 })();

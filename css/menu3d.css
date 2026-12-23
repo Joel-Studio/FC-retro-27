@@ -113,7 +113,7 @@
 
 /* v425: the DRIBBLE button (phones, with the ball only) */
 .ef-act { width: 58%; } .ef-skill { --c: #ffd84a !important; width: calc(var(--e) * 1.06); height: calc(var(--e) * 1.06); right: calc(var(--x) + var(--e) * 2.48); bottom: calc(var(--y) + var(--e) * .34); }
-.ef-act[data-mode="def"] .ef-skill { opacity: 0; pointer-events: none; }
+.ef-act[data-mode="def"] .ef-skill { --c: #5fe39a !important; }
 @media (orientation: portrait) { .ef-act { width: 72%; height: 56%; } .ef-skill { right: calc(var(--x) + var(--e) * .2); bottom: calc(var(--y) + var(--e) * 2.52); } .ef-tip { right: calc(var(--e) * 1.6); bottom: calc(var(--y) + var(--e) * 2.7); } }
 
 /* v425: the LONG BALL button, beside THROUGH (phones, with the ball only) */
