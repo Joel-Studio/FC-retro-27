@@ -2019,6 +2019,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [447, '22 Dec 2026', ['<b>Every player checked against his real 2026/27 picture:</b> hair, colour, beard, headband and skin, on the cards and in the match. Faces look at you now.', '<b>Team of the Year opening:</b> 30 seconds, worst card to best, with clues but no names. Without a big card it is a 15 second show. Player of the Year cards rated 94+ get it too.', '<b>Shooting:</b> finesse shots start wide and bend into the far post, knuckleballs really wobble, Power Shots only from outside the box, and you see which foot he hits it with.', '<b>Passing:</b> Pinged Pass spins straight over the grass, Incisive Pass bends round defenders on the ground.', '<b>PlayStyles are twice as strong</b> and twice as accurate.', '<b>New running, sprinting and dribbling,</b> from slow-motion film, and up to 4 stepovers in a row on the move.', '<b>No stat above 98</b> on any card. Team of the Year packs are cheaper (500k and 5.5M) and a little harder to hit.']],
     [446, '22 Dec 2026', ['<b>Team of the Year: Arsenal and PSG.</b> 34 new cards rated 94 to 97, each with his own pose, and four new packs in the Store.', '<b>Team Connections:</b> 2 or 3 of these players in your side unlock secret plays, like Vitinha to Kvaratskhelia, one touch, and Dembélé is through. When the name shows, press PASS. The Squad page shows which ones you have.', '<b>Gold Gametraits</b> on Players of the Year: red and gold, and they wait for the perfect moment. A gold Pinpoint Cross sends the striker to the box first, then bends the ball onto his head.', '<b>Every player card is pixel art again,</b> with better light, faces and hair.', '<b>Fixed:</b> Ghost Runner, Box Crasher, Shadow Marker and Charge Defender now really make their runs.']],
     [445, '22 Dec 2026', ['<b>The game is now 7v7,</b> keeper included, on a pitch a little bigger than Rush 5v5. As quick as 5v5, but with offside.', '<b>Seven new formations:</b> 2-3-1, 3-2-1, 2-2-2, 2-1-3, 3-1-2, 1-3-2 and 2-1-2-1. Your best seven are picked for you; the others moved to your bench.', '<b>Chemistry</b> is out of 21 with 7 players. SBCs still use 11.', '<b>New player pictures on every card:</b> real light and shadow, skin, hair, cloth folds and faces, no more pixels.', '<b>Cards:</b> metal frame, stadium lights behind the player and sharper text.', '<b>Fixed:</b> real flags for every country (15 had none), award names that ran off the badge, OUT OF POS over the rating, keepers with gloves through their sleeves, and auto-subs crashing with a second keeper.']],
     [443, '22 Dec 2026', ['<b>Champions League:</b> pay 5,000,000 coins to go straight to the Round of 16.', '<b>Shorter league phase:</b> 4 matches instead of 8.']],
@@ -2437,7 +2438,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 18 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 19 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -3608,8 +3609,9 @@ bringClub(t); }, true);
     else if (goat) { res.walkout = true; res.best = goat; }
     else { const fsb = pk.filter(c => c && c.promo === 'fstar').sort((a, b) => b.rating - a.rating)[0]; if (fsb) { res.walkout = true; res.best = fsb; } }   // v355 (JODIO): any Future Star card in a pack gets the pink Future Star walkout
     const def = Packs.PACKS[packId]; res.packId = packId;   // v162: every walkout from the Ballon d'Or pack gets the golden 3D plaques
+    if (pfb && pfb.rating >= 94 && def.tier === 'pfty' && RUT.TOTYFX) { packFX(def, () => RUT.TOTYFX.show('pfty', pk, Object.assign({}, def, { _best: pfb }), () => walkout(res)), pfb, pk); return; }      // v447 (JODIO): a Player of the Year (94+) inside: the long show, worst to best
     if (def.tier === 'pfty' && RUT.PFTY && RUT.PFTY.reveal) { packFX(def, () => RUT.PFTY.reveal(pk, cardHTML, () => (goat && !pfb ? walkout(res) : revealPack(res, def))), pfb || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]); return; }      // v429 (JODIO): lowest to highest, one by one
-    packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)), res.best || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0]);
+    packFX(def, () => (res.walkout ? walkout(res) : revealPack(res, def)), res.best || pk.filter(Boolean).sort((a, b) => b.rating - a.rating)[0], pk);
   }
 
   /** v358 (JODIO): 3D scene when a Future Star finishes an evolution: the card floats in a dark stage, energy rings and sparks spiral into it, it flashes and spins, and the new rating, the step and any new PlayStyle show. d = { name, pos, before, after, step, evo, ps }. Click to skip. */
@@ -3773,8 +3775,8 @@ bringClub(t); }, true);
   }
 
   /** v155: 3D pack opening (CSS 3D). The pack spins in, shakes, its front tears open in a flash and the cards follow. The Ballon d'Or pack is golden with a flying golden ball. Click to speed up or skip. */
-  function packFX(def, done, best) {
-    if (RUT.TOTYFX && RUT.TOTYFX.packFX(def, done, best)) return;      // v446: Team of the Year club packs
+  function packFX(def, done, best, cards) {
+    if (RUT.TOTYFX && RUT.TOTYFX.packFX(def, done, best, cards)) return;      // v446: Team of the Year club packs
     if (RUT.PackScenes && RUT.PackScenes.packFX(def, done, best)) return;   // v416: every pack has its own scene (js/packscenes.js)
     if (def.tier === 'pfty' && RUT.PFTY) return RUT.PFTY.packFX(def, done, best, '');   // v409 (v429: the fan stays face down, the cards turn one by one after it): each PFTY pack has its own scene (js/pfty.js)
     if (/^fstar/.test(def.id)) return fsPackFX(def, done);

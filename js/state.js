@@ -205,8 +205,8 @@ window.RUT = window.RUT || {};
       const base = RUT.DB.get(it.cardId);
       if (!base || !it.evo) return base;
       const b = it.evo.boosts, clamp = RUT.DB.clamp, top = base.pot ? Math.max(base.pot, base.rating) : Math.max(94, base.rating);   // v351: a Future Star card stops at its potential
-      const face = {}; Object.keys(base.face).forEach(k => { face[k] = clamp(base.face[k] + (b.face[k] || 0), 1, RUT.DB.faceCap ? RUT.DB.faceCap(Math.min(base.rating + (b.rating || 0), top)) : 99); });
-      const sub = {}; Object.keys(base.sub).forEach(k => { sub[k] = clamp(base.sub[k] + (b.sub[k] || 0), 1, 99); });
+      const face = {}; Object.keys(base.face).forEach(k => { face[k] = clamp(base.face[k] + (b.face[k] || 0), 1, RUT.DB.faceCap ? RUT.DB.faceCap(Math.min(base.rating + (b.rating || 0), top)) : 98); });
+      const sub = {}; Object.keys(base.sub).forEach(k => { sub[k] = clamp(base.sub[k] + (b.sub[k] || 0), 1, 98); });
       return Object.assign({}, base, {
         rating: clamp(base.rating + b.rating, 1, top), face, sub, rarity: 'evo', evoLevel: it.evo.applied.length, fsTier: it.evo.applied.filter(x => /^fs_/.test(x)).length, fsxPs: it.evo.applied.filter(x => /^fsx_ps_/.test(x)).length, fsxGt: it.evo.applied.filter(x => /^fsx_gt_/.test(x)).length, gtX: (b.gt || []).slice(), gtN: (b.gt1 || []).slice(),
         playStyles: (() => { if (base.promo === 'fstar') { const add = b.ps.filter(x => !base.playStyles.includes(x)).slice(0, 6); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(add), add, 3); } const e = RUT.DB.evoPs(base.playStyles, b.ps); return RUT.DB.psGate(clamp(base.rating + b.rating, 1, top), sub, base.playStyles.concat(e.ps), e.ps, e.cap); })(),

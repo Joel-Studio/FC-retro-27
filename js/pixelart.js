@@ -1262,7 +1262,7 @@ window.RUT = window.RUT || {};
     const view = v => rotY(v, yaw);
     const J = {}; for (const k in S) if (S[k] && S[k].x !== undefined) J[k] = view(S[k]);
     const sk = L.skin, hand = L.gloves || L.skin, isGK = !!L.gloves;
-    const tube = r6 && TR ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? vadd(base, V(0, -0.5, 0)) : vadd(base, V(0, 0, 0.7)), round ? top : vadd(top, V(0, 0, 0.7)), yw, round ? 7.55 : 7.52, round ? 4.1 : 4.0, colorAt, id, round ? 1.8 : 0.8) : r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
+    const tube = r6 && TR ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? vadd(base, V(0, -0.5, 0)) : vadd(base, V(0, 0, 0.7)), round ? top : vadd(top, V(0, 0, 0.7)), yw, round ? 7.55 : 7.1, round ? 4.1 : 4.05, colorAt, id, round ? 1.8 : 1.0) : r6 ? (R_, base, top, yw, aB, aT, b, colorAt, id, round) => boxy(R_, round ? base : vadd(base, V(0, 0, 1.4)), round ? top : vadd(top, V(0, 0, 1.4)), yw, Math.max(aB, aT) * (aB === aT ? 1.28 : 1.03), b * 1.18, colorAt, id, round ? 2.6 : 0) : cylinder;
     const sole = lum(L.boots) > 0.55 ? '#3a3a3a' : '#e8e8e8';
     const ds = L.number ? L.number.split('').map(Number) : [];
     const seed = hashStr(L.shirt + L.pattern + L.trim);
@@ -1273,8 +1273,13 @@ window.RUT = window.RUT || {};
       const hip = J['hip' + sd], knee = J['knee' + sd], ank = J['ankle' + sd];
       if (r6 && TR) {   // v413: R6 blocks. Thigh and shin are the same width and overlap at the knee, so a bent leg stays one solid piece
         const lyaw = yaw + S.pelvisYaw, tn = S['turn' + sd], fyaw = yaw + S['fyaw' + sd], zo = V(0, 0, 0.4), H = vadd(hip, zo), K = vadd(knee, zo), A = vadd(ank, zo), kd = vnorm(vsub(K, H)), ad = vnorm(vsub(A, K)), fold6 = shade(L.socks, -0.2), w = 3.7;
-        boxy(R, vsub(H, vmul(kd, 1.2)), vadd(K, vmul(kd, 2.4)), lyaw + tn * 0.5, w, w, (bx, bz, tt) => (tt < 0.5 ? (tt > 0.43 ? L.trim : L.shorts) : sk), id, 1.1);
-        boxy(R, vsub(K, vmul(ad, 2.4)), vadd(A, vmul(ad, 0.4)), lyaw + tn, w - 0.03, w - 0.03, (bx, bz, tt) => (tt < 0.3 ? sk : tt < 0.37 ? fold6 : tt < 0.43 || (tt > 0.49 && tt < 0.55) ? L.trim : L.socks), id, 1.0);
+        // v447 (JODIO): still blocks, but shaped like a man: loose shorts, a thigh that narrows to the knee, a calf, a slim ankle
+        const at9 = (a, b, u) => vadd(a, vmul(vsub(b, a), u)), bk = view(rotY(V(0, 0, -0.45), S.pelvisYaw));
+        boxy(R, vsub(H, vmul(kd, 1.2)), at9(H, K, 0.52), lyaw + tn * 0.3, w + 0.12, w + 0.3, (bx, bz, tt) => (tt > 0.9 || Math.abs(bx) > 3.2 && Math.abs(bz) < 1.1 ? L.trim : L.shorts), id, 0.9);
+        boxy(R, at9(H, K, 0.3), at9(H, K, 0.8), lyaw + tn * 0.5, w - 0.3, w - 0.1, () => sk, id, 1.2);
+        boxy(R, at9(H, K, 0.6), vadd(K, vmul(kd, 2.0)), lyaw + tn * 0.6, w - 0.65, w - 0.6, () => sk, id, 1.2);
+        boxy(R, vadd(vsub(K, vmul(ad, 2.0)), vmul(bk, 0.4)), vadd(at9(K, A, 0.62), bk), lyaw + tn, w - 0.6, w - 0.45, (bx, bz, tt) => (tt < 0.36 ? sk : tt < 0.46 ? fold6 : tt < 0.56 || (tt > 0.66 && tt < 0.74) ? L.trim : L.socks), id, 1.2);
+        boxy(R, at9(K, A, 0.42), vadd(A, vmul(ad, 0.4)), lyaw + tn, w - 1.0, w - 1.0, () => L.socks, id, 1.0);
         const he = J['heel' + sd], fd = vnorm(vsub(J['toe' + sd], he)), dn = V(0, -1, 0), b0 = vsub(he, vmul(fd, 2.4)), b1 = vadd(J['toe' + sd], vmul(fd, 0.9));
         boxy(R, vadd(b0, V(0, 0.75, 0)), vadd(b1, V(0, 0.45, 0)), fyaw, w + 0.12, 1.75, (bx, bz, tt) => (tt > 0.45 && tt < 0.72 && Math.abs(bx) < 1.3 ? '#f0f0f0' : tt > 0.25 && tt < 0.42 && Math.abs(bx) > 2.8 ? L.bootsL : L.boots), id, 1.5);
         boxy(R, vadd(b0, vmul(dn, 1.15)), vadd(b1, vmul(dn, 1.15)), fyaw, w + 0.2, 0.5, () => sole, id, 0.2);
@@ -1345,8 +1350,8 @@ window.RUT = window.RUT || {};
     };
     if (TR) {                                                                  // R15: LowerTorso (shirt hem over the hips) and UpperTorso, overlapping at the waist
       const f = (WAIST - 1) / tLen, wy = yaw + S.torsoYaw * 0.55 + S.pelvisYaw * 0.45, ov = vmul(S.up, 1.2);
-      boxy(R, vadd(tBase, V(0, -0.5, 0)), vadd(J.waist, view(vmul(S.upL, 0.9))), wy, 7.42, 4.02, (bx, bz, tt) => shirtAt(bx, bz, tt * f), ID.body, 0.8);
-      boxy(R, vsub(J.waist, view(ov)), J.neck, tyaw, 7.6, 4.15, (bx, bz, tt) => shirtAt(bx, bz, f + (1 - f) * tt), ID.body, 1.9);
+      boxy(R, vadd(tBase, V(0, -0.5, 0)), vadd(J.waist, view(vmul(S.upL, 0.9))), wy, 6.75, 3.8, (bx, bz, tt) => shirtAt(bx, bz, tt * f), ID.body, 0.9);
+      boxy(R, vsub(J.waist, view(ov)), J.neck, tyaw, 7.8, 4.35, (bx, bz, tt) => shirtAt(bx, bz, f + (1 - f) * tt), ID.body, 1.9);
     } else tube(R, tBase, J.neck, tyaw, 5.8 * L.bw, 7.4 * L.bw, 3.9, shirtAt, ID.body, true);
 
     // ---- arms: sleeve with a cuff, then skin (keepers: long sleeves and big gloves)
@@ -1355,9 +1360,9 @@ window.RUT = window.RUT || {};
       const id = sd === 'L' ? ID.armL : ID.armR;
       if (r6 && TR) {   // v413: R6 arm: one even block from the top of the shoulder to the hand, flush with the torso, overlapping at the elbow
         const sh = J['sh' + sd], eb = J['elbow' + sd], ha = J['hand' + sd], ud = vnorm(vsub(eb, sh)), fd = vnorm(vsub(ha, eb)), sc = sleeve[k], w = 3.5;
-        boxy(R, vsub(sh, vmul(ud, 2.3)), vadd(eb, vmul(ud, 2.2)), tyaw, w, w, (bx, bz, tt) => (isGK ? sc : tt < 0.6 ? sc : tt < 0.67 ? L.trim : sk), id, 1.5);
-        const wr = vsub(ha, vmul(fd, 0.9)), hd = vnorm(view(S['hdir' + sd])), hw = isGK ? 3.75 : 3.2;
-        boxy(R, vsub(eb, vmul(fd, 2.2)), vadd(wr, vmul(fd, 0.7)), tyaw, w - 0.03, w - 0.03, (bx, bz, tt) => (isGK ? (tt > 0.8 ? L.trim : sc) : sk), id, 1.2);
+        boxy(R, vsub(sh, vmul(ud, 2.3)), isGK ? vadd(eb, vmul(ud, 1.9)) : vadd(sh, vmul(vsub(eb, sh), 0.72)), tyaw, w - 0.05, w + 0.05, (bx, bz, tt) => (isGK ? sc : tt > 0.86 ? L.trim : sc), id, 1.6); if (!isGK) boxy(R, vadd(sh, vmul(vsub(eb, sh), 0.35)), vadd(eb, vmul(ud, 1.8)), tyaw, w - 0.62, w - 0.55, () => sk, id, 1.2);
+        const wr = vsub(ha, vmul(fd, 0.9)), hd = vnorm(view(S['hdir' + sd])), hw = isGK ? 3.75 : 2.8;
+        boxy(R, vsub(eb, vmul(fd, 1.8)), vadd(wr, vmul(fd, 0.7)), tyaw, isGK ? w - 0.35 : w - 0.75, isGK ? w - 0.35 : w - 0.7, (bx, bz, tt) => (isGK ? (tt > 0.8 ? L.trim : sc) : sk), id, 1.2);
         boxy(R, vsub(wr, vmul(hd, 0.6)), vadd(wr, vmul(hd, isGK ? 3.6 : 3.0)), tyaw, hw, hw * 0.86, () => hand, id, 1.5);             // the hand bends at the wrist
         { const sg = sd === 'L' ? 1 : -1, tb = vadd(wr, vadd(vmul(hd, 0.7), view(rotY(V(-sg * 1.2, 0, 2.6), S.torsoYaw)))); capsule(R, tb, vadd(tb, vmul(hd, 1.5)), 0.95, 0.8, () => hand, id); }
         return;
@@ -1611,13 +1616,13 @@ window.RUT = window.RUT || {};
    */
   const CYC = {      // [phase, thigh forward, knee bend, foot (toes down +)]
     walk: [[0, 23, 4, -0.22], [0.14, 14, 14, 0], [0.32, 0, 6, 0], [0.5, -16, 10, 0.18], [0.62, -14, 40, 0.62], [0.76, 12, 58, 0.3], [0.89, 26, 24, -0.12]],
-    jog: [[0, 27, 14, -0.12], [0.14, 14, 34, 0], [0.32, -14, 18, 0.28], [0.42, -22, 34, 0.8], [0.57, -6, 84, 0.9], [0.72, 26, 88, 0.35], [0.86, 41, 48, -0.05]],
-    sprint: [[0, 24, 20, 0.1], [0.1, 8, 34, 0.08], [0.24, -20, 18, 0.5], [0.34, -36, 24, 0.95], [0.48, -20, 100, 1.05], [0.64, 28, 122, 0.55], [0.8, 64, 86, 0.1], [0.91, 46, 36, -0.02]],   // v418: he pushes from behind his body, folds the heel up to the seat, then drives the knee
+    jog: [[0, 26, 12, -0.14], [0.12, 14, 36, 0], [0.31, -18, 15, 0.35], [0.41, -28, 34, 0.9], [0.56, -8, 94, 1.0], [0.71, 30, 96, 0.4], [0.86, 48, 50, -0.08]],      // v447: from slow-motion film of players in training: a real push off the toes and a longer float
+    sprint: [[0, 22, 16, 0.12], [0.09, 6, 34, 0.08], [0.22, -24, 14, 0.55], [0.32, -44, 20, 1.05], [0.46, -26, 108, 1.1], [0.62, 32, 130, 0.55], [0.79, 76, 88, 0.05], [0.91, 52, 30, -0.06]],   // v418: he pushes from behind his body, folds the heel up to the seat, then drives the knee
     reach: [[0, 38, 8, 0.1], [0.14, 18, 36, 0], [0.32, -10, 28, 0.25], [0.43, -18, 42, 0.7], [0.58, -2, 80, 0.7], [0.74, 30, 78, 0.2], [0.86, 50, 44, 0.05], [0.95, 48, 10, 0.25]],
-    dribble: [[0, 25, 20, -0.05], [0.14, 14, 42, 0], [0.32, -10, 28, 0.25], [0.43, -18, 42, 0.7], [0.58, -2, 78, 0.7], [0.74, 27, 76, 0.2], [0.88, 36, 44, -0.1]],
+    dribble: [[0, 27, 20, -0.05], [0.14, 14, 46, 0], [0.32, -14, 28, 0.3], [0.43, -23, 42, 0.8], [0.58, -3, 86, 0.8], [0.74, 32, 82, 0.2], [0.88, 42, 46, -0.1]],
   };
-  const BODY = { walk: { lean: 0.03, fly: 0, arm: 0.42, mid: 0.02, elbow: 0.42, twist: 0.13, sway: 0.5, wide: 0.1 }, jog: { lean: 0.26, fly: 1.7, arm: 0.72, mid: -0.05, elbow: 1.5, twist: 0.2, sway: 0.4, wide: 0.15 },
-    sprint: { lean: 0.56, fly: 2.8, arm: 1.08, mid: -0.12, elbow: 1.5, twist: 0.3, sway: 0.25, wide: 0.1 }, dribble: { lean: 0.27, fly: 0.7, arm: 0.6, mid: -0.05, elbow: 1.15, twist: 0.16, sway: 0.45, wide: 0.42 } };
+  const BODY = { walk: { lean: 0.03, fly: 0, arm: 0.42, mid: 0.02, elbow: 0.42, twist: 0.13, sway: 0.5, wide: 0.1 }, jog: { lean: 0.17, fly: 2.5, arm: 0.88, mid: -0.04, elbow: 1.45, twist: 0.27, sway: 0.5, wide: 0.17 },
+    sprint: { lean: 0.3, fly: 4.0, arm: 1.3, mid: -0.1, elbow: 1.42, twist: 0.42, sway: 0.3, wide: 0.13 }, dribble: { lean: 0.24, fly: 1.1, arm: 0.72, mid: -0.05, elbow: 1.05, twist: 0.24, sway: 0.7, wide: 0.52 } };
   const cyc = (K, ph, j) => {                                                    // periodic Catmull-Rom: no corners anywhere in the stride
     const n = K.length; ph = ((ph % 1) + 1) % 1; let i = n - 1; while (i > 0 && K[i][0] > ph) i--; const g = q => K[((q % n) + n) % n], T = q => g(q)[0] + Math.floor(q / n), t0 = T(i), t1 = T(i + 1), h = t1 - t0, u = (ph - t0) / h;
     const m0 = (g(i + 1)[j] - g(i - 1)[j]) / (T(i + 1) - T(i - 1)) * h, m1 = (g(i + 2)[j] - g(i)[j]) / (T(i + 2) - T(i)) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * g(i)[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * g(i + 1)[j] + (u3 - u2) * m1; };
@@ -1675,6 +1680,11 @@ window.RUT = window.RUT || {};
     hurdle: { d: 0.5, k: [[0, { la: 26, lk: 50, ra: -12, rk: 30, ln: 0.28, Lr: 0.6, Rr: 0.6 }], [0.4, { up: 5.2, la: 56, lk: 74, ra: 20, rk: 96, ln: 0.3, Lp: 0.3, Lr: 1.4, Le: 0.3, Rp: -0.2, Rr: 1.4, Re: 0.3, hd: 0.35 }], [0.74, { up: 0.6, la: 20, lk: 34, ra: -4, rk: 60, Lr: 1.0, Rr: 1.0 }], [1, { up: 0, la: -6, lk: 34, ra: 24, rk: 44, ln: 0.34, Lr: 0.4, Rr: 0.4, Le: 1.1, Re: 1.1, hd: 0.1 }]] },
     jockey: { d: 1, loop: 1, k: [[0, { la: 16, lk: 44, lo: 14, lw: 24, ra: 8, rk: 40, ro: 14, rw: 24, ln: 0.34, hd: -0.12, yw: 0.22, Lp: 0.45, Lr: 0.8, Le: 0.7, Rp: 0.3, Rr: 0.8, Re: 0.7 }], [0.25, { la: 24, lk: 60, lo: 22, x: 1.1, rl: 0.05, tw: 0.08 }], [0.5, { la: 14, lk: 42, lo: 13, ra: 10, rk: 42, ro: 14, x: 0, rl: 0, tw: 0 }], [0.75, { ra: 20, rk: 58, ro: 22, x: -1.1, rl: -0.05, tw: -0.08 }], [1, { la: 16, lk: 44, lo: 14, ra: 8, rk: 40, ro: 14, x: 0, rl: 0, tw: 0 }]] },
     // ---- v419: on the ball. cutin = plants and hooks it across his body, sole = standing still he rolls it under his studs
+    // ---- v447 (from slow-motion film): sost = stepovers one after the other on the run: hips low, the foot goes round the FRONT of the ball from the inside out, the body drops over that side; sopush = he plants, and the outside of the other boot pushes the ball away
+    sost: { d: 0.54, loop: 1, b: [[0, 0.8, 10.4], [0.25, 0, 11.4], [0.5, -0.8, 10.4], [0.75, 0, 11.4], [1, 0.8, 10.4]], k: [[0, { ra: 26, rk: 52, ro: -14, rw: -8, la: -8, lk: 38, lo: 16, ln: 0.3, hd: 0.5, rl: 0.16, x: 2.2, tw: 0.3, Lp: 0.2, Lr: 1.25, Le: 0.35, Rp: -0.1, Rr: 0.8, Re: 0.6 }], [0.15, { ra: 58, rk: 26, ro: -10, up: 0.5, rl: 0.04, x: 0.8, tw: 0.1, la: -10, lk: 40, lo: 10 }], [0.29, { ra: 52, rk: 14, ro: 22, rw: 14, up: 0.2, rl: -0.14, x: -1.2, tw: -0.22, Rr: 1.2, Lr: 0.9 }], [0.42, { ra: 10, rk: 34, ro: 26, up: 0, rl: -0.24, x: -2.8, tw: -0.36, la: 10, lk: 58, lo: -8, Rr: 1.35, Lr: 0.8 }], [0.5, { la: 26, lk: 52, lo: -14, lw: -8, ra: -8, rk: 38, ro: 16, rl: -0.16, x: -2.2, tw: -0.3, Rp: 0.2, Rr: 1.25, Re: 0.35, Lp: -0.1, Lr: 0.8, Le: 0.6 }], [0.65, { la: 58, lk: 26, lo: -10, up: 0.5, rl: -0.04, x: -0.8, tw: -0.1, ra: -10, rk: 40, ro: 10 }], [0.79, { la: 52, lk: 14, lo: 22, lw: 14, up: 0.2, rl: 0.14, x: 1.2, tw: 0.22, Lr: 1.2, Rr: 0.9 }], [0.92, { la: 10, lk: 34, lo: 26, up: 0, rl: 0.24, x: 2.8, tw: 0.36, ra: 10, rk: 58, ro: -8, Lr: 1.35, Rr: 0.8 }], [1, { ra: 26, rk: 52, ro: -14, rw: -8, la: -8, lk: 38, lo: 16, lw: 8, rl: 0.16, x: 2.2, tw: 0.3, Lp: 0.2, Lr: 1.25, Le: 0.35, Rp: -0.1, Rr: 0.8, Re: 0.6 }]] },
+    sopush: { d: 0.26, b: [[0, 0.4, 10.6], [0.38, 1.4, 11], [1, 8.5, 19]], k: [[0, { ra: -4, rk: 46, ro: 28, la: 18, lk: 56, lo: -6, ln: 0.32, hd: 0.45, rl: -0.3, x: -3.2, tw: -0.4, Rr: 1.4, Lr: 0.7, Rp: 0.1, Lp: 0.1 }], [0.38, { la: 40, lk: 22, lo: 16, lw: -34, lf: 0.2, ra: -14, rk: 30, ro: 26, rl: -0.1, x: -1.2, tw: 0.1, Lr: 1.1 }], [1, { la: 30, lk: 18, lo: 14, lw: -8, lf: 0, ra: -34, rk: 26, ro: 10, rf: 0.8, rl: 0.24, x: 1.6, tw: 0.28, ln: 0.4, hd: 0.1, Lp: -0.6, Lr: 0.5, Le: 1.1, Rp: 0.8, Rr: 0.5, Re: 1.1, up: 0.8 }]] },
+    // the knuckleball: a full swing through the middle of the ball, then the leg STOPS: hardly any follow-through, weight falling on the ball
+    knuckle: { d: 0.98, c: 0.42, k: [[0, { ra: -22, rk: 40, ro: 9, la: 42, lk: 6, rl: 0.08, yw: -0.25, tw: 0.55, Lp: -0.6, Lr: 1.15, Le: 0.25, Rp: 0.6, Rr: 0.4, Re: 0.85, ln: -0.04, hd: 0.45, up: 0.3 }], [0.19, { ra: -62, rk: 122, ro: 15, la: 18, lk: 22, rl: 0.2, yw: -0.45, tw: 1.05, Lp: -1.05, Lr: 1.55, Le: 0.1, Rp: 0.85, ln: -0.16, hd: 0.6, up: 0 }], [0.32, { ra: 6, rk: 102, ro: 9, la: 3, lk: 36, tw: 0.42, yw: 0, Lp: -0.5, Lr: 1.5, Rp: 0.2, ln: 0.14, rl: 0.16 }], [0.42, { ra: 28, rk: 16, ro: 4, rf: 0.6, la: -6, lk: 30, tw: -0.12, yw: 0.16, Lp: 0.15, Lr: 1.35, Rp: -0.3, ln: 0.4, hd: 0.7 }], [0.52, { ra: 44, rk: 10, ro: 1, rf: 0.35, tw: -0.3, yw: 0.2, Lp: 0.4, Rp: -0.45, ln: 0.46, la: -12, lk: 26 }], [0.66, { ra: 42, rk: 34, ro: 3, rf: 0, tw: -0.28, la: -14, lk: 34, lf: 0.4, ln: 0.42, up: 1.2, hd: 0.2, Lr: 1.1 }], [0.84, { ra: 18, rk: 30, la: -16, lk: 40, lf: 0, up: 0, tw: -0.1, yw: 0.06, ln: 0.32, hd: -0.05, Lp: 0.2, Rp: -0.1, rl: 0 }], [1, { ra: -4, rk: 26, ro: 5, la: 22, lk: 40, tw: 0, yw: 0, ln: 0.22, hd: -0.05, Lp: -0.1, Lr: 0.35, Le: 1.0, Rp: 0.1, Rr: 0.35, Re: 1.0 }]] },
     cutin: { d: 0.44, b: [[0, -2.6, 10], [0.34, -3.4, 8.4], [0.7, 4.0, 8.6], [1, 3.0, 13]], k: [[0, { ra: 28, rk: 22, la: -10, lk: 30, ln: 0.26, hd: 0.55, rl: -0.08, Lr: 0.7, Rr: 0.7 }], [0.34, { ra: 34, rk: 28, ro: 20, rw: 30, la: 4, lk: 50, rl: -0.24, x: -1.6, tw: -0.3, ln: 0.32, Lr: 1.2, Rr: 0.6 }], [0.68, { ra: 28, rk: 36, ro: -20, rw: 60, rl: 0.2, x: 1.6, tw: 0.35, Lr: 0.7, Rr: 1.2 }], [1, { ra: -4, rk: 34, ro: 5, rw: 8, la: 26, lk: 42, rl: 0.06, x: 0, tw: 0, ln: 0.36, hd: 0.2, Lr: 0.4, Rr: 0.4 }]] },
     sole: { d: 1.7, loop: 1, b: [[0, -3.4, 8.6], [0.5, -3.2, 5.2], [1, -3.4, 8.6]], k: [[0, { ra: 36, rk: 42, ro: 3, la: -2, lk: 18, ln: 0.16, hd: 0.35, Lp: 0.3, Lr: 0.6, Le: 0.6, Rp: 0.1, Rr: 0.6, Re: 0.6 }], [0.5, { ra: 20, rk: 48, ln: 0.12, hd: 0.05, rl: 0.04 }], [1, { ra: 36, rk: 42, ln: 0.16, hd: 0.35, rl: 0 }]] },
     // ---- v419: in the air. headwin climbs above his man with the arms up for balance, headlose goes up late and is moved off it, nod = a free header from the ground

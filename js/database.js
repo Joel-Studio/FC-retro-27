@@ -614,12 +614,12 @@ window.RUT = window.RUT || {};
     const r = rng(hashStr(seedName + '#sub'));
     const sub = {};
     if (pos === 'GK') {
-      Object.keys(GK_SUB).forEach(k => { sub[GK_SUB[k]] = clamp(face[k] + Math.round((r() - 0.5) * 4), 20, 99); });
+      Object.keys(GK_SUB).forEach(k => { sub[GK_SUB[k]] = clamp(face[k] + Math.round((r() - 0.5) * 4), 20, 98); });
       // outfield-ish values the engine still reads (movement)
       sub.acceleration = clamp(face.def + Math.round((r() - 0.5) * 8), 25, 75);
       sub.sprintSpeed = clamp(face.def + Math.round((r() - 0.5) * 8), 25, 75);
       sub.agility = 55 + Math.round(r() * 15); sub.balance = 50 + Math.round(r() * 15);
-      sub.reactions = clamp(face.dri - 2, 40, 99); sub.shortPassing = clamp(face.pas - 15, 30, 80);
+      sub.reactions = clamp(face.dri - 2, 40, 98); sub.shortPassing = clamp(face.pas - 15, 30, 80);
       sub.longPassing = clamp(face.pas - 5, 30, 90); sub.strength = 60 + Math.round(r() * 25);
       sub.stamina = 40 + Math.round(r() * 20);
       // keepers still need every outfield key (the engine reads them when a GK carries the ball)
@@ -634,7 +634,7 @@ window.RUT = window.RUT || {};
     // keep acceleration & sprint speed honest to the face PAC (FC formula ~45/55)
     const drift = Math.round((r() - 0.5) * 8);
     sub.acceleration = face.pac + drift; sub.sprintSpeed = face.pac - Math.round(drift * 0.8);
-    Object.keys(sub).forEach(k => { sub[k] = clamp(sub[k], 20, 99); });
+    Object.keys(sub).forEach(k => { sub[k] = clamp(sub[k], 20, 98); });
     return sub;
   }
 
@@ -747,7 +747,7 @@ window.RUT = window.RUT || {};
     const st = CHEM_STYLES[styleId];
     if (!st || !chem) return card;
     const sub = Object.assign({}, card.sub);
-    Object.entries(st.sub).forEach(([k, v]) => { if (sub[k] != null) sub[k] = clamp(sub[k] + Math.round(v * chem / 3), 1, 99); });
+    Object.entries(st.sub).forEach(([k, v]) => { if (sub[k] != null) sub[k] = clamp(sub[k] + Math.round(v * chem / 3), 1, 98); });
     const face = Object.assign({}, card.face);
     const avg = keys => Math.round(keys.reduce((a, k) => a + (sub[k] || 0), 0) / keys.length);
     if (card.position !== 'GK') {
@@ -1100,12 +1100,12 @@ window.RUT = window.RUT || {};
   const STAT_BOOST = { 'Harry Kane': { pas: 3 }, 'Lamine Yamal': { sho: 2, pas: 4 } };
   players.forEach(c => {
     const bo = STAT_BOOST[c.name]; if (!bo) return;
-    Object.keys(bo).forEach(k => { const m = 1 + bo[k] / 100; c.face[k] = clamp(Math.round(c.face[k] * m), 1, 99); (SUB_MAP[k] || []).forEach(x => { c.sub[x] = clamp(Math.round(c.sub[x] * m), 1, 99); }); });
+    Object.keys(bo).forEach(k => { const m = 1 + bo[k] / 100; c.face[k] = clamp(Math.round(c.face[k] * m), 1, 98); (SUB_MAP[k] || []).forEach(x => { c.sub[x] = clamp(Math.round(c.sub[x] * m), 1, 98); }); });
     c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare);
   });
   // v295 (JODIO): wingers' shooting and passing looked far too low for their overall (Luis Diaz 88 with 82 shooting, Kvaratskhelia 89 with 83, Leao 86 with 76 passing).
   // A winger rated 82+ now shoots at least overall-3 and passes at least overall-6; the sub-stats behind each number rise by the same ratio.
-  const liftFace = (c, k, min) => { const cur = c.face[k]; if (cur >= min) return; const m = min / cur; c.face[k] = min; (SUB_MAP[k] || []).forEach(x => { if (c.sub[x] != null) c.sub[x] = clamp(Math.round(c.sub[x] * m), 1, 99); }); };
+  const liftFace = (c, k, min) => { const cur = c.face[k]; if (cur >= min) return; const m = min / cur; c.face[k] = min; (SUB_MAP[k] || []).forEach(x => { if (c.sub[x] != null) c.sub[x] = clamp(Math.round(c.sub[x] * m), 1, 98); }); };
   players.forEach(c => {
     if (c.rating >= 82 && (c.position === 'LW' || c.position === 'RW')) { liftFace(c, 'sho', c.rating - 3); liftFace(c, 'pas', c.rating - 6); c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare); }
   });
@@ -1126,12 +1126,12 @@ window.RUT = window.RUT || {};
   players.forEach(c => {
     if (c.name !== 'Erling Haaland' && c.name !== 'Cristiano Ronaldo') return;
     const f = c.sub.finishing || 0; c.sub.headingAccuracy = Math.max(c.sub.headingAccuracy || 0, f); c.sub.jumping = Math.max(c.sub.jumping || 0, f);
-    c.rating = Math.min(99, c.rating + 1);
+    c.rating = Math.min(98, c.rating + 1);
     ['def', 'phy'].forEach(g => { const ks = SUB_MAP[g] || []; if (ks.length) c.face[g] = Math.max(c.face[g] || 0, Math.round(ks.reduce((a, k) => a + (c.sub[k] || 0), 0) / ks.length)); });
     c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare);
   });
   // v329 (JODIO): every Ronaldo card is 5% faster in pace (sprint speed, acceleration, the PAC face number), capped at 99
-  players.forEach(c => { if (c.name !== 'Cristiano Ronaldo') return; ['sprintSpeed', 'acceleration', 'speed'].forEach(k => { if (c.sub[k] != null) c.sub[k] = Math.min(99, Math.round(c.sub[k] * 1.05)); }); if (c.face && c.face.pac != null) c.face.pac = Math.min(99, Math.round(c.face.pac * 1.05)); c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare); });
+  players.forEach(c => { if (c.name !== 'Cristiano Ronaldo') return; ['sprintSpeed', 'acceleration', 'speed'].forEach(k => { if (c.sub[k] != null) c.sub[k] = Math.min(98, Math.round(c.sub[k] * 1.05)); }); if (c.face && c.face.pac != null) c.face.pac = Math.min(98, Math.round(c.face.pac * 1.05)); c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare); });
   // v331 (JODIO): Ronaldo, Kane and Haaland get Precision Header+ instead of Chip Shot (promo copies are built from these cards)
   players.forEach(c => { if (!/^(Cristiano Ronaldo|Harry Kane|Erling Haaland)$/.test(c.name)) return; const ps = c.playStyles.filter(n => !/^Chip Shot/.test(n) && !/^Precision Header/.test(n)); ps.splice(1, 0, 'Precision Header+'); c.playStyles = ps.slice(0, 5); c.value = valuation(c.rating, c.face, c.playStyles, c.position, c.rare); });
   all.forEach(capFace);
@@ -1207,9 +1207,9 @@ window.RUT = window.RUT || {};
     const id = newId || (baseId + '_' + promo + '_' + boost);
     if (byId[id]) return byId[id];
     if (promo === 'bdor') {   // boost = the nominee's rank (1-30)
-      const rank = boost, target = bdorRating(rank), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const rank = boost, target = bdorRating(rank), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
-      { const att = ['ST', 'CF', 'LW', 'RW', 'LF', 'RF'].includes(base.position), mid = ['CM', 'CAM', 'CDM', 'LM', 'RM'].includes(base.position), lift = (k, min) => { if (face[k] >= min) return; const m = min / face[k]; face[k] = min; (SUB_MAP[k] || []).forEach(x => { if (sub[x] != null) sub[x] = clamp(Math.round(sub[x] * m), 1, 99); }); };
+      { const att = ['ST', 'CF', 'LW', 'RW', 'LF', 'RF'].includes(base.position), mid = ['CM', 'CAM', 'CDM', 'LM', 'RM'].includes(base.position), lift = (k, min) => { if (face[k] >= min) return; const m = min / face[k]; face[k] = min; (SUB_MAP[k] || []).forEach(x => { if (sub[x] != null) sub[x] = clamp(Math.round(sub[x] * m), 1, 98); }); };
         if (att) lift('sho', 90); if (att || mid) lift('pas', 90); }   // v295 (JODIO): a Ballon d'Or attacker shoots 90+, an attacker or midfielder passes 90+
       const want = rank <= 3 ? 4 : 3, ps = base.playStyles.slice();
       for (let n = 0; n < 4 && ps.filter(x => /\+$/.test(x)).length < want; n++) { const nw = newStylesFor(Object.assign({}, base, { playStyles: ps }), sub); if (!nw) break; ps.push(nw); }
@@ -1220,7 +1220,7 @@ window.RUT = window.RUT || {};
       return card;
     }
     if (promo === 'toty' || promo === 'tots') {   // v257: boost = 1-based place in RUT.SEASON_DATA[promo].picks; the pick's own rating, 3 gold PlayStyles (and so 3 Gametraits)
-      const S = (RUT.SEASON_DATA || {})[promo] || { picks: [] }, pk = S.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 5), base.rating, 99), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const S = (RUT.SEASON_DATA || {})[promo] || { picks: [] }, pk = S.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 5), base.rating, 98), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
       const ps = base.playStyles.slice(); for (let n = 0; n < 4 && ps.filter(x => /\+$/.test(x)).length < 3; n++) { const nw = newStylesFor(Object.assign({}, base, { playStyles: ps }), sub); if (!nw) break; ps.push(nw); }
       const card = Object.assign({}, base, { id, rating: target, rarity: 'promo', promo, face, sub, rare: true, baseId, pickIdx: boost, potLg: promo === 'tots' ? base.league : undefined, seasonInfo: { label: S.label, why: pk.why }, playStyles: psGate(target, sub, ps, base.playStyles, 3) });
@@ -1229,9 +1229,9 @@ window.RUT = window.RUT || {};
     }
     if (promo === 'pfty' || promo === 'tafc' || promo === 'tpsg') {   // v446: the club Team of the Year cards are built the same way, with 3 PlayStyles+
       const TP = promo === 'pfty' ? null : (RUT.TEAM_PROMO || {})[promo], NP = TP ? 3 : 4;   // v409 (JODIO): Players of the Year. boost = 1-based place in RUT.PFTY_DATA.picks: the given overall, endgame key stats, a 2025/26 form tilt, 4 PlayStyles+ (2 Gametraits+ in gametrait.js)
-      const P = TP || RUT.PFTY_DATA || { picks: [] }, pk = P.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 6), base.rating, 99), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const P = TP || RUT.PFTY_DATA || { picks: [] }, pk = P.picks[boost - 1] || {}, target = clamp(pk.rating || Math.min(97, base.rating + 6), base.rating, 98), k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
-      const pos = pk.pos || base.position, gk = pos === 'GK', move = (g, d) => { if (!d) return; face[g] = clamp(face[g] + d, 1, 99); if (gk) { if (sub[GK_SUB[g]] != null) sub[GK_SUB[g]] = clamp(sub[GK_SUB[g]] + d, 1, 99); } else (SUB_MAP[g] || []).forEach(s => { if (sub[s] != null) sub[s] = clamp(sub[s] + d, 1, 99); }); };
+      const pos = pk.pos || base.position, gk = pos === 'GK', move = (g, d) => { if (!d) return; face[g] = clamp(face[g] + d, 1, 98); if (gk) { if (sub[GK_SUB[g]] != null) sub[GK_SUB[g]] = clamp(sub[GK_SUB[g]] + d, 1, 98); } else (SUB_MAP[g] || []).forEach(s => { if (sub[s] != null) sub[s] = clamp(sub[s] + d, 1, 98); }); };
       const KEY = { ST: ['sho', 'pac', 'dri'], CF: ['sho', 'dri', 'pas'], LW: ['pac', 'dri', 'sho'], RW: ['pac', 'dri', 'sho'], LM: ['pac', 'dri', 'pas'], RM: ['pac', 'dri', 'pas'], CAM: ['pas', 'dri', 'sho'], CM: ['pas', 'dri'], CDM: ['def', 'pas', 'phy'], CB: ['def', 'phy'], LB: ['pac', 'def', 'pas'], RB: ['pac', 'def', 'pas'], LWB: ['pac', 'def', 'pas'], RWB: ['pac', 'def', 'pas'], GK: ['pac', 'dri', 'phy'] };
       (KEY[pos] || []).forEach((g, i) => { const floor = target - (i === 0 ? 0 : 2); if (face[g] < floor) move(g, floor - face[g]); });   // 'endgame' key stats, like a TOTY item
       Object.keys(pk.form || {}).forEach(g => move(g, pk.form[g]));                                                                     // 2025/26 form
@@ -1247,15 +1247,15 @@ window.RUT = window.RUT || {};
       byId[id] = card; all.push(card); return card;
     }
     if (promo === 'fstar') {   // v351 (JODIO): Future Star, boost = 1-based place in RUT.FSTAR.picks. Flat +1% (at least +1 OVR), no PlayStyles, `pot` = the most evolutions can reach
-      const F = RUT.FSTAR || { picks: [] }, pk = F.picks[boost - 1] || {}, k = 1.01, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const F = RUT.FSTAR || { picks: [] }, pk = F.picks[boost - 1] || {}, k = 1.01, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
-      const rating = Math.min(99, Math.max(base.rating + 1, up(base.rating)));
+      const rating = Math.min(98, Math.max(base.rating + 1, up(base.rating)));
       const card = Object.assign({}, base, { id, rating, rarity: 'promo', promo, face, sub, rare: true, baseId, pickIdx: boost, fstarPct: 1, pot: Math.max(rating, pk.pot || rating), playStyles: [] });
       card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * 1.7);
       byId[id] = card; all.push(card); return card;
     }
     if (promo === 'award') {   // boost = 1-based index into AWARDS
-      const a = AWARDS[boost - 1] || AWARDS[0], target = 94, k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const a = AWARDS[boost - 1] || AWARDS[0], target = 94, k = target / base.rating, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
       const ps = base.playStyles.slice(); for (let n = 0; n < 4 && ps.filter(x => /\+$/.test(x)).length < 3; n++) { const nw = newStylesFor(Object.assign({}, base, { playStyles: ps }), sub); if (!nw) break; ps.push(nw); }
       const card = Object.assign({}, base, { id, rating: target, rarity: 'promo', promo, award: a[2], awardShort: a[1], face, sub, rare: true, baseId, playStyles: psGate(target, sub, ps, base.playStyles, 3) });
@@ -1263,7 +1263,7 @@ window.RUT = window.RUT || {};
       byId[id] = card; all.push(card); return card;
     }
     if (promo === 'lpotw' || promo === 'lpotm') {   // v249 (JODIO): Player of the Week +1% (max 92), Player of the Month +2% (max 93)
-      const k = promo === 'lpotw' ? 1.01 : 1.02, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+      const k = promo === 'lpotw' ? 1.01 : 1.02, up = v => clamp(Math.round(v * k), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(x => { face[x] = up(base.face[x]); }); Object.keys(base.sub).forEach(x => { sub[x] = up(base.sub[x]); });
       const rating = Math.min(promo === 'lpotw' ? 92 : 93, Math.max(base.rating + 1, up(base.rating)));
       // v258 (JODIO): one player can get each of these cards up to 3 times (boost 1/2, 101/102, 201/202 = 1st/2nd/3rd); every repeat carries different PlayStyles+ and Gametraits+
@@ -1275,7 +1275,7 @@ window.RUT = window.RUT || {};
       byId[id] = card; all.push(card); return card;
     }
     if (promo === 'nlstar') {
-      const nt = nlTier(base.nation, 0), up = v => clamp(Math.round(v * (1 + nt.pct / 100)), 1, 99), face = {}, sub = {};
+      const nt = nlTier(base.nation, 0), up = v => clamp(Math.round(v * (1 + nt.pct / 100)), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(k => { face[k] = up(base.face[k]); }); Object.keys(base.sub).forEach(k => { sub[k] = up(base.sub[k]); });
       const rating = Math.min(nt.cap, up(base.rating)), nw = newStylesFor(base, sub);
       const card = Object.assign({}, base, { id, rating, rarity: 'promo', promo, face, sub, rare: true, baseId, playStyles: psGate(rating, sub, base.playStyles.concat(nw ? [nw] : []), base.playStyles, 2) });
@@ -1284,7 +1284,7 @@ window.RUT = window.RUT || {};
       return card;
     }
     if (promo === 'clpromo') {   // Champions League promo (v98): +4% on every stat, overall capped at 93, the base PlayStyles + one new
-      const pct = clBoost[baseId] || 4, up = v => clamp(Math.round(v * (1 + pct / 100)), 1, 99), face = {}, sub = {};   // v110: the 100 top-20-team cards get +3% to +8% from their real CL ratings (clBoost, set in cl.js), the rest +4%
+      const pct = clBoost[baseId] || 4, up = v => clamp(Math.round(v * (1 + pct / 100)), 1, 98), face = {}, sub = {};   // v110: the 100 top-20-team cards get +3% to +8% from their real CL ratings (clBoost, set in cl.js), the rest +4%
       Object.keys(base.face).forEach(k => { face[k] = up(base.face[k]); }); Object.keys(base.sub).forEach(k => { sub[k] = up(base.sub[k]); });
       const rating = Math.min(93, up(base.rating)), nw = newStylesFor(base, sub);   // v209 (JODIO): every Champions League card tops out at 93
       const card = Object.assign({}, base, { id, rating, rarity: 'promo', promo, face, sub, rare: true, baseId, playStyles: psGate(rating, sub, base.playStyles.concat(nw ? [nw] : []), base.playStyles, 2) });
@@ -1293,7 +1293,7 @@ window.RUT = window.RUT || {};
       return card;
     }
     if (promo === 'nlpofm') {
-      const nt = nlTier(base.nation, 2), up = v => clamp(Math.round(v * (1 + nt.pct / 100)), 1, 99), face = {}, sub = {};
+      const nt = nlTier(base.nation, 2), up = v => clamp(Math.round(v * (1 + nt.pct / 100)), 1, 98), face = {}, sub = {};
       Object.keys(base.face).forEach(k => { face[k] = up(base.face[k]); }); Object.keys(base.sub).forEach(k => { sub[k] = up(base.sub[k]); });
       const rating = Math.min(nt.cap, up(base.rating)), news = NLPOFM[baseId] || [];
       const card = Object.assign({}, base, { id, rating, rarity: 'promo', promo, face, sub, rare: true, baseId, playStyles: psGate(rating, sub, news.concat(base.playStyles), news, 3) });
@@ -1301,10 +1301,10 @@ window.RUT = window.RUT || {};
       byId[id] = card; all.push(card);
       return card;
     }
-    const face = {}; Object.keys(base.face).forEach(k => { face[k] = clamp(base.face[k] + boost + (k === 'def' && base.face[k] < 50 ? -boost : 0), 1, 99); });
-    const sub = {}; Object.keys(base.sub).forEach(k => { sub[k] = clamp(base.sub[k] + boost, 1, 99); });
+    const face = {}; Object.keys(base.face).forEach(k => { face[k] = clamp(base.face[k] + boost + (k === 'def' && base.face[k] < 50 ? -boost : 0), 1, 98); });
+    const sub = {}; Object.keys(base.sub).forEach(k => { sub[k] = clamp(base.sub[k] + boost, 1, 98); });
     const card = Object.assign({}, base, {
-      id, rating: clamp(base.rating + boost, 1, 99), rarity: 'promo', promo, face, sub, rare: true,
+      id, rating: clamp(base.rating + boost, 1, 98), rarity: 'promo', promo, face, sub, rare: true,
       playStyles: base.playStyles.slice(), baseId,
     });
     card.value = roundToIncrement(valuation(card.rating, face, card.playStyles, card.position, true) * 1.4);
@@ -1341,16 +1341,16 @@ window.RUT = window.RUT || {};
   }
   /** v157 (JODIO): special (promo) cards are worth 30% more, on the market and when sold. */
   /** v226 (JODIO): face stat cap by OVR, 92 -> 95, 96 -> 98 (round(95 + (OVR-92)*0.75)). */
-  function faceCap(r) { return clamp(Math.round(95 + (r - 92) * 0.75), 30, 99); }
+  function faceCap(r) { return clamp(Math.round(95 + (r - 92) * 0.75), 30, 98); }
   function capFace(c) { if (!c || !c.face) return c; const m = faceCap(c.rating); Object.keys(c.face).forEach(k => { if (c.face[k] > m) c.face[k] = m; }); return c; }
   /** v251 (JODIO): every Olise card has pace = overall, shooting = overall - 2, passing = overall + 2 (the sub-stats move by the same amount) */
   function oliseFix(c) {
-    const want = { pac: c.rating, sho: c.rating - 2, pas: Math.min(99, c.rating + 2) };
-    Object.keys(want).forEach(g => { const d = want[g] - c.face[g]; if (!d) return; c.face[g] = want[g]; (SUB_MAP[g] || []).forEach(k => { if (c.sub[k] != null) c.sub[k] = clamp(c.sub[k] + d, 1, 99); }); });
+    const want = { pac: c.rating, sho: c.rating - 2, pas: Math.min(98, c.rating + 2) };
+    Object.keys(want).forEach(g => { const d = want[g] - c.face[g]; if (!d) return; c.face[g] = want[g]; (SUB_MAP[g] || []).forEach(k => { if (c.sub[k] != null) c.sub[k] = clamp(c.sub[k] + d, 1, 98); }); });
   }
   function mbappeFix(card) {
     if (!card || !/^Kylian Mbapp[eé]$/.test(card.name)) return card;
-    const pace = Math.min(99, card.rating + 7);
+    const pace = Math.min(98, card.rating + 7);
     card.face.pac = pace;
     SUB_MAP.pac.forEach(stat => { card.sub[stat] = pace; });
     return card;
@@ -1358,14 +1358,17 @@ window.RUT = window.RUT || {};
   function raphinhaFix(card) {
     if (!card || card.name !== 'Raphinha') return card;
     card.playStyles = ['Low Driven Shot+'].concat(card.playStyles.filter(style => !/^Low Driven Shot/.test(style)));
-    const shooting = Math.min(99, card.rating + 3);
+    const shooting = Math.min(98, card.rating + 3);
     card.face.sho = shooting;
     SUB_MAP.sho.forEach(stat => { card.sub[stat] = shooting; });
     return card;
   }
+  /** v447 (JODIO): no number on any card is higher than 98: overall, face stats and sub-stats. */
+  function cap98(c) { if (!c) return c; if (c.rating > 98) c.rating = 98; [c.face, c.sub].forEach(o => { for (const k in o || {}) if (o[k] > 98) o[k] = 98; }); return c; }
+  all.forEach(cap98); players.forEach(cap98);
   function registerPromo(baseId, promo, boost, newId) {
     const card = registerPromoRaw(baseId, promo, boost, newId);
-    if (card) capFace(card);
+    if (card) { capFace(card); cap98(card); }
     raphinhaFix(card);
     mbappeFix(card);
     if (card && card.promo === 'pfty') { let n = 0; card.playStyles = card.playStyles.filter(x => !/\+$/.test(x) || n++ < 4); }   // v409: exactly 4 PlayStyles+ on a PFTY card

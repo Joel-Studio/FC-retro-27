@@ -956,8 +956,9 @@ window.RUT = window.RUT || {};
   P.leftFoot = function (p) { if (p._lf == null) p._lf = !!(p.card.details && p.card.details.foot === 'Left'); return p._lf; };   // v421: his real stronger foot, from the card
   /** v421: the foot for this ball. A target to his left is a right-foot ball (the inside of the boot faces it), a target to his right a left-foot ball; straight ahead he uses his better foot, or the other
    *  one when a defender stands on that side. A man with a poor weak foot goes round it with the outside of the good one. (dx, dy) = where the ball goes. Returns { left, out, weak }. */
-  P.strikeFoot = function (p, dx, dy) {
+  P.strikeFoot = function (p, dx, dy, shot) {
     const L = len(dx, dy) || 1, F = len(p.fx, p.fy) || 1, cr = (p.fx * dy - p.fy * dx) / L / F, dt = (p.fx * dx + p.fy * dy) / L / F, strong = this.leftFoot(p), wf = (p.card.details && p.card.details.weakFoot) || 3; let left = strong;
+    if (shot && this.hx >= 19) { if (Math.abs(cr) > 0.2 && cr < 0 !== strong && wf >= (shot === 2 ? 3 : 5)) left = !strong; return { left, out: false, weak: left !== strong }; }      // v447 (JODIO): a left-footer shoots with his left, a right-footer with his right; a curler to the far post with the foot that bends it that way, if the weak one is good enough
     if (Math.abs(cr) > 0.3 && dt > -0.75) left = cr > 0;
     else { let nd = 2.3, sd = 0; for (const o of this.players) { if (o.team === p.team || o.isGK) continue; const ox = o.x - p.x, oy = o.y - p.y, d = len(ox, oy); if (d < nd) { nd = d; sd = (p.fx * oy - p.fy * ox) / F; } } if (Math.abs(sd) > 0.6 && wf >= 3) left = sd < 0; }
     let out = false; if (left !== strong && (wf <= 2 || wf === 3 && Math.abs(cr) < 0.55)) { left = strong; out = Math.abs(cr) > 0.3; }
@@ -1021,14 +1022,14 @@ window.RUT = window.RUT || {};
   };
 
   /** v438 (JODIO): PlayStyles count for more: a plain one works at 0.9 (was 0.55), so every PlayStyle can be felt; a PlayStyle+ keeps its 1.95. */
-  P.psUp = function (p) { if (p._psUp) return; p._psUp = 1; for (const k in p.pf) if (p.pf[k] < 1.1) p.pf[k] *= 1.64; };
+  P.psUp = function (p) { if (p._psUp) return; p._psUp = 1; for (const k in p.pf) { if (this.hx >= 19) p.pf[k] = p.pf[k] < 1.1 ? 1.3 : p.pf[k] * 1.35; else if (p.pf[k] < 1.1) p.pf[k] *= 1.64; } };      // v447 (JODIO): twice the effect again
   /** v438 (JODIO): a pass along the grass that bends. Everyone strikes it with a little curl off his stronger foot; when a defender stands in the lane, a man with the feet for it bends it round him. Returns null for a straight pass. */
   P.grassCurl = function (p, target, ang, speed, dd) {
     if (dd < 8 || dd > 45 || speed < 6) return null; const s = p.card.sub, f = p.pf, mg = this.ballM.magnus * 0.3;
     const ps = Math.max(f['Incisive Pass'] || 0, f['Pinged Pass'] || 0, f['Whipped Pass'] || 0, f['Inventive'] || 0, f['Trivela'] || 0, f['Finesse Shot'] || 0, f['Technical'] || 0), A = 0.35 + 0.6 * nrm(s.curve || 60) + 0.35 * ps;
-    const ux = Math.cos(ang), uy = Math.sin(ang); let sd = this.leftFoot(p) ? 1 : -1, th = clamp(0.08 + dd * 0.005, 0.1, 0.24) * clamp(A, 0.5, 1.2), hard = false;
+    const ux = Math.cos(ang), uy = Math.sin(ang); let sd = this.leftFoot(p) ? 1 : -1, th = clamp(0.08 + dd * 0.005, 0.1, 0.24) * clamp(A, 0.5, 1.2), hard = false; const inc = this.hx >= 19 && f['Incisive Pass']; if (inc) th = clamp(0.3 + dd * 0.012, 0.36, 0.72);      // v447 (JODIO): an incisive pass really bends on the grass on its way to him
     const hit = h => { let n = 0; for (const q of this.players) { if (q.team === p.team) continue; const rx = q.x - p.x, ry = q.y - p.y, a = (rx * ux + ry * uy) / dd; if (a < 0.06 || a > 0.96) continue; if (Math.abs(-rx * uy + ry * ux - 4 * h * a * (1 - a)) < 0.9) n++; } return n; };      // h = how far the arc swings out at half way
-    const n0 = hit(0); if (n0) { let best = n0, bh = 0; for (const h of [1.2, -1.2, 1.9, -1.9, 2.7, -2.7, 3.6, -3.6]) { if (8 * Math.abs(h) / dd > Math.min(1.35, A)) continue; const n = hit(h); if (n < best) { best = n; bh = h; } } if (bh) { sd = -Math.sign(bh); th = 8 * Math.abs(bh) / dd; hard = true; } }
+    const n0 = hit(0); if (n0) { let best = n0, bh = 0; for (const h of [1.2, -1.2, 1.9, -1.9, 2.7, -2.7, 3.6, -3.6].concat(inc ? [4.6, -4.6] : [])) { if (8 * Math.abs(h) / dd > (inc ? 1.6 : Math.min(1.35, A))) continue; const n = hit(h); if (n < best) { best = n; bh = h; } } if (bh) { sd = -Math.sign(bh); th = 8 * Math.abs(bh) / dd; hard = true; } }
     if (!hard) { const h = th * dd / 8; if (hit(-sd * h) > n0) sd = -sd; if (hit(-sd * h) > n0) return null; }      // never bent into a defender
     // the ball slows down as it rolls and the spin dies away: walk along the path once to find the first direction
     const T = dd / (0.82 * speed), sp = sd * th / (mg * (1 - Math.exp(-0.5 * T)) / 0.5); let h = 0, sn = sp, x = 0, y = 0; for (let i = 0; i < 24; i++) { const dt = T / 24, v = speed * (1 - 0.36 * (i + 0.5) / 24); h += sn * mg * dt; sn *= 1 - 0.5 * dt; x += v * Math.cos(h) * dt; y += v * Math.sin(h) * dt; }
@@ -1055,7 +1056,7 @@ window.RUT = window.RUT || {};
     const fixed = o.power != null;                                                  // human power bar: constant pace, the bar only picks the range
     if (fixed) speed = (through ? 21 : 27) * (0.92 + 0.16 * pasN);
     if (fixed && !through && !o.lob && o.power > 0.15) speed *= 1 + 0.4 * (o.power - 0.15) / 0.85;   // v205 (JODIO): held past 15% the pass is driven harder (up to +40% pace at a full bar)
-    speed *= 1 + 0.3 * pinged;
+    speed *= 1 + (this.hx >= 19 ? 0.07 : 0.3) * pinged;      // v447 (JODIO): a pinged pass is crisp and dead straight, spinning over the grass, not a missile
     if (this.sp && this.sp.kind === 'THROW IN' && this.sp.taker === p) speed *= 1 + 0.25 * (p.pf['Long Throw'] || 0);          // v148 Long Throw: more power, more distance
     if (p.isGK) speed *= 1 + 0.12 * (p.pf['Far Throw'] || 0);                                                                  // v148 Far Throw: the keeper's distribution travels further
     if (through && !fixed) speed *= 0.8;                                            // through balls are weighted, not driven: slower and shorter
@@ -1105,6 +1106,7 @@ window.RUT = window.RUT || {};
     if (through) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Incisive Pass'] || 0)) : 1 - 0.6 * (p.pf['Incisive Pass'] || 0);
     if (d > 30) err *= this.hx >= 15 ? Math.max(0.05, 1 - 0.6 * (p.pf['Long Ball Pass'] || 0)) : 1 - 0.6 * (p.pf['Long Ball Pass'] || 0);
     if (p.isGK) err *= 1 - 0.3 * (p.pf['Far Throw'] || 0);
+    if (this.hx >= 19) { if (pinged) err *= 0.3; if (d >= 20 && p.pf['Tiki Taka']) err *= 0.7; if (p.pf['Whipped Pass'] && o.lob) err *= 0.5; }      // v447: twice as true
     if (through) err = 0;
     const ang = Math.atan2(ty - p.y, tx - p.x) + clamp(this.gauss(), -2.2, 2.2) * err;
     let dd = len(tx - p.x, ty - p.y);
@@ -1168,7 +1170,7 @@ window.RUT = window.RUT || {};
     if (!cnC && inv && this.pressure(p) < 3 && this.rng() < 0.6 * inv) { // outside of the boot under pressure (Trivela+ does it too since v166)
       pspin = 0.9 * (this.rng() < 0.5 ? -1 : 1); ptrail = 'trivela';
     }
-    let gc = this.hx >= 15 && !vz && !pspin && !p.isGK && !(this.sp && this.sp.kind !== 'FREE KICK') ? this.grassCurl(p, target, ang, speed, dd) : null; if (gc && through && !gc.hard) gc = null; if (gc) { ang2 = gc.ang; pspin = gc.spin; if (gc.hard) ptrail = 'finesse'; }
+    let gc = this.hx >= 15 && !vz && !pspin && !p.isGK && !(this.sp && this.sp.kind !== 'FREE KICK') ? this.grassCurl(p, target, ang, speed, dd) : null; if (gc && through && !gc.hard && !(this.hx >= 19 && p.pf['Incisive Pass'])) gc = null; if (gc && pinged && !gc.hard && !through && this.hx >= 19) gc = null; if (gc) { ang2 = gc.ang; pspin = gc.spin; if (gc.hard || this.hx >= 19 && through) ptrail = 'finesse'; }
     this.kick(p, Math.cos(ang2) * speed, Math.sin(ang2) * speed, vz, pspin, ptrail);
     this.ball.passTo = { p: target, x: tx, y: ty, hv: fixed }; if (gc) this.ball.passTo.cv = 1;
     if (pspin && !gc && !(cnC && cnC.spKnuckle)) { this.ball.sure = true; this.ball._sureT = 0; }   // v259 (JODIO): a curving pass (Whipped Pass+, Trivela / outside of the boot, curled corner) always goes to the player it was aimed at
@@ -1213,7 +1215,7 @@ window.RUT = window.RUT || {};
    *   fatigue      a tired human player
    *   first time   a ball struck on arrival: pace comes from the incoming ball, accuracy depends on how it came and on the finisher
    */
-  P.shotCtx = function (p, ang) {
+  P.shotCtx = function (p, ang, sf) {
     const s = p.card.sub, b = this.ball, dx = Math.cos(ang), dy = Math.sin(ang);
     const across = clamp((1 - (p.fx * dx + p.fy * dy)) / 2, 0, 1);
     const body = 1 + 1.4 * Math.pow(across, 1.5) * (1.3 - 0.6 * p.agil);
@@ -1223,7 +1225,7 @@ window.RUT = window.RUT || {};
     const cross = p.fx * dy - p.fy * dx, wf = (p.card.details && p.card.details.weakFoot) || 3, left = p.card.details && p.card.details.foot === 'Left';
     const weakSide = left ? cross > 0.15 : cross < -0.15;
     let foot = weakSide ? 1 + (5 - wf) * 0.1 * clamp(Math.abs(cross) / 0.4, 0, 1) : 1;
-    if (this.hx >= 7) { const k = this.strikeFoot(p, dx, dy); p._kf = k; foot = k.weak ? 1 + (5 - wf) * 0.1 : k.out ? 1.12 : 1; }      // v421: the foot he really hits it with
+    if (this.hx >= 7) { const k = this.strikeFoot(p, dx, dy, sf); p._kf = k; foot = k.weak ? 1 + (5 - wf) * 0.1 : k.out ? 1.12 : 1; }      // v421: the foot he really hits it with
     let lane = 0;
     for (const o of this.players) {
       if (o.team === p.team || o.isGK) continue;
@@ -1267,6 +1269,8 @@ window.RUT = window.RUT || {};
     if (type === 'header' && !this.penaltyKick && !this.inBox(p, 1 - p.team)) type = (b.owner !== p && b.z > 0.3) ? 'volley' : 'normal';   // v372 (JODIO): a header at goal only works inside the opponent's box; outside it is an ordinary strike
     let greenPS = false;   // v325 (JODIO): a human's Power Shot / Finesse Shot only fire when the bar is released in the green zone, and then the ball rises higher
     if (bar != null && (type === 'power' || type === 'finesse')) { const zz = this.shotZone(p); if (bar >= zz.lo && bar <= zz.hi) greenPS = true; else if (bar < zz.lo) { type = 'low'; if (!this.headless) this.fx({ type: 'text', x: p.x, y: p.y - 3, text: 'LOW DRIVEN', color: '#ffd040', life: 0.9 }); } else type = 'normal'; }   // v329: below green = a low driven shot with a pop-up
+    const h19 = this.hx >= 19, open19 = h19 && !this.penaltyKick && !(this.sp && this.sp.taker === p), inB = this.inBox(p, 1 - p.team);
+    let calm = false; if (open19 && type === 'power' && inB) { type = 'normal'; calm = true; greenPS = false; }      // v447 (JODIO): a Power Shot is for outside the box, on every pitch; inside it he simply finishes well
     const AS = ASSIST[opt.assist || this.assist];
     const finesse = type === 'finesse', powerPS = type === 'power', low = type === 'low', chip = type === 'chip', volley = type === 'volley', head = type === 'header';
     if (head && b.z < 1.75) b.z = 1.75;   // v332 (JODIO): the header leaves from the head, not the feet
@@ -1281,6 +1285,7 @@ window.RUT = window.RUT || {};
       const wide = (GOAL_HALF - 0.9) * (finesse ? 0.5 + 0.15 * fin0 : 0.72 + 0.22 * fin0);
       ty = PH2 + (Math.sign(off) || 1) * clamp(Math.max(Math.abs(off), wide), 0, GOAL_HALF - 0.6);
     }
+    if (open19 && finesse && Math.abs(PH2 - p.y) > 2 && d > 7) { const fs = Math.sign(PH2 - p.y); ty = PH2 + fs * (GOAL_HALF - 0.45 - 0.5 * (1 - nrm(s.finishing))); aim = fs * Math.max(0.6, Math.abs(aim)); }      // v447 (JODIO): a finesse shot always bends into the far post
     const ps0 = p.card.position, elite = ((!!this.tac[p.team].elite || ps0 === 'ST' || ps0 === 'CF' || ps0 === 'RW' || ps0 === 'LW') && !this.ctlOf(p) && !p.isGK) || !!opt.onFrame;   // A1 teams, and every AI striker / winger in any league: shots always on frame
     const autoA = !!opt.auto || elite, humanAs = (autoA || ((bar != null || opt.human) && this.assist !== 'manual')) && (!opt.long || elite) && !this.penaltyKick;
     // auto-assist with no aim given: pick a corner away from the keeper; how close to the post depends on the shooter's finishing
@@ -1292,7 +1297,8 @@ window.RUT = window.RUT || {};
     let speed = (11 + 22 * nrm(s.shotPower)) * (0.5 + 0.5 * power) * (this.hx >= 10 ? 0.84 : 1);      // v430 (JODIO): shots are slower, so you see them fly
     //                // power stat scales how hard it is hit
     if (this.hx >= 6 && bar != null && !this.penaltyKick && len(p.vx, p.vy) > 2.5) speed *= 1.03;      // v420: the run goes into the ball
-    if (powerPS) speed *= (p.pf['Power Shot'] || 0) ? 1 + 0.15 * p.pf['Power Shot'] : 1.12;
+    if (open19) speed *= finesse ? 0.84 : 0.92;      // v447 (JODIO): a little slower, so the flight can be seen
+    if (powerPS) speed *= (p.pf['Power Shot'] || 0) ? 1 + (h19 ? 0.1 : 0.15) * p.pf['Power Shot'] : 1.12;
     if (low) speed *= 1.3;                                                          // v208 (JODIO): low driven shots fly 30% faster
     // the stat that decides the accuracy of this kind of strike
     const fin = head ? nrm(0.5 * (s.headingAccuracy || 55) + 0.25 * (s.positioning || 55) + 0.25 * (s.finishing || 55))
@@ -1307,6 +1313,7 @@ window.RUT = window.RUT || {};
     if (this.bigMoment(p)) err *= 0.85;
     if (p.tr.has('sub') && (parseInt(this.minute(), 10) >= 70)) err *= 0.85;
     if (!this.ctlOf(p)) err *= 1 - 0.18 * this.eliteT[p.team];                     // v219: elite AI finishes more calmly
+    if (calm) err *= p.pf['Power Shot'] ? 0.5 : 0.75; if (h19 && (powerPS && p.pf['Power Shot'] || finesse && p.pf['Finesse Shot'] || low && p.pf['Low Driven Shot'] || head && p.pf['Precision Header'] || volley && p.pf['Acrobatic'] || chip && p.pf['Chip Shot'])) err *= 0.55;      // v447: the right PlayStyle for this strike: twice as accurate
     if (powerPS) err *= 1.18;                                                       // wind-up strikes trade accuracy for pace
     // v148 PlayStyles per the guide: Low Driven = accuracy (its speed is the attributes' own), Precision Header = header accuracy + power, Acrobatic = volleys, Chip = chips, Gamechanger = fancy / awkward strikes under pressure
     if (low) err *= 1 - 0.3 * (p.pf['Low Driven Shot'] || 0);
@@ -1325,7 +1332,7 @@ window.RUT = window.RUT || {};
     if (fe && (bar != null || opt.human) && gk) { const side = Math.abs(gk.y - PH2) > 0.8 ? (gk.y > PH2 ? -1 : 1) : (this.rng() < 0.5 ? -1 : 1); ty += (PH2 + side * (GOAL_HALF - 0.8) - ty) * 0.5 * fe; }
     // the error model: body shape, momentum, foot, lane, fatigue, first time. Penalties are a quiet run-up: none of it applies.
     const ang0 = Math.atan2(ty - p.y, gx - p.x);
-    const X = isPen ? null : this.shotCtx(p, ang0);
+    const X = isPen ? null : this.shotCtx(p, ang0, finesse ? 2 : 1);
     if (X) {
       err *= X.body * X.mom * X.foot * X.lane * X.tired * 0.93;
       if (X.ft && !head) { err *= 1 + 0.25 * (1 - nrm(0.5 * (s.finishing || 55) + 0.5 * (s.ballControl || 55))); speed *= 1 + 0.12 * clamp((b.gotSp || 0) / 22, 0, 1); }
@@ -1377,7 +1384,7 @@ window.RUT = window.RUT || {};
     const ff = p.pf['Finesse Shot'] || 0;
     const fkC = !this.penaltyKick && this.sp && this.sp.kind === 'FREE KICK' && this.sp.taker === p ? this.ctlOf(p) : null, knuck = !!(fkC && fkC.spKnuckle);
     const fkDirect = !!(this.sp && this.sp.kind === 'FREE KICK' && this.sp.taker === p);
-    if (!elite && !knuck && (fkC || finesse || (s.curve > 82 && !chip && !head && this.rng() < 0.4))) {
+    if ((!elite || open19 && finesse) && !knuck && (fkC || finesse || (s.curve > 82 && !chip && !head && this.rng() < 0.4))) {
       // v148 curl (JODIO, per the PlayStyles guide): the strike starts out wide on a diagonal and bends back in to the far post. Aim pre-compensates the bend.
       let side = aim === 0 ? (Math.abs(PH2 - p.y) > 2 ? Math.sign(PH2 - p.y) : (this.rng() < 0.5 ? -1 : 1)) : Math.sign(aim);     // with no aim given the curler goes for the far post
       if (fkC && (fkC.spCurve || 1) < 0) side = -side;                              // v187: outside of the boot, it bends away instead
@@ -1387,13 +1394,14 @@ window.RUT = window.RUT || {};
       if (finesse) speed *= 1 + 0.08 * (ff || 0.8);
       const T = d / speed;
       spin *= 1 + 0.45 * (dbK || 0);
-      let comp = spin * this.ballM.magnus * T * 0.5; const lim = (finesse ? 0.4 + 0.12 * (ff || 0.8) : 0.4) + 0.2 * (dbK || 0);       // the run-up angle is capped (gold 0.64 rad, silver 0.56): a longer shot bends a little less instead
+      if (open19 && finesse) spin *= 2.4;
+      let comp = spin * this.ballM.magnus * T * 0.5; const lim = (open19 && finesse ? 0.66 + 0.045 * (ff || 0.6) : finesse ? 0.4 + 0.12 * (ff || 0.8) : 0.4) + 0.2 * (dbK || 0);       // the run-up angle is capped (gold 0.64 rad, silver 0.56): a longer shot bends a little less instead
       if (Math.abs(comp) > lim) { spin *= lim / Math.abs(comp); comp = Math.sign(comp) * lim; }
       curlComp = comp;
       err *= finesse ? 1 - 0.3 * (ff || 0.8) : 1;
       err *= 1 - 0.35 * (dbK || 0);
     }
-    if (elite) { spin = 0; curlComp = 0; }                                       // no curl or swerve: it goes where it was aimed
+    if (elite && !(open19 && finesse)) { spin = 0; curlComp = 0; }                                       // no curl or swerve: it goes where it was aimed
     if (knuck) { const db = p.pf['Dead Ball'] || 0; spin = (this.gauss() * 0.5 + (this.rng() < 0.5 ? -0.3 : 0.3)) * (1 + 0.4 * db); tspin = -0.25 * db; speed *= 1.1 + 0.06 * db; curlComp = 0; err *= 1 - 0.35 * db; }   // v188: Dead Ball (+) knuckles harder (more dip) and truer   // v187 knuckleball: no spin, wobbles and dips late
     if (powerPS && !elite) { tspin = 0; if (this.rng() < 0.25 + 0.3 * nrm(s.shotPower)) spin = this.gauss() * 0.6; }    // a hard, spinless strike can knuckle and dip late
     if ((p.pf['Power Shot'] || 0) >= 1) spin = 0;                                          // v139: a Power Shot+ player's strike never curves or knuckles: it goes dead straight
@@ -1418,7 +1426,7 @@ window.RUT = window.RUT || {};
     if (scuff) vz *= 0.5;
     if (finesse && curlComp && !chip && !isPen && Math.abs(p.y - PH2) > 2 && Math.abs(gx - p.x) > 4) {   // v223 (JODIO): a finesse shot to the far post finishes at the far post: aim error may push it wide, not back into the middle
       const dx = gx - p.x, ay = p.y + Math.tan(ang) * dx, fs = Math.sign(PH2 - p.y);
-      if (Math.sign(ay - PH2) === fs || Math.abs(ay - PH2) < 1) { const minOff = GOAL_HALF - 2.5 - 1.0 * (1 - fin); if ((ay - PH2) * fs < minOff) ang = Math.atan2(PH2 + fs * minOff - p.y, dx); }
+      if (Math.sign(ay - PH2) === fs || Math.abs(ay - PH2) < 1) { const minOff = open19 ? GOAL_HALF - 0.75 - 0.9 * (1 - fin) : GOAL_HALF - 2.5 - 1.0 * (1 - fin); if ((ay - PH2) * fs < minOff) ang = Math.atan2(PH2 + fs * minOff - p.y, dx); }
     }
     const curlAimY = curlComp && !chip ? p.y + Math.tan(ang) * (gx - p.x) : null;                               // v149: where the curler is meant to cross the line (the keeper reads the swerve from this)
     if (curlComp && !chip) ang -= curlComp;                                          // v148: the bend is added to the launch angle last, after the aim, the error and the keep-on-frame pull-back, so an assisted curler still starts wide and bends back in
@@ -1449,6 +1457,8 @@ window.RUT = window.RUT || {};
     if (fkC && this.hx >= 5 && !chip && !isPen && !head) { const f = this.fkSolve(p, power, fkC.spH, knuck), q0 = clamp(this.dead(p), 0, 1); speed = f.speed; vz = f.vz + this.gauss() * (0.16 + 0.5 * (1 - q0)) * (knuck ? 1.7 : 1) + (power > 0.94 ? 0.9 * (1 - 0.6 * q0) : 0); fkC.spH = null; }      // v419: a full bar is hard to keep down
     if (isPen && this.hx >= 5) { const k = this.penStrike(p, power); ang = k.ang; speed = k.speed; vz = k.vz; spin = 0; tspin = 0; curlComp = 0; }
     if (bar != null && this.hx >= 6) { if (!isPen && !fkDirect) p.cool.follow = 0.5; } else if (bar != null) { p.cool.plant = 0.12; p.vx *= 0.8; p.vy *= 0.8; }                               // v327 (JODIO): shots can be hit on the run: he barely breaks stride
+    if (open19 && !isPen && !head && !chip && !low && !volley && !scuff && !skied && !(opt.long && power >= 0.95 && d >= 30) && (finesse && curlComp || powerPS || d > 14)) {      // v447: it flies in under the bar instead of rolling over the line
+      const T = Math.hypot(d, ty - p.y) / Math.max(8, speed * (1 - 0.0065 * d)) * (finesse ? 1.1 : 1.02), zt = clamp((finesse ? 1.7 : 1.4) + 0.55 * this.gauss() * (1.3 - fin), 0.3, finesse ? 2.7 : 3), v0 = (zt + 4.905 * T * T) / T; vz = finesse || this.rng() < 0.7 ? v0 : vz; }
     if (curlComp && !chip && Math.abs(gx - p.x) > 4) {   // v223 (JODIO): the launch angle is solved on the real flight (spin fading, drag, bounces), so a curler aimed at the far post bends in and finishes at the far post instead of drifting back to the middle
       const dx = gx - p.x, tgt = p.y + Math.tan(ang + curlComp) * dx;
       for (let it = 0; it < 3; it++) { const yc = this.curlCross(p.x, p.y, Math.cos(ang) * speed, Math.sin(ang) * speed, vz, spin, tspin, gx); if (yc == null || Math.abs(tgt - yc) < 0.05) break; ang += dir * Math.atan2(tgt - yc, Math.abs(dx)); }
@@ -1460,10 +1470,12 @@ window.RUT = window.RUT || {};
     // v425 (hx 8, JODIO): livelier strikes with real ball flight. A clean, hard hit without spin is a knuckleball: the air pushes it one way, then the other, and it drops late. The rest leave the foot faster and dip more.
     let kn = null; if (this.hx >= 8 && !isPen && !head && !chip && !tight) {
       if (!fkDirect) { if (this.hx < 10) speed *= 1.05; if (!finesse) tspin += 0.22 * power; }
-      if (knuck || !finesse && !low && !curlComp && power > 0.72 && d > 13 && this.rng() < 0.25 + 0.5 * nrm(s.shotPower)) { spin = 0; tspin = Math.min(tspin, 0.15); kn = { a: (0.22 + 0.2 * nrm(s.shotPower)) * (this.rng() < 0.5 ? -1 : 1), w: 5.5 + 3 * this.rng(), p: 0.6 * this.rng(), t0: this.t }; }
+      if (h19 && (knuck || !finesse && !low && !curlComp && power > 0.55 && !inB && d > 14 && this.rng() < 0.45 + 0.5 * nrm(s.shotPower))) { spin = 0; tspin = Math.min(tspin, 0.1); kn = { a: (0.75 + 0.55 * nrm(s.shotPower)) * (this.rng() < 0.5 ? -1 : 1), w: 6.5 + 2.5 * this.rng(), p: 0.6 * this.rng(), t0: this.t, big: 1 }; }      // v447 (JODIO): a knuckleball you can see: it wobbles left and right, then drops
+      else if (!h19 && (knuck || !finesse && !low && !curlComp && power > 0.72 && d > 13 && this.rng() < 0.25 + 0.5 * nrm(s.shotPower))) { spin = 0; tspin = Math.min(tspin, 0.15); kn = { a: (0.22 + 0.2 * nrm(s.shotPower)) * (this.rng() < 0.5 ? -1 : 1), w: 5.5 + 3 * this.rng(), p: 0.6 * this.rng(), t0: this.t }; }
     }
     this.kick(p, Math.cos(ang) * speed, Math.sin(ang) * speed, vz, spin, powerPS ? 'power' : (finesse ? 'finesse' : 'shot'), tspin);
     p.kickType = 'shot';
+    if (h19 && !this.headless && this.ctlOf(p) && !head && !chip && p._kf) this.fx({ type: 'text', x: p.x, y: p.y - 4.1, text: (p._kf.left ? 'LEFT FOOT' : 'RIGHT FOOT') + (kn ? ' · KNUCKLEBALL' : finesse ? ' · CURL' : powerPS ? ' · POWER SHOT' : ''), color: kn ? '#ffd23c' : finesse ? '#7fe6ff' : '#ffffff', life: 0.9 });
     const q = clamp(1 - err / 0.32, 0, 1);
     this.ball.shot = { team: p.team, by: p, saveChecked: false, pen: isPen, fk: fkDirect && !isPen, bk, fe, type, q, tight, scuff, green: !!(tm && tm.kind === 'green'), curl: curlAimY != null ? Math.abs(curlComp) : 0, aimY: curlAimY, pw: power, fx: p.x }; if (kn) this.ball.shot.kn = kn;
     this.stats.shots[p.team]++;
@@ -3494,6 +3506,7 @@ window.RUT = window.RUT || {};
     const L = len(dx, dy), fx = L > 0.2 ? dx / L : p.fx, fy = L > 0.2 ? dy / L : p.fy;
     p._sk = -(p._sk || 1);
     p.skill = { kind, t: 0, dur: SKILL_DUR[kind], side: p._sk, fx, fy, fired: false, sig };
+    if (this.hx >= 19 && kind === 'step' && !(sig && /ELASTICO|NUTMEG/.test(this.sigOf(p).name))) { const sm = (p.card.details && p.card.details.skillMoves) || 2; p.skill.n = clamp(sm - 1, 1, 4); p.skill.dur = 0.27 * p.skill.n + 0.26; if (p.skill.n % 2) p.skill.side = p._sk; }      // v447 (JODIO): one stepover after the other while he runs at his man, then the push into space
     if (this.learn) this.scout[p.team].skills++;
     this.ev('skill', p, { kind, sig });
     p.fx = fx; p.fy = fy;
@@ -3501,8 +3514,8 @@ window.RUT = window.RUT || {};
     const chain = sig ? 1 : Math.max(0, (p.skChain || 0) - (this.t - (p.skLast || -99)) / 2.5) + 1;
     if (!sig) { p.skChain = chain; p.skLast = this.t; }
     p.skill.chain = chain;
-    p.cool.skillcd = sig ? SKILL_DUR[kind] + 0.15 : SKILL_DUR[kind] + 0.4 + 0.55 * (chain - 1) * (chain - 1);
-    if (sig) { p.cool.sigcd = 3 + SKILL_DUR[kind]; const si = this.sigOf(p); this.fx({ type: 'text', x: p.x, y: p.y - 3, text: si.name, color: '#ff9a2e', life: 0.9 }); }
+    p.cool.skillcd = sig ? p.skill.dur + 0.15 : p.skill.dur + 0.4 + 0.55 * (chain - 1) * (chain - 1);
+    if (sig) { p.cool.sigcd = 3 + p.skill.dur; const si = this.sigOf(p); this.fx({ type: 'text', x: p.x, y: p.y - 3, text: si.name, color: '#ff9a2e', life: 0.9 }); }
     if (kind === 'knock') {
       const s = p.card.sub, ctrl = nrm(((s.ballControl || 60) + (s.dribbling || 60)) / 2);
       const D = 4 + 3.5 * nrm(s.sprintSpeed) + 1.0 * this.rng();                       // touch length: pace sets how far you can afford to push it
@@ -3545,10 +3558,10 @@ window.RUT = window.RUT || {};
     const k = p.skill; k.t += dt;
     const u = clamp(k.t / k.dur, 0, 1), perp = { x: -k.fy * k.side, y: k.fx * k.side };
     if (k.kind !== 'knock') {
-      p.tx *= 0.45; p.ty *= 0.45; p.sprinting = false;
-      p.skOx = 0; p.skOy = 0;
+      { const m9 = k.n ? 0.8 : this.hx >= 19 ? 0.6 : 0.45; p.tx *= m9; p.ty *= m9; } p.sprinting = false;
+      p.skOx = 0; p.skOy = 0; if (k.n) { const u9 = clamp((k.t - 0.27 * k.n) / 0.26, 0, 1); p.skOx = -perp.x * 0.55 * u9; p.skOy = -perp.y * 0.55 * u9; }
       if (k.kind === 'roll') { const e = Math.sin(Math.PI * u) * 1.0; p.skOx = perp.x * e; p.skOy = perp.y * e; }
-      if (!k.fired && u >= 0.5) {
+      if (!k.fired && u >= (k.n ? (0.27 * k.n - 0.06) / k.dur : 0.5)) {
         k.fired = true;
         const sf = this.sigSf(p, k) / (1 + 0.8 * ((k.chain || 1) - 1)), R = (k.kind === 'step' ? 4.3 : k.kind === 'feint' ? 3.7 : 3.4) * (k.sig ? 0.85 + 0.45 * sf : 1);
         // a signature dribble is only as good as the dribbler: a weak one can botch the touch (nobody fooled, ball nudged away)
@@ -3573,7 +3586,7 @@ window.RUT = window.RUT || {};
       p.skill = null; p.skOx = 0; p.skOy = 0;
       if (k.kind !== 'knock') {
         let ex = k.fx - perp.x * 0.7, ey = k.fy - perp.y * 0.7; const el = len(ex, ey) || 1; ex /= el; ey /= el;
-        const sf = this.sigSf(p, k), imp = (1.8 + 2.2 * sf) * (k.sig ? 1.2 : 1);
+        const sf = this.sigSf(p, k), imp = (1.8 + 2.2 * sf) * (k.sig ? 1.2 : 1) * (k.n ? 1.15 : 1);
         p.vx += ex * imp; p.vy += ey * imp; p.fx = ex; p.fy = ey; p.cool.rush = 0.6;
       }
     }
@@ -5340,7 +5353,7 @@ void main(){
 
   /** Player = the shared pixel figure (js/pixelart.js, same art as the cards), scaled by depth so the pixels stay chunky. */
   /** On-screen size from the body: height (cm) with a little for strength, so a 195 cm target man towers over a 168 cm winger. */
-  P._camK = function () { return this._cine ? 0.82 : this.camMode === 'fc' ? 0.7 : this.camMode === 'close' || this.camMode === 'wide' ? 1 : 0.82; };   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
+  P._camK = function () { return this._cine ? 0.82 : this.camMode === 'fc' ? 0.82 : this.camMode === 'close' || this.camMode === 'wide' ? 1.08 : 0.95; };      // v447 (JODIO): bigger again, so the moves can be seen   // v328 (JODIO, FC27 broadcast video): players look smaller against the pitch and goals on the TV and FC27 cameras
   P._sizeOf = function (p) {
     if (!p._size) { const h = (p.card.details && p.card.details.height) || 180, st = (p.card.sub && p.card.sub.strength) || 60;
       p._size = clamp(0.9 + 0.2 * clamp((h - 165) / 35, 0, 1) + 0.04 * (nrm(st) - 0.5), 0.88, 1.12); }
@@ -5505,6 +5518,7 @@ void main(){
       for (let i = 0; i < 3; i++) { const o = (i - 1) * 0.5, z = 0.7 + i * 0.75, w = 0.6 + 0.5 * Math.sin(this.t * 17 + i * 2.1 + p.slot), s = proj(p.x - ux * (0.9 + w * 0.3) - uy * o, p.y - uy * (0.9 + w * 0.3) + ux * o, z), e = proj(p.x - ux * (1.9 + w) - uy * o, p.y - uy * (1.9 + w) + ux * o, z), g = ctx.createLinearGradient(s.x, s.y, e.x, e.y); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.5, s.k * 0.035); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(e.x, e.y); ctx.stroke(); } }
     F.ring = F.ring.filter(r => (r.t += dt) < 0.32); for (const r of F.ring) { const s = proj(r.x, r.y, 0), k = r.t / 0.32, R = s.k * (0.25 + 1.5 * r.pw * (1 - (1 - k) ** 3)); ctx.strokeStyle = `rgba(255,255,255,${0.65 * (1 - k)})`; ctx.lineWidth = Math.max(0.4, 2.4 * r.pw * (1 - k)); ctx.beginPath(); ctx.ellipse(s.x, s.y, R, R * 0.42, 0, 0, Math.PI * 2); ctx.stroke(); }
     if (!b.owner && v > 13) F.tr.push([b.x, b.y, b.z, v, 0, bv.x / SC, bv.y / SC]); F.tr.forEach(q => { q[4] += dt; }); F.tr = F.tr.filter(q => q[4] < 0.34); if (b.owner && F.tr.length) F.tr = F.tr.filter(q => q[4] < 0.15);
+    { const Q = this._pgs; if (Q && Q.length > 2) { ctx.lineWidth = 1.3; for (let s2 = 0; s2 < 2; s2++) { ctx.beginPath(); Q.forEach((q, i) => { const s = proj(q[0], q[1], q[2]), a = q[3] * 26 + s2 * Math.PI, r = s.k * 0.3 * (0.35 + i / Q.length), X = s.x + Math.cos(a) * r, Y = s.y - s.k * 0.22 + Math.sin(a) * r; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.strokeStyle = 'rgba(190,240,255,.6)'; ctx.stroke(); } } }
     if (F.tr.length > 1) { const shot = b.trailType === 'shot' || F.tr[0][3] > 20, C = shot ? { curl: ['90,235,255', '210,250,255'], lift: ['255,228,92', '255,250,215'], drive: ['255,120,60', '255,238,200'] }[F.kind || 'drive'] : ['255,255,255', '255,255,255'], P = F.tr.map(q => { const s = proj(q[0], q[1], q[2]); return [s.x + q[5], s.y + q[6] - s.k * 0.2, s.k, clamp((q[3] - 12) / 16, 0.15, 1), 1 - q[4] / 0.34]; });
       for (let pass = 0; pass < (shot ? 2 : 1); pass++) for (let i = 1; i < P.length; i++) { const a = P[i - 1], c = P[i], f = c[4] * (i / P.length); ctx.strokeStyle = `rgba(${C[pass]},${(pass ? 0.6 : shot ? 0.34 : 0.2) * f * c[3]})`; ctx.lineWidth = Math.max(0.5, c[2] * (pass ? 0.16 : 0.44) * f); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); } }
     F.p = F.p.filter(q => (q.t += dt) < q.life); for (const q of F.p) { q.vz -= 9.8 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); const s = proj(q.x, q.y, q.z), k = 1 - q.t / q.life, w = Math.max(0.6, s.k * q.s * (q.s > 0.1 ? 1.7 - k : 1)); ctx.globalAlpha = k; ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(s.x, s.y, w, 0, 7); ctx.fill(); }
@@ -5517,10 +5531,11 @@ void main(){
   P.shotClip = function (p, v, st) {
     const gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, d = len(gx - p.x, PH2 - p.y), own = st.shot === 'pass' ? 'shot' : st.shot; if (this.penaltyKick || this.sp || this._so || own !== 'shot') return own;
     const quick = this.pressure(p) >= 1 || this.t - (this.ball.gotT == null ? -9 : this.ball.gotT) < 0.35; // v440 (JODIO): more real strikes: at full stretch close in, the big one from range, low and hard in between
-    if (d < 9 && quick && p.slot % 2) return 'stretch'; if (d < 13 && (v == null || v < 30) && !quick && p.slot % 3 !== 0) return 'place'; if (quick && d < 18) return 'snap'; if (d > 21 || p.pf['Power Shot'] || (p.card.sub.shotPower || 60) >= 86) return p.pf['Low Driven Shot'] ? 'lowdr' : 'power'; return p.pf['Low Driven Shot'] || p.slot % 3 === 1 ? 'lowdr' : own;
+    if (d < 9 && quick && p.slot % 2) return 'stretch'; if (d < 13 && (v == null || v < 30) && !quick && p.slot % 3 !== 0) return 'place'; if (quick && d < 18) return 'snap'; if (!this.inBox(p, 1 - p.team) && (d > 17 || p.pf['Power Shot'])) return p.pf['Low Driven Shot'] ? 'lowdr' : 'power'; return p.pf['Low Driven Shot'] || p.slot % 3 === 1 ? 'lowdr' : own;
   };
-  const weakSty = (s, k) => k && k.weak ? Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 0.82, follow: ((s && s.follow) || 1) * 0.8, arms: ((s && s.arms) || 1) * 1.2 }) : s || null;      // off the weaker foot: a shorter, more careful swing with the arms out
-  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|snap|place|curl|power|lowdr|stretch)$/;
+  const weakSty = (s, k) => k && k.weak ? Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 0.94, follow: ((s && s.follow) || 1) * 0.94, arms: ((s && s.arms) || 1) * 1.2 }) : s || null;      // off the weaker foot: a shorter, more careful swing with the arms out
+  const PASS_STY = { back: 1.2, follow: 1.2, arms: 1.12 }, bigSty = s => Object.assign({}, s || {}, { back: ((s && s.back) || 1) * 1.1, follow: ((s && s.follow) || 1) * 1.08, arms: ((s && s.arms) || 1) * 1.08 });      // v447: bigger swings, so passes and shots read from the stands
+  const PASSY = /^(pass|pass1|drive|trivela)$/, SHOTTY = /^(shot|knuckle|snap|place|curl|power|lowdr|stretch)$/;
   /** v413: one player on the GPU. The pose is continuous, and a new animation grows out of the last pose instead of cutting to it. */
   P.figure3D = function (G3, p, anim, t, yaw, s, scale, depth) {
     const PA = RUT.PixelArt, dt = this.paused ? 0 : (this._rdt || 0.0167) * (this._slow || 1), down = anim === 'down', L = p._look, m = p._mo && p._mo.L === L ? p._mo : (p._mo = { L, anim, pose: null, from: null, k: 1, yaw: null, roll: 0, cut: this._cutN });
@@ -5528,9 +5543,9 @@ void main(){
     const anim0 = anim, left = this.leftFoot(p), b0 = this.ball, st = PA.playerStyle(p.card); L.lf = left; let clip = null, cu = 0, mir = left, sty = null, runPh = null;
     { // which whole-body clip is he in? (v416) a strike runs on its own clock, so the follow-through is never cut short
       const k = p.cool.kick || 0; if (dt > 0 && b0.last === p && k > (m.ck || 0) + 0.06) { const v = Math.hypot(b0.vx, b0.vy, b0.vz), kt = p.kickType, up = b0.vz / Math.max(1, v), wide = Math.abs(p.y - PH2) > 17 && (p.x - PW2) * this.teams[p.team].dir > 12;
-        let n = m.ti != null && this.t - m.ti < 0.4 ? 'tithrow' : p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : this.shotClip(p, v, st)) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 29 ? 'drive' : this.t - (p._gotAt || -9) < 0.45 ? 'pass1' : 'pass';
+        let n = m.ti != null && this.t - m.ti < 0.4 ? 'tithrow' : p.cool.head > 0 ? (m.hv && m.hv !== 'headlose' ? m.hv : m.hv ? 'headwin' : 'nod') : p.isGK ? (b0.vz > 7 || v > 25 ? 'punt' : 'throw') : p.cool.volley > 0 ? 'volley' : b0.trailType === 'shot' || kt === 'shot' || kt === 'fk' ? (up > 0.55 ? 'chip' : Math.abs(b0.spin || 0) > 0.6 ? 'curl' : b0.shot && b0.shot.kn && b0.shot.kn.big ? 'knuckle' : this.shotClip(p, v, st)) : kt === 'heel' ? 'heel' : kt === 'outside' ? 'trivela' : kt === 'clear' ? 'long' : b0.vz > 4 ? (wide ? 'cross' : v > 17 ? 'long' : 'chip') : v > 29 ? 'drive' : this.t - (p._gotAt || -9) < 0.45 ? 'pass1' : 'pass';
         if (m.lcl && m.lcl !== n && (PASSY.test(n) && PASSY.test(m.lcl) || SHOTTY.test(n) && SHOTTY.test(m.lcl))) n = m.lcl;      // the leg is already on its way: finish the swing he started
-        const c = PA.clipInfo(n), same = m.lcl === n && m.lcu != null, kf = p._kf, sty = SHOTTY.test(n) ? weakSty(st.sty, kf) : null;
+        const c = PA.clipInfo(n), same = m.lcl === n && m.lcu != null, kf = p._kf, sty = SHOTTY.test(n) ? bigSty(weakSty(st.sty, kf)) : PASS_STY;
         m.act = { n, d: c.d, c: c.c, u: clamp(m.lcu != null && m.lcl === n ? m.lcu : 0, PASSY.test(n) ? c.c - 0.01 : c.c - 0.1 / c.d, PASSY.test(n) ? c.c : c.c - 0.035 / c.d), aim: v > 3 && n !== 'heel' ? Math.atan2(b0.vx, b0.vy) : null, sty, mir: same ? m.mir : p.isGK || !kf ? left : kf.left, pass: PASSY.test(n) }; } m.ck = k;
       if (m.act) { m.act.u += dt / m.act.d; if (m.act.u >= 1 || /^(slide|down|stumble|tackle|poke|dive)/.test(anim) || this.phase === 'goal' && this.celebration && this.celebration.p === p && !this.celebration.run) m.act = null; }
       const cc = this.ctlOf(p), ce = anim.startsWith('celeb_') ? anim.slice(6) : null, V = len(p.vx || 0, p.vy || 0), own = b0.owner === p, live = this.phase === 'play' || this.phase === 'replay';
@@ -5565,7 +5580,7 @@ void main(){
       }
       else if (this.sp && this.sp.wall && this.sp.wall.some(q => q.slot === p.slot && q.team === p.team) && V < 0.8) { clip = 'wall'; m.clk = (m.clk || p.slot * 0.4) + dt; cu = (m.clk / 1.8) % 1; mir = p.slot % 2 === 0; }
       else if (fkw && p.cool.head > 0) { clip = 'walljump'; cu = clamp(1 - p.cool.head / 0.5, 0, 1) * 0.9; mir = p.slot % 2 === 0; }
-      else if (p.skill) { const q = p.skill, nm = q.sig ? this.sigOf(p).name : ''; clip = q.kind === 'roll' ? 'croqueta' : q.kind === 'knock' ? 'knock' : q.kind === 'step' ? (/ELASTICO|NUTMEG/.test(nm) ? 'elastico' : /DOUBLE|BURST/.test(nm) || ((p.card.details && p.card.details.skillMoves) || 2) >= 5 ? 'double' : 'stepover') : /SPIN|TURN|KVARA|PELO/.test(nm) ? 'spin' : 'dropshoulder'; cu = clamp(q.t / q.dur, 0, 1); mir = q.side < 0; }
+      else if (p.skill) { const q = p.skill, nm = q.sig ? this.sigOf(p).name : ''; clip = q.kind === 'roll' ? 'croqueta' : q.kind === 'knock' ? 'knock' : q.n ? (q.t < 0.27 * q.n ? 'sost' : 'sopush') : q.kind === 'step' ? (/ELASTICO|NUTMEG/.test(nm) ? 'elastico' : /DOUBLE|BURST/.test(nm) || ((p.card.details && p.card.details.skillMoves) || 2) >= 5 ? 'double' : 'stepover') : /SPIN|TURN|KVARA|PELO/.test(nm) ? 'spin' : 'dropshoulder'; cu = clamp(q.t / q.dur, 0, 1); mir = q.side < 0; if (q.n) { if (clip === 'sost') { cu = (q.t / 0.54) % 1; if (q.n % 2 === 0) mir = !mir; } else cu = clamp((q.t - 0.27 * q.n) / 0.26, 0, 1); } }
       else if (m.act) { clip = m.act.n; cu = m.act.u; sty = m.act.sty; if (m.act.mir != null) mir = m.act.mir; }
       else if (anim === 'header') {      // in the air: does he win it, lose it, or is he on his own?
         const t0 = 1 - p.cool.head / 0.5; if (m.hv == null) { let o = null; for (const q of this.players) if (q.team !== p.team && !q.isGK && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 4.5 && q.cool.head > 0) o = q; m.hv = o ? (this.aerial(p) >= this.aerial(o) ? 'headwin' : 'headlose') : b0.z > 2.15 ? 'header' : 'nod'; }
@@ -5573,9 +5588,9 @@ void main(){
       else if (own && !p.isGK && this.sp && this.sp.kind === 'THROW IN' && this.sp.taker && this.sp.taker.slot === p.slot && this.sp.taker.team === p.team && V < 1.2) { clip = 'tiready'; m.clk = (m.clk || 0) + dt; cu = (m.clk / 1.5) % 1; mir = false; m.ti = this.t; }      // v436: a real throw-in, both hands behind the head
       else if (m.one) { clip = m.one.n; cu = m.one.u; mir = m.one.mir; }
       else if (b0.owner === p && (p._pl && p._pl.got === b0.gotT || p._sw && p._sw.got === b0.gotT)) {      // the wind-up of a pass or shot: the leg he needs, drawn back and brought through to the ball
-        const q = p._sw || p._pl, ty = p._sw ? (q.act === 'lob' ? 4 : 2) : q.q.type, o = p._sw ? q.o : q.q.o, gd = this.teams[p.team].dir > 0 ? PITCH_W : 0, kf = q.foot || (q.foot = ty === 5 ? this.strikeFoot(p, gd - p.x, PH2 - p.y) : this.strikeFoot(p, o.x - p.x, o.y - p.y));
-        clip = q.clip || (q.clip = ty === 5 ? this.shotClip(p, null, st) : ty === 4 ? 'long' : kf.out ? 'trivela' : dist(p, o) > 19 ? 'drive' : this.t - (b0.gotT || -9) < 0.4 ? 'pass1' : 'pass'); mir = kf.left; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.02 / ci.d) * w * (0.75 + 0.25 * w); sty = SHOTTY.test(clip) ? weakSty(st.sty, kf) : null; }
-      else if (cc && b0.owner === p && (cc.strike || cc.hold && V < 1.8) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : cc._hc || (cc._hc = this.shotClip(p, null, st))) : cc.hold === 'lob' ? 'long' : 'pass'; if (!cc._hf) cc._hf = sh ? this.strikeFoot(p, (this.teams[p.team].dir > 0 ? PITCH_W : 0) - p.x, PH2 - p.y) : { left }; mir = cc._hf.left; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; const s0 = m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0; if (cc.strike && cc.strike._s == null) cc.strike._s = m.lcl === clip ? s0 : 0.04; cu = cc.strike ? cc.strike._s + (ci.c - 0.05 / ci.d - cc.strike._s) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? weakSty(st.sty, cc._hf) : null; }
+        const q = p._sw || p._pl, ty = p._sw ? (q.act === 'lob' ? 4 : 2) : q.q.type, o = p._sw ? q.o : q.q.o, gd = this.teams[p.team].dir > 0 ? PITCH_W : 0, kf = q.foot || (q.foot = ty === 5 ? this.strikeFoot(p, gd - p.x, PH2 - p.y, p.pf['Finesse Shot'] ? 2 : 1) : this.strikeFoot(p, o.x - p.x, o.y - p.y));
+        clip = q.clip || (q.clip = ty === 5 ? this.shotClip(p, null, st) : ty === 4 ? 'long' : kf.out ? 'trivela' : dist(p, o) > 19 ? 'drive' : this.t - (b0.gotT || -9) < 0.4 ? 'pass1' : 'pass'); mir = kf.left; const ci = PA.clipInfo(clip), w = clamp((this.t - q.t0) / Math.max(0.03, q.at - q.t0), 0, 1); cu = (ci.c - 0.02 / ci.d) * w * (0.75 + 0.25 * w); sty = SHOTTY.test(clip) ? bigSty(weakSty(st.sty, kf)) : PASS_STY; }
+      else if (cc && b0.owner === p && (cc.strike || cc.hold && V < 1.8) && !(cc.hold === 'shoot' && cc.wd < 2.3) && !p.isGK) { const sh = cc.strike || cc.hold === 'shoot'; clip = sh ? (cc.mod && cc.mod.through ? 'curl' : cc._hc || (cc._hc = this.shotClip(p, null, st))) : cc.hold === 'lob' ? 'long' : 'pass'; if (!cc._hf) cc._hf = sh ? this.strikeFoot(p, (this.teams[p.team].dir > 0 ? PITCH_W : 0) - p.x, PH2 - p.y, cc.mod && cc.mod.through || p.pf['Finesse Shot'] ? 2 : 1) : { left }; mir = cc._hf.left; { const ci = PA.clipInfo(clip), top = ci.c * 0.45, w = cc.strike ? clamp(cc.strike.t / cc.strike.T, 0, 1) : 0; const s0 = m.lcl === clip && m.lcu != null ? Math.min(m.lcu, top) : 0; if (cc.strike && cc.strike._s == null) cc.strike._s = m.lcl === clip ? s0 : 0.04; cu = cc.strike ? cc.strike._s + (ci.c - 0.05 / ci.d - cc.strike._s) * w : 0.03 + (top - 0.03) * Math.sqrt(clamp(cc.charge || 0, 0, 1)); } /* holding draws the leg back, letting go brings it through */ sty = sh ? weakSty(st.sty, cc._hf) : null; }
       else if (ce && PA.clipInfo(ce)) { clip = ce; cu = t; mir = false; if (!PA.clipInfo(ce).loop && t >= 1) { clip = 'heart'; cu = (this.t / 2) % 1; } }
       else if (this.phase === 'end') {      // v436: the final whistle: arms up for the winners, down for the others
         const s9 = this.pens ? this.pens.sc : this.score, w = s9[p.team] - s9[1 - p.team], k9 = (p.slot * 7 + p.team) % 4, n9 = w > 0 ? ['cheer', 'fistpump', 'cheer', 'arms'][k9] : w < 0 ? ['kneel', 'headhands', 'bent', 'hips'][k9] : ['clap', 'hips', 'clap', 'bent'][k9]; clip = n9; m.clk = (m.clk == null ? p.slot * 0.3 : m.clk) + dt; cu = (m.clk / PA.clipInfo(n9).d) % 1; mir = p.slot % 2 === 0; if (w > 0) yaw = 0; }
@@ -5751,7 +5766,7 @@ void main(){
         }
       }
       if (this._bown !== own) { this._bown = own; B.t = 0; } B.t = (B.t || 0) + dt; const k = 1 - Math.exp(-dt / (own && B.t < 0.16 ? 0.06 : tau)); B.x += (tx - B.x) * k; B.y += (ty - B.y) * k; B.z += (z - B.z) * (1 - Math.exp(-dt / 0.03));
-      { const ex = B.x / (g0.k * SC), ey = B.y / (g0.k * SC * 0.42), wx = b.x + ex * ca + ey * sa, wy = b.y - ex * sa + ey * ca, gx = wx - B.wx, gy = wy - B.wy, dx = gx * ca - gy * sa, dy = gx * sa + gy * ca, d = Math.hypot(dx, dy); B.wx = wx; B.wy = wy; M = this._bM || [1, 0, 0, 0, 1, 0, 0, 0, 1]; if (d > 1e-4 && d < 3) M = rotM(M, -dy / d, dx / d, 0, Math.min(0.9, d / (R / (g0.k * SC)))); if (b.spin && !o) M = rotM(M, 0, 0, 1, b.spin * 3 * dt); this._bM = M; }
+      { const ex = B.x / (g0.k * SC), ey = B.y / (g0.k * SC * 0.42), wx = b.x + ex * ca + ey * sa, wy = b.y - ex * sa + ey * ca, gx = wx - B.wx, gy = wy - B.wy, dx = gx * ca - gy * sa, dy = gx * sa + gy * ca, d = Math.hypot(dx, dy); B.wx = wx; B.wy = wy; M = this._bM || [1, 0, 0, 0, 1, 0, 0, 0, 1]; if (d > 1e-4 && d < 3) M = rotM(M, -dy / d, dx / d, 0, Math.min(0.9, d / (R / (g0.k * SC)))); if (b.spin && !o) M = rotM(M, 0, 0, 1, b.spin * 3 * dt); if (!o && b.trailType === 'pinged' && b.z < 0.6) { const v9 = len(b.vx, b.vy); if (v9 > 3) { M = rotM(M, b.vx / v9, b.vy / v9, 0, 17 * dt); const F9 = this._pgs || (this._pgs = []); F9.push([b.x, b.y, b.z, this.t]); if (F9.length > 16) F9.shift(); } } else if (this._pgs) this._pgs = null; this._bM = M; }      // v447 (JODIO): a pinged pass spins like a drill as it goes over the grass
       const X = g1.x * SC + B.x, Y = g1.y * SC + B.y - R * 0.93, held = own && m && (m.clip === 'hold' || m.clip === 'catchb' || m.clip === 'tiready' || !!m.hands), hgt = Math.max(0, b.z) + (held ? 1 : 0), w = R / SC, sX = g0.x + B.x / SC + hgt * 0.17 * g0.k + w * 0.3, sY = held ? m.sy / SC + 1 : g0.y + B.y / SC - hgt * 0.065 * g0.k, al = 0.5 / (1 + hgt * 0.35), gw = 1 + Math.min(1.4, hgt * 0.16);
       ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.5).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX, sY, w * 1.25 * gw, w * 0.5 * gw, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,' + al.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sX - w * 0.1, sY, w * 0.8 * gw, w * 0.3 * gw, 0, 0, Math.PI * 2); ctx.fill();
