@@ -30,24 +30,25 @@ window.RUT = window.RUT || {};
    * Empty slots count as 0, so incomplete squads rate low.
    */
   function squadRating(ratings) {
-    const r = ratings.slice(0, 11); while (r.length < 11) r.push(0);
+    const n = ratings.length === 7 ? 7 : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
     const sum = r.reduce((a, b) => a + b, 0);
-    const avg = sum / 11;
+    const avg = sum / n;
     const extra = r.reduce((a, b) => a + Math.max(0, b - avg), 0);
-    const raw = (sum + extra) / 11;
+    const raw = (sum + extra) / n;
     const frac = raw - Math.floor(raw);
     return frac >= 0.96 ? Math.ceil(raw) : Math.floor(raw);
   }
   /** Unrounded version, handy for the UI ("80.7 → need +0.3"). */
   function squadRatingExact(ratings) {
-    const r = ratings.slice(0, 11); while (r.length < 11) r.push(0);
-    const sum = r.reduce((a, b) => a + b, 0), avg = sum / 11;
-    return (sum + r.reduce((a, b) => a + Math.max(0, b - avg), 0)) / 11;
+    const n = ratings.length === 7 ? 7 : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
+    const sum = r.reduce((a, b) => a + b, 0), avg = sum / n;
+    return (sum + r.reduce((a, b) => a + Math.max(0, b - avg), 0)) / n;
   }
 
   /* ----------------------------- Chemistry ------------------------------- */
   // thresholds: [players needed for 1 pt, 2 pts, 3 pts]
   const CHEM_THRESHOLDS = { club: [2, 4, 7], nation: [2, 5, 8], league: [3, 5, 8] }; // FC 27 thresholds
+  const CHEM7 = { club: [2, 3, 4], nation: [2, 3, 5], league: [2, 4, 5] };      // v444 (JODIO): links are easier to reach with 7 players (max 21)
   function pts(count, th) { return count >= th[2] ? 3 : count >= th[1] ? 2 : count >= th[0] ? 1 : 0; }
 
   /**
@@ -57,6 +58,7 @@ window.RUT = window.RUT || {};
    */
   function chemistry(cards, formation) {
     formation = formation || RUT.State.FORMATION;
+    const TH = formation.length === 7 ? CHEM7 : CHEM_THRESHOLDS;
     const onPos = cards.map((c, i) => !!c && c.altPositions.includes(formation[i]));
     const count = { club: {}, nation: {}, league: {} };
     cards.forEach((c, i) => {
@@ -68,9 +70,9 @@ window.RUT = window.RUT || {};
     const perPlayer = cards.map((c, i) => {
       if (!c || !onPos[i]) return 0;
       return Math.min(3,
-        pts(count.club[c.club], CHEM_THRESHOLDS.club) +
-        pts(count.nation[c.nation], CHEM_THRESHOLDS.nation) +
-        pts(count.league[c.league], CHEM_THRESHOLDS.league));
+        pts(count.club[c.club], TH.club) +
+        pts(count.nation[c.nation], TH.nation) +
+        pts(count.league[c.league], TH.league));
     });
     return { perPlayer, onPos, total: perPlayer.reduce((a, b) => a + b, 0) };
   }
@@ -259,7 +261,7 @@ window.RUT = window.RUT || {};
     const cards = cardsFor(itemIds);
     const filled = cards.filter(Boolean).length;
     const rating = squadRating(cards.map(c => (c ? c.rating : 0)));
-    const chem = chemistry(cards).total;
+    const chem = chemistry(cards, RUT.State.BASE_FORMATION).total;
     const ctx = { rating, chem };
     const results = [{ label: 'Players in Squad: 11', pass: filled === 11, detail: filled + ' / 11' }];
     // duplicates of the same card id are not allowed in one submission

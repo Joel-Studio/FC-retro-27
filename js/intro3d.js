@@ -114,7 +114,7 @@
       const k = BIGM / (SPR * 12.5); p.spr.scale.set(c.width * k, c.height * k, 1); p.spr.center.set((c.ox || 0) / c.width, 1 - (c.oy || 0) / c.height);
     }
     const mkTeam = (t, dir) => {
-      const cards = (t.cards || []).slice(0, 11), forms = formation(cards, dir);
+      const cards = (t.cards || []).slice(0, 11).filter(Boolean), forms = formation(cards, dir);
       return cards.map((c, i) => { const gk = rowOf(c) === 0, p = makeSprite(c, t.kit, gk, dir > 0 ? 0 : 1, t.club);
         p.gk = gk; p.pos = c.position; p.line = { x: dir < 0 ? -42 + i * 3 : 42 - i * 3, z: -2 }; p.from = { x: (dir < 0 ? -1 : 1) * (1 + (i % 2) * 1.6), z: -37 }; p.form = forms[i]; p.delay = i * 0.22 + (dir > 0 ? 0.11 : 0); p.ph = rnd(); return p; });
     };

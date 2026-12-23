@@ -80,7 +80,7 @@
     updates: { t: 'UPDATE LOG', i: 'table', c: C.cy, d: 'What changed in each version.', sc: [S('table', C.cy, 34, 58, 'bob', 0), S('star', C.ye, 74, 30, 'blink', .3, 50)] },
     penalties: { t: 'PENALTY SHOOTOUT', i: 'net', c: C.cy, d: 'Score and save.', sc: [S('net', C.cy, 70, 64, 'bob', 0, 18), S('ball', C.wh, 24, 28, 'slide', 0, 16)] },
     squad: { t: 'SQUAD', i: 'shirt', c: C.cy, d: 'Your XI, subs and chemistry.', sc: [S('shirt', C.cy, 22, 46, 'bob', 0), S('shirt', C.cy, 46, 46, 'bob', .2), S('shirt', C.cy, 70, 46, 'bob', .4), S('star', C.ye, 90, 22, 'blink', .1, 62)],
-      ch: d => [chip('RATING', d.rating), chip('CHEMISTRY', d.chem + '/33')] },
+      ch: d => [chip('RATING', d.rating), chip('CHEMISTRY', d.chem + '/21')] },
     tactics: { t: 'TACTICS', i: 'board', c: C.vi, d: 'Style, shape and set pieces.', sc: [S('board', C.vi, 36, 62, 'bob', 0), S('ball', C.wh, 70, 26, 'slide', 0, 16)], ch: d => [chip('RATING', d.rating)] },
     club: { t: 'MY CLUB', i: 'cards', c: C.pk, d: 'Every player you own.', sc: [S('cards', C.pk, 30, 62, 'bob', 0, 20), S('cards', C.cy, 64, 46, 'bob', .4, 20), S('star', C.ye, 90, 22, 'blink', .2, 60)],
       ch: d => [chip('PLAYERS', (d.st.club || []).length), chip('UNASSIGNED', d.un)] },

@@ -29,7 +29,7 @@
         <div class="m2-board"><div class="m2-pitch">${c.xi}</div><div class="m2-subs"><b>Substitutes</b><div>${c.bench}</div></div></div>
         <aside class="m2-card"><div class="m2-head">${fig ? `<img src="${fig}" alt="">` : ''}<div><small>${esc(c.pos)}</small><h2>${esc(c.club)}</h2></div><span class="m2-ovr">${c.rating}</span></div>
           <div class="m2-stats"><div><i>Form</i><b>+0 OVR</b></div><div><i>Morale</i><b>Happy</b></div><div><i>Fitness</i><b>Decent</b></div></div>
-          <div class="m2-grid"><div>Squad Rating <b>${c.rating}</b></div><div>Chemistry <b>${c.chem}/33</b></div><div>Record <b>${c.rec}</b></div><div>Goals <b>${c.goals}</b></div><div>Wins <b>${c.wins}</b></div><div>Coins <b>${c.coins}</b></div></div>
+          <div class="m2-grid"><div>Squad Rating <b>${c.rating}</b></div><div>Chemistry <b>${c.chem}/21</b></div><div>Record <b>${c.rec}</b></div><div>Goals <b>${c.goals}</b></div><div>Wins <b>${c.wins}</b></div><div>Coins <b>${c.coins}</b></div></div>
           <div class="m2-ps">${'<span></span>'.repeat(8)}</div></aside>
       </div>
       <div class="m2-foot"><button data-act="nav" data-v="squad">Edit Squad</button><button data-act="nav" data-v="tactics">Edit Active Tactic</button><button data-act="nav" data-v="unassigned">Suggested Subs</button><button data-act="nav" data-v="club">Full Profile</button></div></section>`;

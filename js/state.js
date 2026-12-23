@@ -17,9 +17,20 @@ window.RUT = window.RUT || {};
   const VERSION = 1;
   const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm'];   // v299: these can never be listed or sold
   const BASE_FORMATION = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW']; // 4-3-3 (attack): the formation every AI side's cards are picked for
-  const FORMATION = BASE_FORMATION.slice();            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
+  const XI = 7;                                        // v444 (JODIO): the game is 7v7, keeper included
+  const FORMATION = ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
   // v97: formations the player can pick. Slot order follows the engine's FORMATIONS table (keeper, back line left to right, midfield, forwards).
   const FORMS = {
+    '231': { name: '2-3-1', pos: ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'] },
+    '321': { name: '3-2-1', pos: ['GK', 'LB', 'CB', 'RB', 'CM', 'CM', 'ST'] },
+    '222': { name: '2-2-2', pos: ['GK', 'CB', 'CB', 'CM', 'CM', 'ST', 'ST'] },
+    '213': { name: '2-1-3', pos: ['GK', 'CB', 'CB', 'CM', 'LW', 'ST', 'RW'] },
+    '312': { name: '3-1-2', pos: ['GK', 'LB', 'CB', 'RB', 'CM', 'ST', 'ST'] },
+    '132': { name: '1-3-2', pos: ['GK', 'CB', 'LM', 'CM', 'RM', 'ST', 'ST'] },
+    '2121': { name: '2-1-2-1', pos: ['GK', 'CB', 'CB', 'CDM', 'LM', 'RM', 'ST'] },
+  };
+  /** The 11-a-side shapes: only for recordings made before v444, Rush and the AI's rosters. */
+  const FORMS11 = {
     '433': { name: '4-3-3', pos: BASE_FORMATION },
     '442': { name: '4-4-2', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'] },
     '4231': { name: '4-2-3-1', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'LW', 'CAM', 'RW', 'ST'] },
@@ -40,7 +51,7 @@ window.RUT = window.RUT || {};
       version: VERSION, clubName: 'Retro FC', coins: 150000,
       items: {}, club: [], unassigned: [], transferList: [],
       tactics: { a: 2, m: 2, d: 2, trait: '' },
-      squad: { formation: '4-3-3', slots: new Array(11).fill(null), bench: new Array(10).fill(null) },
+      squad: { formation: '4-3-3', slots: new Array(XI).fill(null), bench: new Array(10).fill(null) },
       sbcStorage: [],          // SBC Duplicate Storage (max 100)
       dnf: 0,                  // matches quit early (reduce coin earnings)
       market: null,            // filled by RUT.Market.init()
@@ -55,7 +66,7 @@ window.RUT = window.RUT || {};
   }
 
   const State = {
-    FORMATION, BASE_FORMATION, FORMS,
+    FORMATION, BASE_FORMATION, FORMS, FORMS11, XI,
     setKey(k) { KEY = k; },
     data: null,
 
@@ -72,6 +83,8 @@ window.RUT = window.RUT || {};
       // forward-compatible defaults for saves made before v2 rules
       const d = this.data;
       if (!d.squad.bench) d.squad.bench = new Array(10).fill(null);
+      if (!Array.isArray(d.squad.slots)) d.squad.slots = [];
+      if (d.squad.slots.length !== XI) this.toSeven();
       while (d.squad.bench.length < 10) d.squad.bench.push(null);   // v229 (JODIO): 10 sub spots
       if (!d.sbcStorage) d.sbcStorage = [];
       if (d.dnf == null) d.dnf = 0;
@@ -201,17 +214,26 @@ window.RUT = window.RUT || {};
     },
 
     /** The club's formation key ('433', '442'...), or null for the default 4-3-3 (then the tactic trait picks the shape on the pitch). */
-    formationKey() { const k = this.data && this.data.formation; return k && FORMS[k] ? k : null; },
+    formationKey() { const k = this.data && this.data.formation; return k && FORMS[k] ? k : '231'; },
+    /** v444 (JODIO): an 11-man squad becomes a 7-man one: the closest 7v7 shape, the best man for every place, the other starters go to free bench spots (nobody leaves the club). */
+    toSeven() {
+      const d = this.data, M = { 433: '213', 442: '222', 4231: '231', 451: '231', 352: '132', 343: '213', 3331: '231', 532: '312', 541: '321', 4121: '2121', 3241: '231', 4222: '222', 4321: '231' };
+      if (!FORMS[d.formation]) d.formation = M[d.formation || '433'] || '231'; const pos = FORMS[d.formation].pos, rate = id => { const c = this.cardRaw(id); return c ? c.rating : 0; };
+      const left = d.squad.slots.filter(id => id && d.items[id]).sort((a, b) => rate(b) - rate(a)), out = new Array(XI).fill(null), take = (i, ok) => { const k = left.findIndex(id => { const c = this.cardRaw(id); return c && ok(c); }); if (k >= 0) out[i] = left.splice(k, 1)[0]; };
+      pos.forEach((p, i) => take(i, c => c.position === p)); pos.forEach((p, i) => { if (!out[i]) take(i, c => c.altPositions.includes(p)); }); pos.forEach((p, i) => { if (!out[i] && p !== 'GK') take(i, c => c.position !== 'GK'); });
+      d.squad.slots = out; d.squad.bench = (d.squad.bench || []).filter(id => id && !out.includes(id)); left.forEach(id => { if (d.squad.bench.length < 10 && !d.squad.bench.includes(id)) d.squad.bench.push(id); }); while (d.squad.bench.length < 10) d.squad.bench.push(null);
+      d.setPieces = null; (d.plays || []).forEach(p => { p.on = false; }); d.seven444 = true;
+    },
     /** Rewrite the shared FORMATION array in place to the saved formation (the squad slots were saved in that layout already). */
-    applyFormation() { const f = FORMS[this.formationKey() || '433'].pos; for (let i = 0; i < 11; i++) FORMATION[i] = f[i]; },
+    applyFormation() { const f = FORMS[this.formationKey()].pos; FORMATION.length = XI; for (let i = 0; i < XI; i++) FORMATION[i] = f[i]; },
     /** Change the club's formation: the XI is re-seated, each player to a slot of his own position where he can, the rest out of position. */
     setFormation(key) {
       if (!FORMS[key]) return false;
-      const d = this.data, old = d.squad.slots.filter(Boolean), pos = FORMS[key].pos, out = new Array(11).fill(null), left = old.slice();
+      const d = this.data, old = d.squad.slots.filter(Boolean), pos = FORMS[key].pos, out = new Array(XI).fill(null), left = old.slice();
       const take = (i, test) => { const k = left.findIndex(id => test(this.card(id))); if (k >= 0) { out[i] = left.splice(k, 1)[0]; return true; } return false; };
-      for (let i = 0; i < 11; i++) take(i, c => c && c.position === pos[i]);
-      for (let i = 0; i < 11; i++) if (!out[i]) take(i, c => c && c.altPositions.includes(pos[i]));
-      for (let i = 0; i < 11 && left.length; i++) if (!out[i]) out[i] = left.shift();
+      for (let i = 0; i < XI; i++) take(i, c => c && c.position === pos[i]);
+      for (let i = 0; i < XI; i++) if (!out[i]) take(i, c => c && c.altPositions.includes(pos[i]));
+      for (let i = 0; i < XI && left.length; i++) if (!out[i]) out[i] = left.shift();
       d.formation = key; d.squad.slots = out; this.applyFormation(); this.save(); return true;
     },
 

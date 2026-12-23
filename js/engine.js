@@ -107,8 +107,32 @@ window.RUT = window.RUT || {};
     '3241': { nDef: 3, fwdFrom: 10, pts: [[4, 34], [22, 17], [19, 34], [22, 51], [34, 26], [34, 42], [48, 8], [50, 26], [50, 42], [48, 60], [66, 34]] },
     '4222': { nDef: 4, fwdFrom: 9, pts: [[4, 34], [22, 10], [19, 26], [19, 42], [22, 58], [34, 26], [34, 42], [50, 20], [50, 48], [64, 27], [64, 41]] },
     '4321': { nDef: 4, fwdFrom: 10, pts: [[4, 34], [22, 10], [19, 26], [19, 42], [22, 58], [38, 22], [34, 34], [38, 46], [52, 24], [52, 44], [66, 34]] },
+    // v444 (JODIO): the 7v7 shapes: keeper, back line, midfield, forwards
+    '231': { n7: 1, nDef: 2, fwdFrom: 6, fb: [], pts: [[4, 34], [20, 22], [20, 46], [41, 10], [36, 34], [41, 58], [61, 34]] },
+    '321': { n7: 1, nDef: 3, fwdFrom: 6, fb: [1, 3], pts: [[4, 34], [23, 12], [18, 34], [23, 56], [40, 22], [40, 46], [61, 34]] },
+    '222': { n7: 1, nDef: 2, fwdFrom: 5, fb: [], pts: [[4, 34], [20, 21], [20, 47], [38, 20], [38, 48], [60, 24], [60, 44]] },
+    '213': { n7: 1, nDef: 2, fwdFrom: 4, fb: [], pts: [[4, 34], [20, 22], [20, 46], [36, 34], [57, 11], [62, 34], [57, 57]] },
+    '312': { n7: 1, nDef: 3, fwdFrom: 5, fb: [1, 3], pts: [[4, 34], [23, 12], [18, 34], [23, 56], [39, 34], [60, 23], [60, 45]] },
+    '132': { n7: 1, nDef: 1, fwdFrom: 5, fb: [], pts: [[4, 34], [18, 34], [37, 11], [33, 34], [37, 57], [59, 24], [59, 44]] },
+    '2121': { n7: 1, nDef: 2, fwdFrom: 6, fb: [], pts: [[4, 34], [20, 21], [20, 47], [32, 34], [46, 14], [46, 54], [62, 34]] },
   };
-  const FORM_KEYS = ['433', '442', '4231', '451', '352', '343', '3331', '532', '541', '4121', '3241', '4222', '4321'];   // the index is the one-character code in a tactic string ('2-2-2|wings@1' = 4-4-2)
+  const F7 = ['231', '321', '222', '213', '312', '132', '2121'], MAP7 = { 433: '213', 442: '222', 4231: '231', 451: '231', 352: '132', 343: '213', 3331: '231', 532: '312', 541: '321', 4121: '2121', 3241: '231', 4222: '222', 4321: '231' };
+  let SEVEN = false;      // the match being built or played is 7v7 (set per match, like the pitch)
+  const posOf = k => { const S = RUT.State, f = k && ((S.FORMS && S.FORMS[k]) || (S.FORMS11 && S.FORMS11[k])); return f ? f.pos : null; };
+  /** Which 7v7 shape a side plays: the one its tactic names, else the one its seven cards fit best, else the 7v7 version of its trait's shape. */
+  function form7(style, cards) {
+    const f = parseTactic(style).form; if (F7.includes(f)) return f; const c = (cards || []).filter(Boolean);
+    if (c.length === 7 && cards.length === 7) { let best = '231', bs = -1; F7.forEach(k => { const p = posOf(k), v = cards.reduce((n, x, i) => n + (!x ? 0 : x.position === p[i] ? 3 : (x.altPositions || []).includes(p[i]) ? 2 : 0), 0); if (v > bs) { bs = v; best = k; } }); return best; }
+    if (!f && !parseTactic(style).trait && c.length > 7) return ['231', '222', '2121', '231', '321', '213', '312', '222'][c.reduce((a, x) => a + x.rating * 7 + x.name.length, 0) % 8];      // a computer side has its own favourite shape
+    return MAP7[f] || MAP7[buildTactic(style).formation] || (F7.includes(buildTactic(style).formation) ? buildTactic(style).formation : '231');
+  }
+  /** Seven men out of a bigger side for a shape: the best one who plays there, for every place. */
+  function pick7(cards, form) {
+    if (!cards || cards.length <= 7) return cards; const p = posOf(form) || posOf('231'), left = cards.filter(Boolean).sort((a, b) => b.rating - a.rating), out = new Array(7).fill(null), take = (i, ok) => { const k = left.findIndex(ok); if (k >= 0) out[i] = left.splice(k, 1)[0]; };
+    p.forEach((q, i) => take(i, c => c.position === q)); p.forEach((q, i) => { if (!out[i]) take(i, c => (c.altPositions || []).includes(q)); });
+    const grp = q => (/^(CB|LB|RB|LWB|RWB)$/.test(q) ? 1 : /^(ST|CF|LW|RW)$/.test(q) ? 3 : q === 'GK' ? 0 : 2); p.forEach((q, i) => { if (!out[i]) take(i, c => grp(c.position) === grp(q)); }); p.forEach((q, i) => { if (!out[i]) take(i, c => q === 'GK' || c.position !== 'GK'); }); return out;
+  }
+  const FORM_KEYS = ['433', '442', '4231', '451', '352', '343', '3331', '532', '541', '4121', '3241', '4222', '4321', '231', '321', '222', '213', '312', '132', '2121'];   // the index is the one-character code in a tactic string ('2-2-2|wings@1' = 4-4-2)
   // Style knobs (all 1 / 0 = the balanced default). line: block shift toward the opponent in metres; width: stretch across the pitch; press: how many
   // players swarm the carrier; pressZone: the own-end share of the pitch in which they press (below it they drop and contain); counterPress: seconds
   // of all-out pressing after losing the ball; vert/shortW/range/eager: passing taste (forward, short, long, keen to pass); targetMan: bonus for passing
@@ -240,7 +264,7 @@ window.RUT = window.RUT || {};
   }
   const GAIN_KEYS = ['line', 'width', 'press', 'pressZone', 'counterPress', 'vert', 'shortW', 'range', 'eager', 'targetMan', 'counter', 'cross', 'runs', 'fbHigh', 'fbIn', 'backFwd', 'restGap', 'drop9', 'inside', 'link', 'aggro', 'longShot', 'manMark', 'shoot'];
   function buildTactic(spec, gain) {
-    const P0 = parseTactic(spec), key = tacSpec(P0) + (gain ? '#' + gain : '');
+    const P0 = parseTactic(spec), key = tacSpec(P0) + (gain ? '#' + gain : '') + (SEVEN ? '~7' : '');
     if (_tacCache[key]) return _tacCache[key];
     const { a, m, d } = P0, tt = TACTIC_TRAITS[P0.trait], T = rawTactic(P0), B0 = rawTactic(parseTactic('2-2-2|'));
     // v94: tactics are felt, not hinted at: every knob's distance from the plain 2-2-2 side is stretched by half again (line height, width, press, directness, crosses, runs...)
@@ -249,7 +273,7 @@ window.RUT = window.RUT || {};
     T.counterPress = clamp(T.counterPress, 0, 12); T.runs = clamp(Math.round(T.runs), 0, 4); T.restGap = Math.max(1, T.restGap); T.shoot = clamp(T.shoot, 0.7, 1.5); T.cross = clamp(T.cross, 0, 1.2); T.backFwd = Math.max(0, T.backFwd); T.eager = Math.max(0, T.eager); T.fbHigh = Math.max(0, T.fbHigh);
     T.name = (tt ? tt.name : 'Balanced') + ' ' + a + '-' + m + '-' + d;
     T.blurb = (tt ? tt.blurb + ' ' : '') + 'Attack ' + a + ', Midfield ' + m + ', Defence ' + d + '.';
-    T.roles = tt ? tt.roles : null; T.spec = key;
+    T.roles = tt ? tt.roles : null; T.spec = key.replace('~7', '');
     if (P0.fc) {
       const f = P0.fc, pr = FC_PRESETS[f.pr];
       T.name = pr.name + ' · ' + FC_BUILD[f.bu].name + ' · ' + FC_DEF[f.da].name + ' ' + f.ln;
@@ -259,6 +283,9 @@ window.RUT = window.RUT || {};
     if (P0.fc && P0.form && FORMATIONS[P0.form]) { T.formation = P0.form; T.formKey = P0.form; }
     if (P0.fc && T.formation !== '532') { T.libero = TAC_DEF.libero; T.fbSlots = TAC_DEF.fbSlots; }     // the sweeper / wing-back slots of Park the Bus only fit its 5-3-2
     if (P0.form && FORMATIONS[P0.form]) { T.formation = P0.form; T.formKey = P0.form; }     // the club's own formation beats the trait's shape
+    { const F = FORMATIONS[T.formation] || FORMATIONS['433'];      // v444: a 7v7 match only knows the 7v7 shapes, Rush and old recordings only the others
+      if (SEVEN) { if (!F.n7) T.formation = MAP7[T.formation] || '231'; T.formKey = T.formation; T.fbSlots = FORMATIONS[T.formation].fb; T.libero = 0; T.pivot = T.formation === '2121'; T.fbHigh = Math.min(T.fbHigh, 5); if (!(T.rotate > 0)) T.rotate = 12; T.eager += 1.5; }
+      else if (F.n7) { T.formation = '433'; T.formKey = ''; } }
     return (_tacCache[key] = T);
   }
   const PS = n => n; // readability helper for PlayStyle names
@@ -360,7 +387,7 @@ window.RUT = window.RUT || {};
   /** v229 (JODIO): in-match substitution. The player in this team's slot takes the new card's body, brain and look; position and match state stay. */
   function subPlayer(team, slot, card) {
     const old = this.players.find(p => p.team === team && p.slot === slot && !p.dummy); if (!old || !card) return false;
-    const fk = this.tac[team].formKey, fresh = makePlayer(card, team, slot, this.rng, this.tac[team].roles, fk && RUT.State.FORMS[fk] ? RUT.State.FORMS[fk].pos : null);
+    const fk = this.tac[team].formKey, fresh = makePlayer(card, team, slot, this.rng, this.tac[team].roles, posOf(fk));
     if (this.hx >= 15) this.psUp(fresh);
     const out = old.card;
     ['defK', 'card', 'isGK', 'ps', 'pf', 'gt', 'fpos', 'name', 'iq', 'sprintMax', 'jogMax', 'accel', 'turnAcc', 'agil', 'mass', 'tr', 'role', 'order'].forEach(k => { old[k] = fresh[k]; });
@@ -377,7 +404,7 @@ window.RUT = window.RUT || {};
    * }
    */
   function Match(cfg) {
-    this.cfg = cfg;
+    this.cfg = cfg; this.n7 = SEVEN = !!cfg.n7 && !cfg.rush && !cfg.duel && !cfg.training; this.quick = !!cfg.rush || this.n7;      // v444 (JODIO): 7v7 with the quick feet of 5v5
     { const sz = Array.isArray(cfg.pitch) ? cfg.pitch : (PITCH_SIZES[cfg.pitch] || PITCH_SIZES.huge); setPitch(sz[0], sz[1]); setGoal((cfg.hx | 0) >= 8); }
     let seed = cfg.seed != null ? cfg.seed : (Math.random() * 1e9) | 0;
     this.det = DET = (cfg.hx | 0) >= 3;   // v416: device-independent maths
@@ -392,6 +419,7 @@ window.RUT = window.RUT || {};
     this.assist = ASSIST[cfg.assist] ? cfg.assist : 'semi';
     if (cfg.rush) [cfg.home, cfg.away].forEach((t, ti) => { const c = t.cards, o = c.slice(1, 11).filter(Boolean).sort((a, b) => b.rating - a.rating).slice(0, 4), k = [c[0]]; const su = ti === 0 && Array.isArray(cfg.rushSetup) && cfg.rushSetup.length === 4 ? cfg.rushSetup : null;   // v329 (JODIO): the user picks the 4 outfield players, their pitch slots and orders before a Rush match
       if (su) su.forEach(r => { const cd = r.card || c[r.i]; if (cd && r.slot >= 1 && r.slot <= 10) k[r.slot] = r.order ? Object.assign({}, cd, { order: r.order }) : cd; }); else [2, 5, 8, 10].forEach((sl, i) => { k[sl] = o[i]; }); t.cards = k; });   // v316 Rush 5v5: a keeper (slot 0) and your four best outfield players in slots 2, 5, 8, 10
+    if (this.n7) { const f7 = [cfg.home, cfg.away].map((t, i) => form7((cfg.styles || [])[i], t.cards)); this.f7 = f7; ['home', 'away'].forEach((k, i) => { if (cfg[k].cards.length !== 7) cfg[k] = Object.assign({}, cfg[k], { cards: pick7(cfg[k].cards, f7[i]) }); }); }
     if (cfg.duel) [cfg.home, cfg.away].forEach(t => { const c = t.cards, k = [c[0]]; k[9] = c[1]; t.cards = k; });   // 1v1 duel: a keeper (slot 0) and one outfield player (slot 9) each
     if (Array.isArray(cfg.balance)) {   // v306: the balancer's lift for the AI sides (levels from AIBal.level, 0 for a human side)
       const b0 = cfg.balance; cfg.home = Object.assign({}, cfg.home, { cards: AIBal.lift(cfg.home.cards, AIBal.add(b0[0] || 0)) }); cfg.away = Object.assign({}, cfg.away, { cards: AIBal.lift(cfg.away.cards, AIBal.add(b0[1] || 0)) });
@@ -412,6 +440,7 @@ window.RUT = window.RUT || {};
     if (colorClose(this.teams[0].kit[0], this.teams[1].kit[0])) this.teams[1].kit = ['#222222', '#ffffff'];
     const styles = cfg.styles || ['balanced', 'balanced'];
     this.tac = [0, 1].map(i => buildTactic(styles[i], cfg.tacGain && cfg.tacGain[i]));
+    if (this.n7) this.tac = this.tac.map((T, i) => { const f = this.f7[i]; return T.formation === f ? T : Object.assign({}, T, { formation: f, formKey: f, fbSlots: FORMATIONS[f].fb, pivot: f === '2121' }); });
     if (cfg.coach) [0, 1].forEach(i => { if (cfg.coach[i]) this.tac[i] = applyCoach(this.tac[i], cfg.coach[i]); });      // v108: the club's AI coach instructions (local matches)
           // v103: cfg.tacGain = [club, foe] stretch of the tactic knobs (default 1.5; the club's own tactics run at 3 in local matches)
     {   // computer teams get bolder and more aggressive the better their players are: more pressing, longer and more direct passing, more runs and shots from range
@@ -456,7 +485,7 @@ window.RUT = window.RUT || {};
       { const tr = cfg.train && cfg.train[ti], ar = c.position === 'GK' ? 'gk' : /^(CB|LB|RB|LWB|RWB)$/.test(c.position) ? 'def' : /^(ST|CF|LW|RW|CAM|LM|RM)$/.test(c.position) ? 'att' : 'mid';   // v120: training also sharpens the area's own skills
         if (tr && tr[ar]) (TRAIN_KEYS[ar]).forEach(k => { if (sub[k] != null) sub[k] = Math.round(sub[k] + Math.min(0.9, 2 * tr[ar]) * (99 - sub[k])); }); }
       return Object.assign({}, c, { sub }); }) : t.cards);
-    [cfg.home, cfg.away].forEach((t, ti) => smartCards(t, ti).forEach((c, i) => this.players.push(makePlayer(c || fallbackCard(i), ti, i, this.rng, this.tac[ti].roles, this.tac[ti].formKey && RUT.State.FORMS[this.tac[ti].formKey] ? RUT.State.FORMS[this.tac[ti].formKey].pos : null))));
+    [cfg.home, cfg.away].forEach((t, ti) => smartCards(t, ti).forEach((c, i) => this.players.push(makePlayer(c || fallbackCard(i), ti, i, this.rng, this.tac[ti].roles, posOf(this.tac[ti].formKey)))));
     this.sharp = [cfg.home, cfg.away].map(t => (cfg.hx | 0) >= 6 && t && t.sharp > 1 ? t.sharp : 1);      // v420: Top 5, Champions League and Champions sides: 1.5 = decides in two thirds of the time and is that much surer of the best option
     [cfg.home, cfg.away].forEach((t, ti) => { if (t && t.smart > 1.5) this.players.forEach(p => { if (p.team === ti) p.iq = Math.min(1.2, p.iq + 0.3 * (t.smart - 1.5)); }); });   // v94: past 1.5 the football brain itself sharpens (2.0 = +0.15)
     if (this.brain) this.players.forEach(p => { p.iq = Math.min(1.15, p.iq + 0.1); });
@@ -1006,7 +1035,7 @@ window.RUT = window.RUT || {};
   };
   /** Pass to a teammate. `through` leads the receiver into space. `o` (human power bar): {power 0..1, lob}. */
   P.pass = function (p, target, through, o) {
-    if (this.hx >= 2 && !this.ctlOf(p) && !p.isGK && this.phase === 'play' && !this.sp && p.slot > FORMATIONS[this.tac[p.team].formation].nDef) {   // v415: pass and move: he plays it and goes, into the side with more room
+    if (this.hx >= 2 && !this.ctlOf(p) && !p.isGK && this.phase === 'play' && !this.sp && (p.slot > FORMATIONS[this.tac[p.team].formation].nDef || this.n7 && this.players.some(o => o.team === p.team && !o.isGK && o !== p && (o.x - p.x) * this.teams[p.team].dir < -2))) {   // v415: pass and move: he plays it and goes, into the side with more room
       const d = this.teams[p.team].dir; let bs = -1, by = p.y; for (const e of [-9, 0, 9]) { const y = clamp(p.y + e, 4, PITCH_H - 4), x = p.x + d * 10; let fr = 12; for (const q of this.players) if (q.team !== p.team) fr = Math.min(fr, len(q.x - x, q.y - y)); if (fr > bs) { bs = fr; by = y; } }
       if (bs > 3.5) p._pm = { x: clamp(p.x + d * 12, 3, PITCH_W - 3), y: by, until: this.t + 1.7 };
     }
@@ -1088,7 +1117,7 @@ window.RUT = window.RUT || {};
     const lofted = !through && (o.lob || (o.power == null && (dd > 28 || (dd > 12 && this.laneBlocked(p, { x: tx, y: ty }) > 0))));
     let vz = 0;
     const boxCross = !(o.at && !this.players.some(q => q.team === p.team && q !== p && dist(q, o.at) < 5)) && lofted && !p.isGK && dd > 14 && this.inBox({ x: tx, y: ty }, 1 - p.team);
-    const whip = (p.pf['Whipped Pass'] || (boxCross && target && (target.card.position === 'ST' || target.card.position === 'CF' || target.slot >= 8) ? 0.9 : 0)) && lofted && (crossing || boxCross || Math.abs(p.y - PH2) > 14) || (wideX && boxCross ? 0.8 : 0);          // v105: a curled cross with added pace
+    const whip = (p.pf['Whipped Pass'] || (boxCross && target && (target.card.position === 'ST' || target.card.position === 'CF' || target.slot >= (this.n7 ? FORMATIONS[this.tac[p.team].formation].fwdFrom : 8)) ? 0.9 : 0)) && lofted && (crossing || boxCross || Math.abs(p.y - PH2) > 14) || (wideX && boxCross ? 0.8 : 0);          // v105: a curled cross with added pace
     if (boxCross) {                                                                // v92: a long ball to a man in the box is a high cross that arrives at head height
       const T = clamp(0.8 + dd / 20, 1.3, 2.9) * (whip ? 0.9 : 1), dg = this.ballM.drag;
       vz = (2.1 + 4.9 * T * T) / T; speed = dd / T * 1.04;
@@ -1531,7 +1560,7 @@ window.RUT = window.RUT || {};
       if (b.owner && b.owner.team === st) { s.hold += dt; if (Math.abs(b.y - PH2) / PH2 > 0.5) s.wing += dt; else s.centre += dt; }
       else if (b.owner && b.owner.team === ti && Math.round(this.t * 60) % 6 === 0) {
         const own = dir > 0 ? 0 : PITCH_W; let sum = 0, n = 0, near = 0;
-        this.players.forEach(p => { if (p.team !== st || p.isGK) return; if (p.slot >= 1 && p.slot <= 4) { sum += Math.abs(p.x - own) / PITCH_W; n++; } if (dist(p, b.owner) < 12) near++; });
+        this.players.forEach(p => { if (p.team !== st || p.isGK) return; if (p.slot >= 1 && p.slot <= (this.n7 ? FORMATIONS[this.tac[st].formation].nDef : 4)) { sum += Math.abs(p.x - own) / PITCH_W; n++; } if (dist(p, b.owner) < 12) near++; });
         if (n) { s.lineS += sum / n; s.lineN++; } s.preS += near; s.preN++;
       }
       if (this.t >= L.next && this.phase === 'play') { L.next = this.t + L.every; this.adaptTactic(ti, L); }
@@ -1542,7 +1571,7 @@ window.RUT = window.RUT || {};
   const SYS_FORM = { tikitaka: 0, wings: 1, lowblock: 7, counter: 4, gegen: 2, positional: 10, highline: 5, total: 9, falsenine: 12, longball: 1 };
   /** After a change of system mid-match: new roles and traits for every outfield man from the new shape's labels and the new tactic's roles. */
   P.reroleTeam = function (ti) {
-    const T = this.tac[ti], fk = T.formKey, fpos = fk && RUT.State.FORMS[fk] ? RUT.State.FORMS[fk].pos : null;
+    const T = this.tac[ti], fk = T.formKey, fpos = posOf(fk);
     if (!fpos || !RUT.roleGroup || !RUT.roleOf || !RUT.effectiveTags) return;
     this.players.forEach(p => {
       if (p.team !== ti || p.isGK || p.slot < 1 || p.slot > 10) return;
@@ -1559,7 +1588,7 @@ window.RUT = window.RUT || {};
   P.planTick = function () {
     if (!this._rebuildTac || this.training || this.phase !== 'play') return; const hs = this.halfSeconds;
     for (let ti = 0; ti < 2; ti++) {
-      if (this.ctls[ti]) continue; const G = this._gp || (this._gp = []), g = G[ti] || (G[ti] = { used: [], next: 0, w0: this.tac[ti].width, form: this.tac[ti].formKey || '433', own: this.minds[ti].w, fl: this.minds[ti].flair, sc: 0, n: 0 });
+      if (this.ctls[ti]) continue; const G = this._gp || (this._gp = []), g = G[ti] || (G[ti] = { used: [], next: 0, w0: this.tac[ti].width, form: this.tac[ti].formKey || (this.n7 ? '231' : '433'), own: this.minds[ti].w, fl: this.minds[ti].flair, sc: 0, n: 0 });
       const played = this.t + (this.half === 2 && this.t < hs ? hs : 0), left = 1 - played / (hs * 2), sc = this.score[ti] - this.score[1 - ti];
       if (sc < g.sc && g.next > this.t + 4) g.next = this.t + 4; g.sc = sc; if (this.t < g.next) continue;
       let pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); if (!pool.length) { g.used = g.used.slice(-1); pool = PLANS.map((p, i) => i).filter(i => !g.used.includes(i)); }
@@ -2713,6 +2742,11 @@ window.RUT = window.RUT || {};
           }
         }
       }
+      // v444 (JODIO): 7v7 plays like 5v5: everybody comes towards the ball and offers a short pass, the last man covers, and the free men keep swapping pockets
+      if (this.n7 && b.owner && b.owner.team === p.team && b.owner !== p && !b.owner.isGK && !p.isGK) {
+        const car = b.owner; let last = null, rank = 0; const dp = dist(p, car); for (const o of this.players) if (o.team === p.team && !o.isGK && o !== car) { if (!last || (o.x - last.x) * dir < 0) last = o; if (o !== p && dist(o, car) < dp) rank++; }
+        if (p !== last) { const sd = Math.sign(p.y - car.y) || (p.slot % 2 ? 1 : -1), w = rank < 2 ? 0.42 : 0.22, R = rank < 2 ? 12 : 19; tx += (car.x + dir * (rank === 0 ? 5 : rank === 1 ? 1 : 11) - tx) * w; ty += (clamp(car.y + sd * R + Math.sin(this.t * 0.8 + p.slot * 2.1) * 3, 3, PITCH_H - 3) - ty) * w; }
+      }
       // smart forwards hold the offside line until the pass; weak ones drift offside
       const line = this.offsideLine(p.team);
       if (line != null && (line - b.x) * dir > 0) {
@@ -3163,7 +3197,7 @@ window.RUT = window.RUT || {};
     }
     // v413: first a touch, then a look up. With time on the ball he takes a beat before he plays it; pressed, or in the box, it goes first time
     const hum = this.hx && !this.ctlOf(p) && !p.isGK;
-    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
+    if (hum && p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._hd = null; p._beat = this.t + (this.hx >= 4 && this.quick ? (this.n7 ? 0.6 : 0.55) : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.05 : (0.16 + 0.3 * this.rng() * this.rng() + 0.16 * (1 - iq))); }
     if (p.cool.decide <= 0 && p.cool.kick <= 0 && !(hum && this.t < p._beat && nearOpp > 2.2)) {
       p.cool.decide = ((0.24 - 0.15 * iq) + this.rng() * (0.15 - 0.07 * iq)) * (this.t - p.warnT < 0.7 ? 0.65 : 1) * (p.isoT > 5 ? 1.5 : 1) * this.brainR * this.thinkK[p.team] * (LA ? 0.75 : 1);   // League A moves it quicker   // smart players make decisions faster; a warning speeds him up
       // wing-play: a wide carrier in the final third whips it into the box for the target man and the poacher
@@ -3213,7 +3247,7 @@ window.RUT = window.RUT || {};
           + (TK.vert < 1.4 && (p.x - ownG) * dir < PW2 * 1.15 ? ((o.slot > FC.nDef && o.slot < FC.fwdFrom ? 3 : 0) - (p.slot >= 1 && p.slot <= FC.nDef && o.slot >= FC.fwdFrom && d > 25 ? 3 : 0)) : 0)               // build through the midfield: defenders look for the midfielders, not the long ball
           + (fwdAI && dGoal >= 24 && o.slot > FC.nDef && o.slot < FC.fwdFrom ? 5 : 0)                                                               // v110: a striker with his back to goal plays it to the midfield, they build the attack
           + (LA && isST && (o.card.position === 'LW' || o.card.position === 'RW' || o.card.position === 'CAM' || o.card.position === 'LM' || o.card.position === 'RM') ? 4 : 0) + longAdj;   // and the striker lays it off to the wingers / CAM for help
-        let pingPen = 0; { const q = this.pp && this.pp[p.team]; if (q && q.n >= 2 && this.t - q.t < 7 && (q.a === o || q.b === o) && (this.cfg.rush || this.smartT[p.team] >= 4.5) && !this.ctlOf(p)) pingPen = 9 * (q.n - 1); }   // v335 (JODIO): Rush, Top 5 and Champions League AI make good combinations but stop ping-ponging between two players
+        let pingPen = 0; { const q = this.pp && this.pp[p.team]; if (q && q.n >= 2 && this.t - q.t < 7 && (q.a === o || q.b === o) && (this.quick || this.smartT[p.team] >= 4.5) && !this.ctlOf(p)) pingPen = 9 * (q.n - 1); }   // v335 (JODIO): Rush, Top 5 and Champions League AI make good combinations but stop ping-ponging between two players
         const sc = raw - pingPen + this.gauss() * noise * (called ? 0.55 : 1);                    // the noise changes WHICH option he sees, not how keen he is to pass
         if (sc > bs) { bs = sc; best = o; braw = raw - pingPen; through = runs && open > 4 && prog > 0; }
       });
@@ -3360,7 +3394,7 @@ window.RUT = window.RUT || {};
   P.neuralThink = function (p, dt) {
     const B = RUT.Brain, dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dG = len(gx - p.x, PH2 - p.y), iq = clamp(p.iq, 0, 1); let nearOpp = 1e9, opp = null;
     for (const o of this.players) if (o.team !== p.team) { const d = dist(o, p); if (d < nearOpp) { nearOpp = d; opp = o; } }
-    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (this.hx >= 4 && this.cfg.rush ? 0.55 : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
+    if (p._got !== this.ball.gotT) { p._got = this.ball.gotT; p._nd = null; p._beat = this.t + (this.hx >= 4 && this.quick ? (this.n7 ? 0.6 : 0.55) : this.hx >= 6 ? 0.78 : 1) / this.sharp[p.team] * (nearOpp < 3 || this.inBox(p, 1 - p.team) ? 0.04 : 0.12 + 0.26 * this.rng() * this.rng() + 0.14 * (1 - iq)); }
     if (p._pl && p._pl.got !== this.ball.gotT) p._pl = null;
     if (p._pl) {
       if (this.t < p._pl.at) { p.tx *= 0.985; p.ty *= 0.985; return true; }
@@ -3385,8 +3419,8 @@ window.RUT = window.RUT || {};
       if (!best) { p.tx *= 0.9; p.ty *= 0.9; return true; }
       if (L) L.rows.push({ k: this.tk - 1, t: this.t, team: p.team, S, A: best.f, type: best.type });
       p._nd = q = best; q.tight = nearOpp < 2.1;
-      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.cfg.rush ? 0.75 : 1) / (0.5 + 0.5 * this.sharp[p.team]) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? (this.hx >= 7 ? 0.24 : 0.17) : this.hx >= 7 ? 0.15 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
-      q.until = this.t + (this.hx >= 4 && this.cfg.rush ? 0.65 : this.hx >= 6 ? 0.84 : 1) / this.sharp[p.team] * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
+      if (q.type > 1) { p._nd = null; p._pl = { q, at: this.t + (this.hx >= 4 && this.quick ? 0.75 : 1) / (0.5 + 0.5 * this.sharp[p.team]) * (q.type === 5 ? (this.hx >= 4 ? 0.2 : 0.15) : q.type === 4 ? (this.hx >= 7 ? 0.24 : 0.17) : this.hx >= 7 ? 0.15 : 0.1) * (nearOpp < 2 ? 0.5 : 1), t0: this.t, got: this.ball.gotT }; return true; }
+      q.until = this.t + (this.hx >= 4 && this.quick ? 0.65 : this.hx >= 6 ? 0.84 : 1) / this.sharp[p.team] * (q.type ? 0.26 : 0.3) + 0.2 * this.rng() * (nearOpp < 3 ? 0.4 : 1);
       // a man in front of him and the feet for it: beat him with a move instead of running at him
       const wm = this.hx >= 7 && this.sharp[p.team] > 1 && /^[LR][WM]$/.test(p.card.position) && Math.abs(p.y - PH2) > 0.3 * PH2 ? (this._wx || WX)[6] || 4 : 1, sm = (p.card.details && p.card.details.skillMoves) || 2, ox = opp ? opp.x - p.x : 0, oy = opp ? opp.y - p.y : 0;
       if (opp && sm >= 2 && p.cool.skillcd <= 0 && nearOpp > 1.3 && nearOpp < (wm > 1 ? 7 : 5.5) && !this.inBox(p, 1 - p.team) && (ox * Math.cos(q.a) + oy * Math.sin(q.a)) / nearOpp > -0.1 && this.rng() < (0.16 + 0.95 * this.skillFactor(p)) * (sm - 1) / 3 * mind.flair * wm) {
@@ -3757,7 +3791,7 @@ window.RUT = window.RUT || {};
         const stamMul = p.stamina < 30 && this.ctlOf(p) ? 0.7 + 0.3 * (p.stamina / 30) : 1; tx *= stamMul; ty *= stamMul;
         { const L2 = len(tx, ty); if (L2 > VCAP && !(this.hx >= 8 && p.isGK)) { tx *= VCAP / L2; ty *= VCAP / L2; } }   // nobody ever runs faster than 29 km/h (bursts, catch-up and celebrations included)
         const sp = len(p.vx, p.vy);
-        let acc = p.accel * stamMul, turn = p.turnAcc * stamMul; const vx0 = p.vx, vy0 = p.vy, rush = this.hx >= 4 && this.cfg.rush; if (rush) { acc *= 1.35; turn *= 1.3; }      // v418: Rush is quick feet and sharp cuts
+        let acc = p.accel * stamMul, turn = p.turnAcc * stamMul; const vx0 = p.vx, vy0 = p.vy, rush = this.hx >= 4 && this.quick; if (rush) { acc *= this.n7 ? 1.28 : 1.35; turn *= 1.3; }      // v418: Rush is quick feet and sharp cuts
         if (p.qbT > 0) acc *= 1 + 0.5 * (p.pf['Quick Step'] || 0);
         if (hasBall && (p.pf['Technical'] || 0)) turn *= 1 + 0.25 * p.pf['Technical'];
         if (hasBall && (p.pf['Trickster'] || 0)) turn *= 1 + 0.04 * p.pf['Trickster'];
@@ -5044,7 +5078,7 @@ void main(){
     // ---- camera: follows the ball, leads it a little
     const ft = this.phase === 'goal' && this.celebration ? this.celebration.p : b;   // after a goal the camera follows the scorer to the corner
     { // v418: the camera is on a spring, so it glides off and settles without a jerk, at any frame rate. In Rush it is much keener
-      const C = this.cam, now = performance.now(), dt = clamp((now - (this._camT || now)) / 1000, 0, 0.1), quick = this.cfg.rush ? 1.7 : 1, tx = ft.x + clamp((ft.vx || 0) * 0.35, -7, 7), ty = ft.y; this._camT = now;
+      const C = this.cam, now = performance.now(), dt = clamp((now - (this._camT || now)) / 1000, 0, 0.1), quick = this.cfg.rush ? 1.7 : this.n7 ? 1.45 : 1, tx = ft.x + clamp((ft.vx || 0) * 0.35, -7, 7), ty = ft.y; this._camT = now;
       if (!this.paused && dt > 0) { if (Math.abs(tx - C.x) > 45) { C.x = tx; C.y = ty; C.vx = C.vy = 0; } let left = dt; while (left > 1e-4) { const h = Math.min(left, 1 / 120); left -= h; const wx = 6.4 * quick, wy = 5 * quick; C.vx = (C.vx || 0) + (wx * wx * (tx - C.x) - 2 * wx * (C.vx || 0)) * h; C.vy = (C.vy || 0) + (wy * wy * (ty - C.y) - 2 * wy * (C.vy || 0)) * h; C.x += C.vx * h; C.y += C.vy * h; } }
     }
     const camX = clamp(this.cam.x, 12, PITCH_W - 12);
@@ -6679,7 +6713,7 @@ void main(){
   /** Headless full match: AI vs AI, fixed 30 Hz steps, returns the result. */
   function simulate(home, away, opts) {
     opts = opts || {};
-    const m = new Match({ home, away, humanTeam: null, halfSeconds: opts.halfSeconds || 90, seed: opts.seed, styles: opts.styles, tacGain: opts.tacGain, pitch: opts.pitch, coach: opts.coach, plays: opts.plays, train: opts.train, hx: opts.hx });
+    const m = new Match({ home, away, humanTeam: null, halfSeconds: opts.halfSeconds || 90, seed: opts.seed, styles: opts.styles, tacGain: opts.tacGain, pitch: opts.pitch, coach: opts.coach, plays: opts.plays, train: opts.train, hx: opts.hx, n7: opts.n7 !== false });
     m.headless = true;
     const step = 1 / 30;
     let guard = 0;
@@ -6818,5 +6852,5 @@ void main(){
     }
   };
 
-  RUT.Engine = { dims: () => [PITCH_W, PITCH_H], goal: () => [GOAL_HALF, GOAL_H], KEYS, SYS_FORM, Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
+  RUT.Engine = { dims: () => [PITCH_W, PITCH_H], goal: () => [GOAL_HALF, GOAL_H], KEYS, SYS_FORM, F7, form7, pick7, PITCH7: [112, 80], Match, simulate, boardSim, ORDERS, formSpots, BOARD_SCN, BOARD_OPP, applyCoach, QUICK, buildOpponent, DIFFICULTY, TACTIC_TRAITS, FC_BUILD, FC_DEF, FC_PRESETS, buildTactic, parseTactic, tacFix, tacSpec, TAC_MAXPTS, FORMATIONS, FORM_KEYS, VIEW_W, VIEW_H, OUT_W, OUT_H, PITCH_W, PITCH_H, PITCH_SIZES };
 })();

@@ -75,7 +75,7 @@ window.RUT = window.RUT || {};
     { id: 'cb-stop', name: 'Aggressive centre-backs', re: /\b(centre[- ]?backs?|cbs?|centre[- ]halves|defenders?)\b.*\b(aggress\w*|step\w* out|tackle\w*|win\w* (the )?(ball|aerial|headers?)|physical|stopper|duel\w*)\b|\bstopper\b/, eff: { roles: { CB: 'cb-stop' } }, neg: { roles: { CB: 'cb-lib' } } },
   ];
   const FORM_RE = /\b([3-5])-?([2-5])-?([1-5])(?:-?([1-3]))?\b/;
-  const FORM_KEYS = ['433', '442', '4231', '451', '352', '343', '3331', '532', '541'];
+  const FORM_KEYS = ['231', '321', '222', '213', '312', '132', '2121'];
 
   const FRIENDLY = { line: 'defensive line', restGap: 'distance the attackers drop back', backFwd: 'defenders stepping up', press: 'press level', pressZone: 'how far up the press starts', counterPress: 'counter-press', aggro: 'aggression', width: 'width',
     fbHigh: 'full-backs pushing up', inside: 'cutting inside', cross: 'crosses', targetMan: 'target man', vert: 'forward passing', range: 'passing range', shortW: 'short-passing weight', eager: 'support runs for short passes', link: 'link-up play',

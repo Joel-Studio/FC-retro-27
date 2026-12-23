@@ -131,7 +131,7 @@
     const top = d.xi.slice(0, 3);
     return `<article class="ax-slide" data-for="play"><div class="ax-bn">
       <div class="ax-bn-t"><small class="ax-kicker">MATCH DAY</small><h2 class="ax-h2">KICK OFF</h2>
-        <p class="ax-p">XI rated <b>${d.rating}</b>, chemistry <b>${d.chem}/33</b>. Record <b>${d.rec.wins}W ${d.rec.draws}D ${d.rec.losses}L</b>.</p>
+        <p class="ax-p">XI rated <b>${d.rating}</b>, chemistry <b>${d.chem}/21</b>. Record <b>${d.rec.wins}W ${d.rec.draws}D ${d.rec.losses}L</b>.</p>
         <div class="ax-cta">${btn('y', 'nav', 'play', ic('play') + 'KICK OFF')}${btn('', 'hub-go', 'online', 'PLAY ONLINE')}</div></div>
       ${top.length ? fan(top, x => openAttr(x)) : ''}</div></article>`;
   }
@@ -187,7 +187,7 @@
   function ticker(d) {
     const bits = [];
     if (d.streak) bits.push(`LOGIN STREAK: ${d.streak} DAY${d.streak === 1 ? '' : 'S'}`);
-    bits.push(`SQUAD RATING ${d.rating}  CHEMISTRY ${d.chem}/33`);
+    bits.push(`SQUAD RATING ${d.rating}  CHEMISTRY ${d.chem}/21`);
     if (d.fs.length) bits.push('FUTURE STARS 2026 IS LIVE');
     if (d.un) bits.push(`${d.un} ITEM${d.un === 1 ? '' : 'S'} WAITING IN UNASSIGNED`);
     if (d.qReady) bits.push(`${d.qReady} QUEST REWARD${d.qReady === 1 ? '' : 'S'} TO CLAIM`);

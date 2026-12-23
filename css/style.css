@@ -1892,3 +1892,43 @@ html, body, button, input, select, textarea { font-size-adjust: none; }   /* v21
 .auth-old { margin-top: 12px; font-size: 9px; color: var(--dim); } .auth-old summary { cursor: pointer; padding: 12px 0; text-align: center; }
 .auth-card .btn.c, .auth-card .btn.c:hover, .auth-card .btn.c:focus { background: linear-gradient(180deg, #7ff6ff, #10a6c4); color: #06222a; }
 .auth-form input[type=file] { margin: 0; box-sizing: border-box; }
+
+/* v445 (JODIO): lifelike cards: brushed metal frame, floodlit stadium behind the player, printed foil, smooth pictures */
+.c-art { image-rendering: auto !important; }
+.pf2 > .c-mt { position: absolute; inset: 0; z-index: 3; pointer-events: none; clip-path: polygon(evenodd, 7.25% 0, 92.75% 0, 92.75% 1.9%, 95.4% 1.9%, 95.4% 3.7%, 100% 3.7%, 100% 86.2%, 50% 100%, 0 86.2%, 0 3.7%, 4.6% 3.7%, 4.6% 1.9%, 7.25% 1.9%, 7.25% 0, 9.00% 2.00%, 91.00% 2.00%, 91.00% 3.78%, 93.67% 3.78%, 93.67% 5.56%, 97.00% 5.56%, 97.00% 84.89%, 50.00% 97.33%, 3.00% 84.89%, 3.00% 5.56%, 6.33% 5.56%, 6.33% 3.78%, 9.00% 3.78%, 9.00% 2.00%, 7.25% 0);
+  background: linear-gradient(128deg, color-mix(in srgb, var(--frame) 55%, #fff) 0%, var(--frame) 9%, color-mix(in srgb, var(--frame) 45%, #1a1206) 21%, color-mix(in srgb, var(--frame) 40%, #fff) 33%, var(--frame) 43%, color-mix(in srgb, var(--frame) 50%, #120c04) 56%, var(--frame) 67%, color-mix(in srgb, var(--frame) 30%, #fff) 78%, var(--frame) 86%, color-mix(in srgb, var(--frame) 50%, #1a1206) 100%); }
+.pf2 > .c-fr .f1, .pf2 > .c-fr .f2 { stroke: none; }
+.card.pxc.pf2.sel > .c-fr { z-index: 4; }
+.pf2 > .c-fr .f3 { stroke: rgba(0,0,0,.55); stroke-width: 2.5; opacity: 1; }
+.pf2 > .c-bg2 { background:
+  linear-gradient(180deg, transparent 0 54%, rgba(4,7,14,.72) 66%, rgba(4,7,14,.90) 100%),
+  radial-gradient(ellipse 30% 17% at 8% 6%, rgba(255,255,255,.62), rgba(255,255,255,.12) 55%, transparent), radial-gradient(ellipse 30% 17% at 92% 6%, rgba(255,255,255,.62), rgba(255,255,255,.12) 55%, transparent),
+  linear-gradient(118deg, rgba(255,255,255,.16) 0, transparent 34%), linear-gradient(242deg, rgba(255,255,255,.16) 0, transparent 34%),
+  radial-gradient(ellipse 48% 36% at 50% 30%, color-mix(in srgb, var(--frame) 34%, transparent), transparent 76%),
+  radial-gradient(ellipse 70% 6.5% at 50% 58.5%, color-mix(in srgb, var(--frame) 26%, rgba(255,255,255,.20)), transparent),
+  repeating-linear-gradient(115deg, rgba(255,255,255,.045) 0 1px, transparent 1px 4px),
+  linear-gradient(180deg, rgba(4,8,18,.42) 0, rgba(4,8,18,.16) 30%, rgba(4,8,18,.34) 60%); }
+.pf2:not(.mini) > .c-bg2::before { content: ''; position: absolute; left: 0; right: 0; top: 17%; height: 28%; opacity: .5; background: radial-gradient(circle, rgba(255,255,255,.55) 0 .8px, transparent 1.5px) 0 0/7px 6px, radial-gradient(circle, color-mix(in srgb, var(--frame) 80%, #fff) 0 .8px, transparent 1.6px) 3px 3px/9px 8px; -webkit-mask-image: linear-gradient(180deg, transparent, #000 35%, #000 70%, transparent); mask-image: linear-gradient(180deg, transparent, #000 35%, #000 70%, transparent); filter: blur(.5px); }
+.pf2 > .c-st .gr { opacity: .10; }
+.pf2 > .c-st .r1 { stroke-width: 2.5; opacity: .38; }
+.pf2 > .c-st .r2 { stroke-width: 1; opacity: .22; fill: rgba(3,8,26,.16); }
+.mini.pf2 > .c-st .r1 { fill: rgba(3,8,26,.16); }
+.pf2 > .c-st .p1 { stroke-width: 1.2; opacity: .45; } .pf2 > .c-st .p2 { stroke-width: 1.2; opacity: .35; } .pf2 > .c-st .sq { opacity: .35; }
+.card.pxc.pf2 .c-fig.art { height: 63%; filter: drop-shadow(0 3px 5px rgba(0,0,0,.45)); }
+.card.pxc.mini.pf2 .c-fig.art { height: 61%; filter: none; }
+.card.pxc.pf2 .c-ovr { text-shadow: 0 1px 0 rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.55); }
+.card.pxc.pf2 .c-pos { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); }
+.card.pxc.pf2 .c-name { text-shadow: 0 1px 0 rgba(0,0,0,.6), 0 2px 7px rgba(0,0,0,.7); white-space: nowrap; }
+.card.pxc.pf2 .c-stats { background: linear-gradient(180deg, rgba(3,6,14,.72), rgba(3,6,14,.48)); border: 0; border-top: 1px solid color-mix(in srgb, var(--frame) 60%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--frame) 60%, transparent); }
+.card.pxc.pf2 .c-stats b { color: #fff; }
+.card.pxc.pf2 .c-icons .c-flag { width: 18px; height: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); } .card.pxc.mini.pf2 .c-icons .c-flag { width: 12px; height: 8px; }
+.card.pxc.pf2:not(.mini)::after { font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 700; font-size: 4.3px !important; letter-spacing: .1px !important; bottom: 7.4% !important; white-space: nowrap; }
+.card.pxc.pf2 .offpos { top: auto; bottom: 41%; z-index: 6; font: 700 7px/1.3 'Barlow Condensed', 'Barlow', sans-serif; letter-spacing: .3px; white-space: nowrap; border-radius: 2px; padding: 1px 4px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.card.pxc.mini.pf2 .c-stats { left: 6.5%; right: 6.5%; column-gap: 0; padding: 2px 0; }
+.card.pxc.pf2 .c-bdr { width: 26px; } .card.pxc.pf2 .c-bdr b { line-height: 1.05; }
+.card.pxc.mini.pf2 .chem { z-index: 6; }
+.card.pxc.pf2:not(.mini) .c-stats { top: 70.4%; } .card.pxc.pf2:not(.mini) .c-icons { top: 82.6%; }
+.card.pxc.mini.pf2 .chem i:not(.on) { background: rgba(255,255,255,.28); }
+.card.pxc.pf2 .c-style { left: auto; right: 7%; top: 5%; bottom: auto; transform: none; z-index: 5; width: auto; height: auto; padding: 1px 3px; font-size: 9px; line-height: 1.1; border-radius: 3px; background: rgba(3,6,14,.7); color: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--frame) 60%, transparent); }
+.card.pxc.mini.pf2 .c-style { font-size: 7px; padding: 0 2px; right: 8%; top: 5.5%; }
+@media (max-width: 700px) { .pitch .slot .lbl { position: absolute; left: 50%; bottom: -7px; margin: 0; z-index: 7; transform: translateX(-50%) scale(.62); transform-origin: 50% 100%; border-radius: 3px; } }
