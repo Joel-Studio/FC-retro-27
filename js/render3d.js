@@ -365,7 +365,7 @@
       } else if (c.end) {      // v419 end to end: behind the play, looking up the pitch the way your team attacks
         const d = view.endDir || 1, z = (view.camY - PH2) * 0.72; turn = 1; camPos.set(tx - d * c.back, c.h, z); camTarget.set(tx + d * 9, 0, z * 0.94);
       }
-      let zfov = c.fov; if (view.zoom) { const q = view.zoom, k = q.k, bx = q.x - PW2, bz = q.y - PH2; camTarget.lerp(tmpV.set(bx, Math.min(2.5, q.z * 0.5), bz), 0.72 * k); camPos.lerp(tmpV.set(bx, 6, bz + 14), 0.24 * k); zfov = c.fov * (1 - 0.24 * k); }      // v420: in on the ball when a shot is struck
+      let zfov = c.fov; if (view.zoom) { const q = view.zoom, k = q.k, bx = q.x - PW2, bz = q.y - PH2; camTarget.lerp(tmpV.set(bx, Math.min(2.5, q.z * 0.5), bz), 0.72 * k); camPos.lerp(tmpV.set(bx, 6, bz + 14), 0.24 * k + 0.12 * (q.p || 0) * k); zfov = c.fov * (1 - 0.24 * k - 0.17 * (q.p || 0) * k); }      // v420: in on the ball when a shot is struck
       if (Math.abs(camera.fov - zfov) > 0.02) { camera.fov = zfov; camera.updateProjectionMatrix(); }
       // v183 (JODIO's FC27 pictures): direct free kicks and penalties use a low camera behind the ball looking at the goal; it glides in and out
       // v419: a longer glide with a slow start and stop; it pans with the aim, creeps in during the run-up and turns after the ball once it is struck
