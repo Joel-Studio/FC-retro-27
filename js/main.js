@@ -2076,11 +2076,11 @@ bringClub(t); }, true);
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.actChange === 'cmp') { App.cmp = { a: $('#cmp-a').value, b: $('#cmp-b').value }; render(); } });
   /* v426 (JODIO): the two shootouts of the Play menu are played on the real pitch with your own squad, kick by kick: five each, then sudden death. */
   const soPage = fk => {
-    const Pn = RUT.Pen, st = fk ? Pn.fkState() : Pn.state(), P = fk ? Pn.PAY_FK : Pn.PAY, left = fk ? Pn.fkLeft() : Pn.left(), L = App.soLast && App.soLast.fk === fk ? App.soLast : null;
+    const Pn = RUT.Pen, st = fk ? Pn.fkState() : Pn.state(), left = fk ? Pn.fkLeft() : Pn.left(), L = App.soLast && App.soLast.fk === fk ? App.soLast : null;
     return `<h2>${fk ? 'Free-Kick Shootout' : 'Penalty Shootout'}</h2><div class="px">${L ? `<h3 class="${L.won ? 'good' : 'bad'}">${L.won ? 'YOU WIN' : 'YOU LOSE'} ${L.sc[0]} - ${L.sc[1]}</h3><p class="gold">${L.paid ? '+' + fmt(L.paid) + ' coins' : 'No coins: you have used today\'s rewarded shootouts.'}</p>` : ''}
       <p style="font-size:12px">${fk ? 'Five free kicks each from 20 to 26 metres, with a wall and a keeper, then sudden death.' : 'Five penalties each on the real pitch, then sudden death.'} Your own squad takes them, best takers first.</p>
       <ul style="font-size:12px;line-height:1.8"><li><b>Your kick:</b> move the target with the stick, arrows or mouse, then hold SHOOT for power and let go.</li>${fk ? '<li><b>Bend:</b> CURL changes the side it bends to, KNUCKLE makes it wobble (C and Z on a keyboard).</li><li><b>Their kick:</b> move your keeper left or right before the strike.</li>' : '<li><b>Ring:</b> let go when it is small for a more exact kick. THROUGH makes it a chip.</li><li><b>Their kick:</b> push left or right to pick your dive.</li>'}</ul>
-      <p style="font-size:12px">${fmt(P.goal)} coins a goal, ${fmt(P.win)} for the win, ${fmt(P.perfect)} for 5 out of 5. Paid shootouts left today: <b class="gold">${left}</b> &middot; best score ${st.best || 0}</p>
+      <p style="font-size:12px">Pays 50% of a match in ${rivOffline().name}: ${fmt(soCoins(5, true))} coins for a win with 5 out of 5, ${fmt(soCoins(3, true))} for a win with 3, ${fmt(soCoins(3, false))} for 3 goals and a defeat. Paid shootouts left today: <b class="gold">${left}</b> &middot; best score ${st.best || 0}</p>
       <button class="btn y" data-act="so-start" data-fk="${fk ? 1 : 0}">${L ? 'Play again' : 'Start shootout'}</button></div>`;
   };
   VIEWS.penalties = () => soPage(false); VIEWS.freekicks = () => soPage(true);
@@ -2091,6 +2091,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [497, '24 Dec 2026', ['<b>Shootouts pay 50% of your league.</b> A penalty or free-kick shootout against the computer now pays half of what a match in your league pays, also in offline Rivals. A higher league means more money. The first 3 a day pay.']],
     [496, '24 Dec 2026', ['<b>Rivals against the computer pays the normal money now.</b> A match pays the same as one in your own league, and a penalty or free-kick shootout pays the same as the normal ones (the first 3 a day, shared). Only online Rivals pays more, and only online wins count for the weekly coins.', '<b>Reset save keeps your rebirth.</b> Coins, players and progress start again, your rebirth and its boost stay. The button is in Settings.']],
     [495, '24 Dec 2026', ['<b>After a rebirth every computer team is smarter and defends much better.</b> They read your passes and step in, stay close to their man, close the man on the ball at once and stand in the way of your shots. Look before you pass, and move the ball quickly.']],
     [494, '24 Dec 2026', ['<b>After a rebirth the game is 50% harder and has more to play for.</b> Every match gives you a mission. Do it and you win a star, 5 stars win a pack. Every 5th match is a Boss match for 2 stars, and every 3rd win in a row gives a star.', '<b>All packs are weaker after a rebirth:</b> the best players and special cards come half as often. Guaranteed cards stay guaranteed.', '<b>Connections are only for Team of the Year and Team of the League cards.</b> Special Moments are only for those and for Player of the Year and Player of the League cards.']],
@@ -3163,7 +3164,9 @@ bringClub(t); }, true);
     State.save(); return out;
   }
   /** What a shootout against the computer pays: the first three of a day, the same in the Penalties and Free kicks menus and in offline Rivals (they share the three). */
-  function soPay(fk, goals, won) { let p = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, goals), won); if (won && p > 0 && winFloor(0) > p) { State.addCoins(winFloor(0) - p, 'Shootout win'); p = winFloor(0); State.save(); } return p; }
+  function soPay(fk, goals, won) { return RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, goals), won, soCoins(goals, won)); }
+  /** v497 (JODIO: "shootouts give 50% of the money you make in the league"): five kicks scored count as three goals of a league match, so 5 out of 5 and a win = half of a 3-0 league win. */
+  function soCoins(goals, won) { const L = rivOffline(); let c = Math.round(L.pay(Math.min(5, goals) * 0.6, won ? -1 : 99) * EARN * State.weekendK()); if (won && L.floor) c = winFloor(c); return Math.round(c * 0.5); }
   /** v496 (JODIO: "offline Rivals must give the same money as the league the player is in, only online gives more"): the payout of his own league. */
   function rivOffline() {
     let c = null; try { c = T5().cur(); } catch (e) { c = null; } if (c && !c.done) return { name: 'Top 5 Leagues', floor: true, pay: (a, b) => T5().payout(a, b) };
@@ -3200,7 +3203,7 @@ bringClub(t); }, true);
         <p class="dim" style="font-size:8px">Weekly reward (3+ online wins, you have ${r.ow == null ? r.w : r.ow}): ${fmt(rivWeekCoins(r.div, Math.max(3, r.ow == null ? r.w : r.ow)))} coins, paid when the week ends (Monday). Each match also pays coins.</p>
         <div class="row riv-gm" style="justify-content:center;gap:8px;margin:10px 0">${Object.keys(RIV_GM).map(g => `<button class="btn sm ${rivGm() === g ? 'y' : ''}" data-act="riv-gm" data-g="${g}">${RIV_GM[g][0]}</button>`).join('')}</div>
         <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS · ${RIV_GM[rivGm()][0].toUpperCase()}</button>
-        <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode. <b>Online</b> pays the big Rivals money (Rush 80%, shootouts 60% of it). If nobody is free after ${RIV_WAIT} s, an AI rival plays you: that is <b>offline</b> and pays what you normally get, a match like one in ${rivOffline().name}, a shootout like the normal Penalties and Free kicks.</p></div>
+        <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode. <b>Online</b> pays the big Rivals money (Rush 80%, shootouts 60% of it). If nobody is free after ${RIV_WAIT} s, an AI rival plays you: that is <b>offline</b> and pays what you normally get, a match like one in ${rivOffline().name}, a shootout half of that.</p></div>
       <div class="px"><h2>Champions</h2>${ch}
         <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +1M bonus, 11+ = +3M, 13+ = +5M, plus 200K per win. Matches are longer (150 s a half).</p></div></div>`;
   };
