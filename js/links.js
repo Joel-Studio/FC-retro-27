@@ -78,7 +78,9 @@ window.RUT = window.RUT || {};
     L('g7', 'lgal', 'Lion Gate', 'gate', ['Uğurcan Çakır', 'Davinson Sánchez', 'Abdülkerim Bardakcı'], 'Nobody gets past these three.'),
   ];
   const KIND = { tri: 'One-touch run', air: 'Target man', over: 'Overlap and cross', swi: 'Long diagonal', cor: 'Corners', press: 'Counter-press', gate: 'Last line', drop: 'Striker drops', cut: 'Cutback', cnt: 'Counter-attack', trap: 'Offside trap' };
-  const TP = RUT.TEAM_PROMO || {}, real = c => { if (!c) return null; if (TP[c.promo]) return c; const d = RUT.DB && RUT.DB.get(c.id); return d && TP[d.promo] ? d : null; };
+  /** v494 (JODIO): connections belong to Team of the Year and Team of the League cards only (moments also to Player of the Year and Player of the League). */
+  RUT.isTeamCard = p => { const T = (RUT.TEAM_PROMO || {})[p]; return !!T && !T.legend && p !== 'potl'; };
+  const TP = RUT.TEAM_PROMO || {}, real = c => { if (!c) return null; if (c.promo) return RUT.isTeamCard(c.promo) ? c : null; const d = RUT.DB && RUT.DB.get(c.id); return d && RUT.isTeamCard(d.promo) ? d : null; };
   /** Does card d play for the club of this connection? A Player of the League card knows the plays of his own club too. */
   const fits = (d, l) => d.promo === l.promo || d.promo === 'potl' && (TP[l.promo] || {}).club === d.club;
   /** The connections a card belongs to. */
@@ -89,7 +91,7 @@ window.RUT = window.RUT || {};
   const CP = [['t', 'tri', 'Triangle', 'Three men, two passes, one finish.'], ['w', 'wall', 'One-Two', 'Give it and get it back behind them.'], ['o', 'over', 'Overload', 'From the wing, through two team-mates, into the box.'], ['s', 'swi', 'Big Switch', 'From one side to the man on the other.'], ['d', 'drop', 'False Step', 'The forward comes short and the next one goes.'], ['c', 'cut', 'Pull Back', 'From the goal line to the man arriving.'], ['b', 'cnt', 'Lightning', 'The ball is won and three men are gone.']];
   const NO = new Set(['Icons', 'Heroes', '', undefined, null]), CC = {}, hash = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1679616; return h.toString(36).padStart(4, '0'); };
   const plays = c => NO.has(c) ? [] : CC[c] || (CC[c] = CP.map(q => ({ k: 'x' + hash(c) + q[0], club: c, kind: q[1], name: c + ' ' + q[2], d: q[3], men: [] })));
-  const club = { plays, active: cards => { const m = new Map(); (cards || []).forEach((c, i) => { if (!c || NO.has(c.club)) return; if (!m.has(c.club)) m.set(c.club, []); m.get(c.club).push(i); }); return [...m].filter(e => e[1].length > 1).map(([c, at]) => ({ club: c, at, plays: plays(c) })); } };
+  const club = { plays, active: cards => { const m = new Map(); (cards || []).forEach((c, i) => { if (!c || NO.has(c.club) || !real(c)) return; if (!m.has(c.club)) m.set(c.club, []); m.get(c.club).push(i); }); return [...m].filter(e => e[1].length > 1).map(([c, at]) => ({ club: c, at, plays: plays(c) })); } };
   KIND.wall = 'One-two';
   RUT.Links = { LIST, KIND, of, active, real, fits, club };
 })();

@@ -104,7 +104,7 @@ window.RUT = window.RUT || {};
   function pftyPick(r, cfg) {
     const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
     const w = P.map((p, i) => (!ids[i] || (cfg.pool === 'featured' && p.set !== 'featured')) ? 0 : (1 / (1 + Math.pow(Math.max(0, p.rating - 89), 2) * 0.6)) * (cfg.featuredBoost && p.set === 'featured' ? cfg.featuredBoost : 1));
-    halve(w, P.map(p => p.rating >= 95)); let x = r() * w.reduce((a, b) => a + b, 0);
+    halve(w, P.map(p => p.rating >= 95)); if (RUT.State.rebirths()) halve(w, P.map(p => p.rating >= 94)); let x = r() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < w.length; i++) { if (w[i] && (x -= w[i]) <= 0) return i + 1; }
     return w.findIndex(v => v > 0) + 1;
   }
@@ -161,7 +161,7 @@ window.RUT = window.RUT || {};
   function pickPool(P) {
     const L = []; P.promos.concat(P.potl ? ['potl'] : []).forEach(k => { setPicks(k).forEach((q, i) => { const w = k === 'potl' ? 0 : P.w[q[1] || q.rating] || 0.3; if (k === 'potl' || w) L.push({ k, i: i + 1, w, r: q[1] || q.rating }); }); });
     if (P.potl) { const sum = L.reduce((a, x) => a + x.w, 0), n = L.filter(x => x.k === 'potl').length; L.forEach(x => { if (x.k === 'potl') x.w = sum * P.potl / (1 - P.potl) / n; }); }
-    halve(L, L.map(x => x.k === 'potl' || x.r >= 96 || !L.some(q => q.r >= 96 && q.k !== 'potl') && x.r >= 95), 'w'); return L;
+    halve(L, L.map(x => x.k === 'potl' || x.r >= 96 || !L.some(q => q.r >= 96 && q.k !== 'potl') && x.r >= 95), 'w'); if (RUT.State.rebirths()) halve(L, L.map(x => x.k === 'potl' || x.r >= 95), 'w'); return L;
   }
   Object.keys(PICK).forEach(id => { const P = PICK[id], L = pickPool(P), W = L.reduce((a, x) => a + x.w, 0), by = {}; L.forEach(x => { const k = x.k === 'potl' ? 'Player of the League (96)' : x.r; by[k] = (by[k] || 0) + x.w; });
     PACKS[id] = { id, name: P.name, price: P.price, count: P.opts, tier: P.promos[0] === 'pfty' ? 'pfty' : 'toty', anim: P.anim, bands: [[93, 99, 1]], untradeable: true, pick: P, [P.promos[0] === 'pfty' ? 'pfty' : 'team']: { promos: P.promos, chance: 1, pool: 'all' }, odds: P.text.concat([P.all ? 'Rated 89 to 97' : 'Each option: ' + Object.keys(by).sort((a, b) => (/^\d/.test(b) ? +b : 99) - (/^\d/.test(a) ? +a : 99)).map(k => k + (/^\d/.test(k) ? ' rated ' : ' ') + (Math.round(by[k] / W * 1000) / 10) + '%').join(', '), 'The cards are untradeable']) }; });
@@ -248,6 +248,7 @@ window.RUT = window.RUT || {};
     PACK_CAP = PACKS[packId] && (PACKS[packId].tier === 'bdor' || PACKS[packId].tier === 'pfty' || PACKS[packId].tier === 'toty') ? 99 : 90;   // v409: PFTY packs reach the PFTY overalls
     if (!def) return { ok: false, isValid: false, msg: 'Pack Failed: unknown pack.' };
     if (def.pick) return openPick(def, opts);      // v469: a player pick
+    def = rbView(def);
     if (def.tier === 'bdor') return { ok: false, isValid: false, msg: 'This event has ended. Your owned players are kept.' };
     // v193 (JODIO): after 7 packs opened in a day (any pack, bought or owned) each further one costs a 200,000 fee
     const dk = (d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate())(new Date());
@@ -314,7 +315,7 @@ window.RUT = window.RUT || {};
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
     let tyIdx = -1, tyN = 0; const tyP = def.team && (def.team.promos ? def.team.promos[Math.floor(r() * def.team.promos.length)] : def.team.promo); if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
       const T = RUT.TEAM_PROMO[tyP].picks, lg = RUT.TEAM_PROMO[tyP].league, w = RUT.TEAM_PROMO[tyP].legend ? T.map(p => 1 / Math.pow(1.55, Math.max(0, p.rating - 87))) : T.map((p, i) => RUT.DB.TEAM_IDS[tyP][i] ? (p.rating >= 97 ? 0.12 : p.rating >= 96 ? 0.3 : p.rating >= 95 ? 0.6 : 1.25) : 0);
-      { const mx = Math.max(...T.map((p, i) => (w[i] ? p.rating : 0))), tp = Math.min(96, mx); halve(w, T.map(p => p.rating >= tp)); }
+      { const mx = Math.max(...T.map((p, i) => (w[i] ? p.rating : 0))), tp = Math.min(96, mx); halve(w, T.map(p => p.rating >= tp)); if (RUT.State.rebirths()) halve(w, T.map(p => p.rating >= tp - 1)); }
       if (def.team.xi) { const s = [0, 0]; w.forEach((v, i) => { s[i < 11 ? 0 : 1] += v; }); w.forEach((v, i) => { w[i] = i < 11 ? v / s[0] * def.team.xi : v / s[1] * (1 - def.team.xi); }); }      // v450 (JODIO): the guaranteed pack promises a TOTY card, a starting eleven card (the first 11 picks) is only a chance
       let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
       if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }
@@ -612,6 +613,16 @@ window.RUT = window.RUT || {};
     if (p.odds) p.odds = p.odds.map((t, i) => i === 0 && ch && ch < 1 ? t.replace(/: [\d.]+%/, ': ' + pc(ch)) : /^88\+ player: (?!100)/.test(t) ? '88+ player: about ' + from(88) + '% a slot' : t.replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card): (?!100)[\d.]+%/, (m, n) => n + ': ' + pc(/^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : p.fstarChance)));
   });
 
-  RUT.Packs = { pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
+  /** v494 (JODIO: "make all packs be nerfed on rebirth 1"): from the first rebirth on every pack is weaker again: half the chance of its best players in each slot and of every special card. What is guaranteed stays. */
+  function nerfRb(p) {
+    if (p.pick) { const L = pickPool(p.pick), W = L.reduce((a, x) => a + x.w, 0), by = {}; L.forEach(x => { const k = x.k === 'potl' ? 'Player of the League (96)' : x.r + ' rated'; by[k] = (by[k] || 0) + x.w; }); return Object.assign({}, p, { odds: p.pick.text.concat(['After a rebirth, each option: ' + Object.keys(by).sort((a, b) => (parseInt(b) || 99) - (parseInt(a) || 99)).map(k => k + ' ' + Math.round(by[k] / W * 1000) / 10 + '%').join(', ')]) }); }
+    const o = Object.assign({}, p, { bands: p.bands.map(b => b.slice()) }), hi = Math.max(...o.bands.map(b => b[0])), lo = Math.min(...o.bands.map(b => b[0])), best = hi >= 86 ? 86 : hi; if (hi > lo) halve(o.bands, o.bands.map(b => b[0] >= best && b[0] > lo), 2);
+    ['topChance', 'nlpofmChance', 'clChance', 'nlstarChance', 'fstarChance'].forEach(k => { if (o[k] && o[k] < 1) o[k] /= 2; }); ['pfty', 'team'].forEach(k => { if (o[k] && o[k].chance < 1) o[k] = Object.assign({}, o[k], { chance: o[k].chance / 2 }); });
+    const tot = o.bands.reduce((a, b) => a + b[2], 0), from = Math.round(o.bands.filter(b => b[0] >= 88).reduce((a, b) => a + b[2], 0) / tot * 1000) / 10, half = (m, v) => ': ' + Math.round(v * 50) / 100 + '%';
+    if (o.odds) o.odds = o.odds.map(t => /100%|\+ player/.test(t) && !/^88\+/.test(t) ? t : /^88\+ player/.test(t) ? '88+ player: about ' + from + '% a slot' : t.replace(/: ([\d.]+)%/, half)); return o;
+  }
+  const rbView = p => (p && RUT.State.rebirths() ? nerfRb(p) : p);
+
+  RUT.Packs = { view: rbView, pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
 })();

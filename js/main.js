@@ -35,7 +35,7 @@
   const swHTML = (on, act, data, name) => `<button type="button" class="mv-sw" role="switch" aria-checked="${!!on}" aria-label="${esc(name)}" data-act="${act}" ${data}><i></i><span>${on ? 'ON' : 'OFF'}</span></button>`;
   const lkHTML = (l, on, me, sw) => `<div class="lk ${l.promo} ${on.filter(Boolean).length >= 2 || me ? '' : 'off'}"><span class="dots">${l.men.map((n, i) => `<i class="${on[i] || n === me ? 'on' : ''}"></i>`).join('')}</span><span><b>${esc(l.name)}</b> · ${esc(RUT.Links.KIND[l.kind])}<small>${l.men.map(n => esc(n)).join(' + ')}. ${esc(l.d)}</small></span>${sw ? swHTML(State.movesOn().lk[l.k], 'lk-tog', `data-k="${l.k}"`, l.name) : ''}${me ? `<div class="lk-info">${RUT.SM.linkInfo(l)}</div>` : ''}</div>`;
   /** v490: the clubs in a squad whose men can connect, one row per club, on from the start. */
-  const lxSquad = cards => { const G = RUT.Links && RUT.Links.club ? RUT.Links.club.active(cards.map(c => c && c.position !== 'GK' ? c : null)) : []; const m = State.movesOn(); return `<h3 class="mt">Club Connections</h3>${G.length ? G.map(g => { const k = DB.kitFor(g.club); return `<div class="lk"><span class="dots">${g.at.map(() => `<i class="on" style="background:${k[0]}"></i>`).join('')}</span><span><b>${esc(g.club)}</b> · ${g.plays.length} plays<small>${g.at.map(i => esc(cards[i].name)).join(' + ')}. ${g.plays.map(l => esc(l.name.slice(g.club.length + 1))).join(', ')}.</small></span>${swHTML(!m.lx[g.club], 'lx-tog', `data-k="${esc(g.club)}"`, g.club)}</div>`; }).join('') : '<p class="dim" style="font-size:11px">Put 2 players of the same club in your team and they can connect.</p>'}<p class="dim" style="font-size:11px">In a match a line of light joins them when a connection is possible. Tap <b>1 time</b> (Q, SPACE, or DRIBBLE on a phone): the ball goes to the next man. He has it: tap <b>2 times</b>. The last man has it: tap <b>3 times</b> and he finishes. Tap while the bar is green. In time, it always works.</p>`; };
+  const lxSquad = cards => { const G = RUT.Links && RUT.Links.club ? RUT.Links.club.active(cards.map(c => c && c.position !== 'GK' ? c : null)) : []; const m = State.movesOn(); return `<h3 class="mt">Club Connections</h3>${G.length ? G.map(g => { const k = DB.kitFor(g.club); return `<div class="lk"><span class="dots">${g.at.map(() => `<i class="on" style="background:${k[0]}"></i>`).join('')}</span><span><b>${esc(g.club)}</b> · ${g.plays.length} plays<small>${g.at.map(i => esc(cards[i].name)).join(' + ')}. ${g.plays.map(l => esc(l.name.slice(g.club.length + 1))).join(', ')}.</small></span>${swHTML(!m.lx[g.club], 'lx-tog', `data-k="${esc(g.club)}"`, g.club)}</div>`; }).join('') : '<p class="dim" style="font-size:11px">Put 2 Team of the Year or Team of the League cards of the same club in your team and they can connect. Other cards have no connections.</p>'}<p class="dim" style="font-size:11px">In a match a line of light joins them when a connection is possible. Tap <b>1 time</b> (Q, SPACE, or DRIBBLE on a phone): the ball goes to the next man. He has it: tap <b>2 times</b>. The last man has it: tap <b>3 times</b> and he finishes. Tap while the bar is green. In time, it always works.</p>`; };
   const lkSquad = cards => { if (!RUT.Links) return ''; const A = RUT.Links.active(cards), R = cards.map(RUT.Links.real).filter(Boolean); if (!R.length) return ''; const near = RUT.Links.LIST.filter(l => !A.some(x => x.l === l) && R.some(c => RUT.Links.fits(c, l) && l.men.includes(c.name))).slice(0, 4); return `<h3 class="mt">Team Connections</h3>${A.map(x => lkHTML(x.l, x.at.map(i => i >= 0), null, true)).join('')}${near.map(l => lkHTML(l, l.men.map(n => R.some(c => RUT.Links.fits(c, l) && c.name === n)))).join('')}<p class="dim" style="font-size:11px">Switch on the connections you want in your matches: they all start off, and 2 of the 3 players have to be in your team. In a match you play them the same way: 1, 2, 3 taps. Special Moments are switched on inside each player: tap him in My Club.</p>`; };
   function flagCSS(nation) { return RUT.Flags.css(nation); }      // v445 (JODIO): real flags, js/flags.js
   function clubCSS(club) { const k = DB.kitFor(club); return `background:linear-gradient(135deg,${k[0]} 0 55%,${k[1]} 55%)`; }
@@ -225,7 +225,38 @@
     return `<div class="px rb-card ${q.ok ? 'go' : ''}"><div class="row between"><h3>Rebirth${q.n ? ' ' + q.n : ''}</h3>${q.n ? `<b class="gold">+${q.n * pct}%</b>` : ''}</div>
       <div class="rb-cups">${cups}<span>${q.max ? 'Highest rebirth reached' : q.titles + ' of ' + q.need + ' Champions League win' + (q.need > 1 ? 's' : '')}</span></div>
       <p class="dim" style="font-size:12px">${q.max ? 'You have done all ' + q.n + ' rebirths.' : `Win the Champions League${q.need > 1 ? ' ' + q.need + ' times' : ''}, then start again from zero. The other money boosts (3x coins, weekend and the rest) go off, only the rebirth boost stays. Coins, Evolutions, club XP and Squad Battles points come in <b class="good">${pct}% faster</b>${q.n ? ' on top of the ' + q.n * pct + '% you have now' : ''}, for good.`}${q.n ? ` Paid by your bonus so far: ${fmt((D().rb || {}).x || 0)} coins.` : ''}</p>
-      ${q.ok ? '<button class="btn y" data-act="rebirth">Rebirth now</button>' : ''}</div>`;
+      ${q.ok ? '<button class="btn y" data-act="rebirth">Rebirth now</button>' : ''}${(z => z ? `<div class="rb-mis"><div class="row between"><b>${z.boss ? 'Next match: BOSS, 2 stars' : 'Next mission'}</b><span class="gold">${'&#9733;'.repeat(z.s % 5)}${'&#9734;'.repeat(5 - z.s % 5)}</span></div><p>${esc(z.mission.t)}</p><p class="dim">5 stars win a ${esc(z.pack.name)}. ${z.boss ? '' : `Boss match in ${RB_BOSS - 1 - z.m % RB_BOSS} match${RB_BOSS - 1 - z.m % RB_BOSS === 1 ? '' : 'es'}. `}Wins in a row: ${z.w} (every 3rd gives a star). Opponents are 50% harder after a rebirth.</p></div>` : '')(rbState())}</div>`;
+  }
+  /* v494 (JODIO: "make the game 50% harder and fun for players after rebirth"). Harder: every computer opponent is quicker, sharper and better drilled (lvl, sharp, kx; measured with tools/playtest/rebirth.js). Fun: a mission in every match, stars, a boss every fifth match, and a pack every 5 stars. */
+  const rbCount = f => (r, m) => { const v = f(m, r); return v[0] >= v[1]; }, RB_M = [
+    { id: 'w2', t: 'Win by 2 goals or more', ok: r => r.score[0] - r.score[1] >= 2 },
+    { id: 'cs', t: 'Win without conceding', ok: r => r.score[0] > r.score[1] && !r.score[1] },
+    { id: 'g3', t: 'Score 3 goals', n: m => [m.score[0], 3] },
+    { id: 'hd', t: 'Score with a header', n: m => [(m.hdrGoals || [0])[0], 1] },
+    { id: 'lk', t: 'Finish a connection (1, 2, 3 taps)', n: m => [(m.lkOk || [0])[0], 1], can: () => RUT.Links.club.active(State.squadCards().filter(c => c && c.position !== 'GK')).length > 0 },
+    { id: 'gp', t: 'Turn your game plan ON twice', n: m => [(m.tcN || [0])[0], 2] },
+    { id: 'st', t: 'Hit the target 4 times', n: m => [m.stats.onTarget[0], 4] },
+    { id: 'cb', t: 'Come from behind and win', ok: (r, m) => !!m._rbBehind && r.score[0] > r.score[1] },
+    { id: 'sc', t: 'Get 2 different goalscorers', ok: r => (r.players || []).filter(x => x.t === 0 && x.goal > 0).length >= 2 },
+    { id: 'df', t: 'Score with a defender or midfielder', ok: r => (r.players || []).some(x => x.t === 0 && x.goal > 0 && /^([LR]?W?B|CB|CDM|CM|CAM|[LR]M)$/.test(x.pos)) },
+    { id: 'cl', t: 'Win with 1 foul or less', ok: r => r.score[0] > r.score[1] && r.stats.fouls[0] <= 1 },
+    { id: 'ps', t: 'Win with 55% of the ball', ok: r => r.score[0] > r.score[1] && r.stats.possession[0] >= 55 },
+  ], RB_PACKS = ['elite', 'promo', 'elite', 'icong'], RB_BOSS = 5;
+  const rbNext = () => { const b = D().rb; let L = RB_M.filter(x => x.id !== b.mi && (!x.can || x.can())); b.mi = L[Math.floor(Math.random() * L.length)].id; };
+  const rbState = () => { const b = D().rb; if (!b || !State.rebirths()) return null; b.m = b.m | 0; b.s = b.s | 0; b.w = b.w | 0; if (!RB_M.some(x => x.id === b.mi)) rbNext(); return Object.assign({ boss: b.m % RB_BOSS === RB_BOSS - 1, mission: RB_M.find(x => x.id === b.mi), pack: RUT.Packs.PACKS[RB_PACKS[Math.floor(b.s / 5) % RB_PACKS.length]] }, b); };
+  /** The opponent of a reborn club. */
+  const rbAway = (t, boss) => Object.assign({}, t, { lvl: Math.min(10, (t.lvl || 0) + (t.ucl ? RBH.ul : RBH.l) + (boss ? 1 : 0)), sharp: Math.max(1, t.sharp || 1) * (t.ucl ? RBH.uk : RBH.k), kx: Math.max(t.kx || 0, t.ucl ? RBH.ux : 0) || undefined }, boss ? { kit: ['#15151c', '#ffcf4a'] } : {}), RBH = { l: 2, k: 1.25, ul: 3, uk: 1.4, ux: 0 };
+  /** The mission on the screen while you play. */
+  function rbChip(m, wrap, q) {
+    const e = document.createElement('div'); e.className = 'rb-chip' + (q.boss ? ' boss' : ''); e.innerHTML = `<b>${q.boss ? 'BOSS MATCH · 2 STARS' : 'MISSION · 1 STAR'}</b><span>${esc(q.mission.t)}</span><i></i>`; wrap.append(e); const i = e.querySelector('i'); setTimeout(() => e.classList.add('sm'), 9000);
+    const iv = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv); return; } if (m.score[0] < m.score[1]) m._rbBehind = 1; if (q.mission.n) { const v = q.mission.n(m); i.textContent = Math.min(v[0], v[1]) + '/' + v[1]; e.classList.toggle('ok', v[0] >= v[1]); } }, 400);
+  }
+  function rbEnd(res, m, q) {
+    const b = D().rb, ok = q.mission.n ? rbCount(q.mission.n)(res, m) : !!q.mission.ok(res, m), win = res.won; b.m++; b.w = win ? b.w + 1 : 0; const fire = win && b.w % 3 === 0 ? 1 : 0, got = (ok ? (q.boss ? 2 : 1) : 0) + fire, s0 = b.s; b.s += got; const packs = [];
+    for (let k = Math.floor(s0 / 5); k < Math.floor(b.s / 5); k++) { const id = RB_PACKS[k % RB_PACKS.length]; D().packsOwned[id] = (D().packsOwned[id] || 0) + 1; packs.push(RUT.Packs.PACKS[id].name); }
+    rbNext(); State.save();
+    App.rbNote = `<div class="rb-res ${ok ? 'ok' : ''}"><b>${ok ? 'Mission complete' : 'Mission failed'}</b><span>${esc(q.mission.t)}</span><em>${'&#9733;'.repeat(got) || '&#9734;'}</em>${fire ? `<p>${b.w} wins in a row: 1 extra star</p>` : ''}${packs.length ? `<p class="gold">You won: ${packs.map(esc).join(', ')}. It waits in the Store.</p>` : `<p class="dim">${5 - b.s % 5} more star${5 - b.s % 5 === 1 ? '' : 's'} for a ${esc(rbState().pack.name)}</p>`}</div>`;
+    if (packs.length) setTimeout(() => toast('Reborn stars: ' + packs.join(', ') + ' won!', 'good'), 1500);
   }
   function rbShow(n) {
     const e = document.createElement('div'); e.className = 'rb-fx'; e.innerHTML = `<div class="rb-rays"></div><i></i><i></i><i></i>${Array.from({ length: 26 }, (_, i) => `<u style="--a:${i * 137.5 % 360}deg;--d:${(i % 9) * 0.07}s;--r:${34 + (i * 7) % 30}vmin"></u>`).join('')}<div class="rb-t"><small>REBIRTH</small><b>${n}</b><span>EVERYTHING ${Math.round(n * State.RB_STEP * 100)}% FASTER</span></div>`;
@@ -2060,6 +2091,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [494, '24 Dec 2026', ['<b>After a rebirth the game is 50% harder and has more to play for.</b> Every match gives you a mission. Do it and you win a star, 5 stars win a pack. Every 5th match is a Boss match for 2 stars, and every 3rd win in a row gives a star.', '<b>All packs are weaker after a rebirth:</b> the best players and special cards come half as often. Guaranteed cards stay guaranteed.', '<b>Connections are only for Team of the Year and Team of the League cards.</b> Special Moments are only for those and for Player of the Year and Player of the League cards.']],
     [493, '24 Dec 2026', ['<b>A rebirth turns off every other money boost:</b> the 3x coins, the +90%, the +30% and the weekend boost. Only the rebirth boost stays. Goals against you, defeats and prizes shrink the same way. Clubs without a rebirth keep everything.']],
     [492, '24 Dec 2026', ['<b>Rebirth needs only 1 Champions League win now,</b> not 2.']],
     [491, '24 Dec 2026', ['<b>REBIRTH.</b> Win the Champions League 2 times and you can start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in 20% faster, for good. Each new rebirth adds 20% more, up to 5 times. You find it on the Champions League page and in the Trophy Room.', '<b>The best players are 50% harder to pack:</b> half the chance of an 88+ player and of a special card, and the highest cards in the picks come half as often. Guaranteed cards stay guaranteed.']],
@@ -2580,6 +2612,7 @@ bringClub(t); }, true);
     // v103: with a human in a local match every AI player reads the game better (smart 1.5: the reading attributes go half way to 99), and the club's own tactics run twice as strong (stretch 3 instead of 1.5)
     const hu = humans.length > 0 && !o.online && !o.training && !o.duel && !o.shootout, sm = t => ((hu || o.online && !o.duel) && t && !(t.smart >= 1.5) ? Object.assign({}, t, { smart: 1.5 }) : t);
     const own = !o.online && !o.training && !o.duel && !o.rush && !o.shootout && o.home && o.home.name === D().clubName;
+    const rbq = hu && humans.length === 1 && humans[0] === 0 && o.home && o.home.name === D().clubName ? rbState() : null; if (rbq && o.away) o.away = rbAway(o.away, rbq.boss);      // v494
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
@@ -2597,6 +2630,7 @@ bringClub(t); }, true);
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
         { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
         if (RUT.Minds && m.minds && !o.online && !o.training && !o.duel && !o.shootout) [o.home, o.away].forEach((t, i) => { if (!humans.includes(i)) RUT.Minds.learn(t, m.minds[i].adapt); });   // v416: the computer's club remembers what worked against you
+        if (rbq) rbEnd(res, m, rbq);
         if (own) recordPlayerStats(res, o.away); if (recOn) saveRec(m, o); if (!o.shootout) playsLive(m); res.human = humans.length > 0; setTimeout(() => { m.stop(); wrap.remove(); App.match = null; o.onEnd(res); }, 3000); },
     };
     const snap = recOn ? RUT.Rec.snapshot(mcfg) : null;
@@ -2605,7 +2639,7 @@ bringClub(t); }, true);
     m.spView = SET.spView || "behind"; m.touchUI = touch;
     if (recOn) m.recStart(snap);
 
-    App.match = m;
+    App.match = m; if (rbq) rbChip(m, wrap, rbq);
     if (o.onGoal) m.cfg.onGoal = o.onGoal;
     if (RUT.Minds && mcfg.minds && !o.training && !o.duel && !o.online) { const i = humans.includes(1) ? 0 : 1; m.ticker = mcfg.minds[i].line; m.tickerT = 7; }   // v416: a word about how they play
     if (o.live) {                                                         // the rest of the matchday, live: scores follow this match's clock
@@ -3288,7 +3322,7 @@ bringClub(t); }, true);
   const QUIT_FEE = 20000, LOSS_CUT = 0.5;      /* v484 (JODIO): half of it, was 75% */      // v437 (JODIO): a defeat costs 75% of what a 1-0 win in that match would have paid
   function chargeCoins(n, why) { const d = D(), t = Math.max(0, Math.min(n, d.coins)); if (t) State.addCoins(-t, why); return t; }
   function quitMatch(fee) {
-    D().dnf++; const t = chargeCoins(typeof fee === 'number' ? fee : QUIT_FEE, 'Match abandoned'); State.save(); updateHeader(); render();
+    D().dnf++; if (D().rb) D().rb.w = 0; const t = chargeCoins(typeof fee === 'number' ? fee : QUIT_FEE, 'Match abandoned'); State.save(); updateHeader(); render();
     toast('DNF: match abandoned. No rewards, -' + fmt(t) + ' coins, and -100 coins on future matches.', 'bad');
   }
 
@@ -3331,7 +3365,7 @@ bringClub(t); }, true);
           .map(r => `<div class="row between"><span>${r[1]}</span><span class="dim">${r[0]}</span><span>${r[2]}</span></div>`).join('')}
         ${res.pens ? `<p class="gold">Penalties: ${res.pens.join(' - ')}</p>` : ''}
         <div class="dim" style="font-size:7px">×${mult} skill · completion 400 · goals ${parts.goals} · conceded ${parts.conceded} · clean sheet ${parts.cleanSheet} · corners ${parts.corners} · possession ${parts.possession} · result ${parts.win}${dnfPenalty ? ' · DNF −' + dnfPenalty : ''}</div>
-        <p class="gold mt">+${fmt(coins)} coins</p>${lossFee ? `<p class="bad">Defeat: -${fmt(lossFee)} coins</p>` : ''}${gaFee ? `<p class="bad">Goals conceded: -${fmt(gaFee)} coins</p>` : ''}${xo && xo.fees && xo.fees() ? `<p class="bad">Goals conceded: -${fmt(xo.fees())} coins</p>` : ''}${lgNote}${evoNotes.map(n => `<p class="good">${esc(n)}</p>`).join('')}
+        ${(n => { App.rbNote = ''; return n; })(App.rbNote || '')}<p class="gold mt">+${fmt(coins)} coins</p>${lossFee ? `<p class="bad">Defeat: -${fmt(lossFee)} coins</p>` : ''}${gaFee ? `<p class="bad">Goals conceded: -${fmt(gaFee)} coins</p>` : ''}${xo && xo.fees && xo.fees() ? `<p class="bad">Goals conceded: -${fmt(xo.fees())} coins</p>` : ''}${lgNote}${evoNotes.map(n => `<p class="good">${esc(n)}</p>`).join('')}
       </div><div><h3>Match events</h3>${res.events.map(e => `<div style="font-size:8px;margin:3px 0">${e.min}' ${esc(e.text)}</div>`).join('')}</div></div>
       ${res.players ? '<h3 class="mt">Your XI: player stats</h3>' + psTable(res.players.filter(x => x.t === 0), false) : ''}
       <div class="row mt"><button class="btn y" data-act="close">Continue</button> <button class="btn" data-act="nav" data-v="pstats">All player stats</button></div>`);
@@ -3761,7 +3795,7 @@ bringClub(t); }, true);
     const kind = p => p.tier === 'pfty' ? 'pfty' : p.tier !== 'toty' ? 'gold' : p.anim === 'potl' ? 'potl' : (TPR[p.anim] || {}).legend ? 'legend' : p.anim === 'mix' || (TPR[p.anim] || {}).league ? 'totl' : 'toty';
     return `<h2>Store</h2>${st.pick ? `<div class="px mb pk-wait"><b>Your ${esc((Packs.PACKS[st.pick.packId] || {}).name || 'pick')} is still open.</b> <button class="btn y" data-act="pick-open">Choose your player${st.pick.take > 1 ? 's' : ''}</button></div>` : ''}<div class="grid cols-3">${Object.values(Packs.PACKS).filter(p => (!p.storeHidden || st.packsOwned[p.id]) && p.tier !== "bdor").sort((a, b) => (st.packsOwned[b.id] > 0) - (st.packsOwned[a.id] > 0) || (a.ord == null ? 99 : a.ord) - (b.ord == null ? 99 : b.ord)).map(p => {
       const owned = st.packsOwned[p.id] || 0;
-      const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
+      p = RUT.Packs.view(p); const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
       return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}${p.tier === 'pfty' ? ' st-pfty' : ''}${p.tier === 'toty' ? ' st-toty ' + PCL(p.anim) : ''}" style="text-align:center">${p.tier === 'toty' ? `<div class="st-tytitle">${p.pick ? 'PLAYER PICK · KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.anim === 'potl' ? 'PLAYER OF THE LEAGUE' : p.anim === 'mix' ? 'TEAM OF THE LEAGUE · 6 CLUBS' : (TPR[p.anim] || {}).legend ? (p.anim === 'icon' ? 'ICONS OF THE GAME' : 'HEROES OF THE GAME') : TPR[p.anim] ? 'TEAM OF THE LEAGUE · ' + esc(TPR[p.anim].short) : 'TEAM OF THE YEAR · ' + (p.anim === 'afc' ? 'ARSENAL' : 'PSG')}${p.team.chance >= 1 && !p.pick ? ' · GUARANTEED' : ''}</div>` : ''}${p.tier === 'pfty' ? `<div class="st-pftytitle">&#9889; ${p.pick ? 'PLAYER PICK · KEEP ' + p.pick.take + ' OF ' + p.pick.opts : 'PLAYERS OF THE YEAR'}${p.pfty && p.pfty.chance >= 1 ? ' · GUARANTEED' : ''} &#9889;</div>` : ''}${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.pick ? 'KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.count + ' ITEMS'}</div></div>
         <div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.tier === 'bdor' ? 'Can be sold, except Ballon d\'Or cards' : 'Can be sold and traded'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
         <div class="row" style="justify-content:center">${owned ? `<button class="btn g" data-act="open-pack" data-pack="${p.id}">Open (${owned})</button>` : ''}
@@ -4156,7 +4190,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     reset: () => modal(`<h2>Reset your save?</h2><p class="dim">Coins, club and progress will be wiped.</p>
       <div class="row"><button class="btn r" data-act="reset-confirm">Reset save</button><button class="btn" data-act="close">Keep playing</button></div>`),
     rebirth: async () => { const q = State.rebirthInfo(); if (!q.ok) return; if (q.held) { toast('Finish or cancel your open trade first.', 'bad'); return; }
-      if (!(await askYes('Your coins, players, packs, Evolutions, leagues, trophies and level all go back to zero. You keep your club name and kit. ' + (q.n ? '' : 'All money boosts go off (3x coins, weekend, the rest), so matches pay much less than now. ') + 'The rebirth boost is then +' + (q.n + 1) * Math.round(State.RB_STEP * 100) + '%. This cannot be undone.', 'Yes, start again', true))) return;
+      if (!(await askYes('Your coins, players, packs, Evolutions, leagues, trophies and level all go back to zero. You keep your club name and kit. ' + (q.n ? '' : 'All money boosts go off (3x coins, weekend, the rest), so matches pay much less than now, opponents get 50% harder and every pack gets weaker. ') + 'The rebirth boost is then +' + (q.n + 1) * Math.round(State.RB_STEP * 100) + '%. This cannot be undone.', 'Yes, start again', true))) return;
       if (!State.rebirth()) return; App.results = []; setView('home'); updateHeader(); rbShow(State.rebirths()); },
     'reset-confirm': () => { closeModal(); State.reset(); App.results = []; setView('home'); toast('Fresh save created.'); },
     player: el => openPlayer(el.dataset.item),

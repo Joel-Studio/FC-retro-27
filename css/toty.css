@@ -227,3 +227,10 @@
 @keyframes rbIn { from { opacity: 0; } } @keyframes rbSpin { to { transform: rotate(360deg); } } @keyframes rbRing { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
 @keyframes rbSpark { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(0); } } @keyframes rbPop { from { opacity: 0; transform: scale(.3); } }
 @media (prefers-reduced-motion: reduce) { .rb-rays, .rb-fx > i, .rb-fx > u { animation: none; } }
+
+/* v494: reborn missions */
+.rb-mis { margin-top: 12px; padding: 12px; border-radius: 10px; background: rgba(255, 170, 46, .1); } .rb-mis p { margin: 4px 0 0; font-size: 13px; } .rb-mis span { font-size: 18px; letter-spacing: .08em; }
+.rb-chip { position: absolute; left: 12px; top: 118px; z-index: 30; padding: 8px 12px; border-radius: 9px; background: rgba(12, 9, 20, .86); color: #fff; font: 700 14px/1.3 Inter, system-ui, sans-serif; pointer-events: none; transition: opacity .4s, transform .4s; transform-origin: left top; animation: rbIn .5s; } .rb-chip b { display: block; font-size: 11px; color: #ffb52e; } .rb-chip i { margin-left: 8px; font-style: normal; color: #ffd36a; } .rb-chip i:empty { display: none; }
+.rb-chip.boss { background: linear-gradient(100deg, rgba(60, 12, 4, .92), rgba(12, 9, 20, .9)); } .rb-chip.sm { transform: scale(.8); opacity: .72; } .rb-chip.ok { background: rgba(10, 74, 40, .92); opacity: 1; }
+.match-wrap.touch .rb-chip { top: 64px; left: 10px; transform: scale(.8); } .match-wrap.touch .rb-chip.sm { transform: scale(.62); }
+.rb-res { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #2a1c22; } .rb-res.ok { background: #143a26; } .rb-res b { margin-right: 8px; } .rb-res em { font-style: normal; margin-left: 8px; color: #ffd36a; font-size: 18px; } .rb-res p { margin: 4px 0 0; }

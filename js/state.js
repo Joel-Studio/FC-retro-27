@@ -296,7 +296,7 @@ window.RUT = window.RUT || {};
     movesOn() { const d = this.data, m = d.moves && typeof d.moves === 'object' ? d.moves : (d.moves = {}); m.sm = m.sm || {}; m.lk = m.lk || {}; m.lx = m.lx || {}; return m; },
     setMove(kind, key, on) { const m = this.movesOn()[kind]; if (on) m[key] = 1; else delete m[key]; this.save(); },
     /** A card for a match, with what is switched on for it. A card without these lists (a computer team) uses everything. */
-    tagMoves(c) { if (!c) return c; const S = RUT.SM && RUT.SM.of(c), L = RUT.Links ? RUT.Links.of(c) : [], X = RUT.Links && RUT.Links.club ? RUT.Links.club.plays(c.club) : []; if (!S && !L.length && !X.length) return c; const m = this.movesOn(); return Object.assign({}, c, { smx: (S || []).filter(x => m.sm[c.id + '|' + x.k]).map(x => x.k), lkx: L.filter(l => m.lk[l.k]).map(l => l.k).concat(X.filter(() => !m.lx[c.club]).map(l => l.k)) }); },
+    tagMoves(c) { if (!c) return c; const S = RUT.SM && RUT.SM.of(c), L = RUT.Links ? RUT.Links.of(c) : [], X = RUT.Links && RUT.Links.club && RUT.Links.real(c) ? RUT.Links.club.plays(c.club) : []; if (!S && !L.length && !X.length) return c; const m = this.movesOn(); return Object.assign({}, c, { smx: (S || []).filter(x => m.sm[c.id + '|' + x.k]).map(x => x.k), lkx: L.filter(l => m.lk[l.k]).map(l => l.k).concat(X.filter(() => !m.lx[c.club]).map(l => l.k)) }); },
     matchCards() {
       const cards = this.squadCards();
       const chem = RUT.SBC.chemistry(cards);
@@ -338,7 +338,7 @@ window.RUT = window.RUT || {};
       const q = this.rebirthInfo(), o = this.data; if (!q.ok || q.held) return false; const f = freshState(); f.coins = 0; f.clubName = o.clubName;
       Object.keys(o).forEach(k => { if (o[k] === true && f[k] === undefined) f[k] = true; }); ['kits', 'gifts', 'aw198', 'vit437'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); if (o.trade) f.trade = { g: o.trade.g, log: o.trade.log };
       if (o.hourly) f.hourly = { ms: 0, hours: 0, wait: [], gift428: o.hourly.gift428 }; if (o.prog) f.prog = { streak: o.prog.streak || 0, best: o.prog.streak || 0, lastDay: o.prog.lastDay || '', xp: 0, claimed: {}, lvPaid: 1 };
-      f.rb = { n: q.n + 1, titles: ((o.rb && o.rb.titles) || 0) + ((o.top5 && o.top5.uclTitles) | 0), at: Date.now(), x: 0 };
+      f.rb = { n: q.n + 1, titles: ((o.rb && o.rb.titles) || 0) + ((o.top5 && o.top5.uclTitles) | 0), at: Date.now(), x: 0, s: ((o.rb && o.rb.s) || 0) };
       this.data = f; this.applyFormation(); this.grantStarterSquad(); this.log('REBIRTH ' + f.rb.n + ': everything 20% faster'); this.save(); this.load(); RUT.Market.init(true); this.save(); return true;
     },
     addCoins(n, why) { if (n > 0 && !/sold|sell|trade|refund/i.test(why || '')) n += this.rbBonus(n); this.data.coins += n; if (why) this.log(why + (n >= 0 ? ' +' : ' ') + n.toLocaleString() + 'c'); },
