@@ -80,7 +80,7 @@ window.RUT = window.RUT || {};
 /* v415: choose your own keys (one player on a keyboard). Kept in this browser; Settings > Keyboard buttons, or "Buttons" during a match. */
 (function () {
   'use strict';
-  const ACTS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['sprint', 'Sprint'], ['pass', 'Pass / tackle'], ['shoot', 'Shoot / slide'], ['through', 'Through / switch'], ['lob', 'Lob / press'], ['auto', 'Dribble (twice: moment)'], ['sig', 'Special dribble 1'], ['step', 'Special dribble 2'], ['feint', 'Feint']];
+  const ACTS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['sprint', 'Sprint'], ['pass', 'Pass / tackle'], ['shoot', 'Shoot / slide'], ['through', 'Through / switch'], ['lob', 'Lob / press'], ['auto', 'Dribble (automatic)'], ['sig', 'Special dribble 1 (twice: moment)'], ['step', 'Special dribble 2'], ['feint', 'Feint']];
   const MOVES = { sig: 'His signature move', step: 'Stepovers', feint: 'Body feint', roll: 'Ball roll', knock: 'Knock it past him' }; let mv = { sig: 'sig', step: 'step' }, mouse = true; try { Object.assign(mv, JSON.parse(localStorage.getItem('rut_moves') || '{}')); mouse = localStorage.getItem('rut_mouse') !== 'off'; } catch (e) { /* defaults */ }
   const DEF = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', pass: 'KeyZ', shoot: 'KeyX', through: 'KeyC', lob: 'KeyV', auto: 'Space', sig: 'KeyQ', step: 'KeyE', feint: 'KeyR' }, TAKEN = { Escape: 1, KeyP: 1, KeyM: 1 };
   let cur = Object.assign({}, DEF), base = null, box = null, wait = null, match = null, was = false; try { Object.assign(cur, JSON.parse(localStorage.getItem('rut_keys469') || '{}')); } catch (e) { /* defaults */ } delete cur.mom;

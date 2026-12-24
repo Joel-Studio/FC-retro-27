@@ -5547,7 +5547,7 @@ void main(){
 
   /** Lasers, rings and the offside line drawn on the pitch (screen space, through `proj`). */
   P.drawGroundFx = function (ctx, proj) {
-    if (this.lk && this.phase === 'play') this.lkDraw(ctx, proj);
+    if (this._mfx) this.momFx(ctx, true); if (this.lk && this.phase === 'play') this.lkDraw(ctx, proj);
     this.effects.forEach(e => {
       const a = 1 - e.t / e.life;
       if (e.type === 'laser') {
@@ -6230,7 +6230,7 @@ void main(){
     ctx.fillStyle = 'rgba(10,10,20,.85)'; ctx.fillRect(X, Y + H, 32, 9); this.fcText(ctx, min, X + 16, Y + H + 4.6, '#ffffff', 'center', 7.5, 700);
     if (this.added != null && this.phase === 'play') { ctx.fillStyle = '#1d8f3e'; ctx.fillRect(X + 32, Y + H, 14, 9); this.fcText(ctx, '+' + this.added, X + 39, Y + H + 4.6, '#ffffff', 'center', 7.5, 700); }
     }
-    if (this.lk && this.phase === 'play') this.lkBanner(ctx);
+    if (this._mfx) this.momFx(ctx, false); if (this.phase === 'play') this.momHint(ctx); if (this.lk && this.phase === 'play') this.lkBanner(ctx);
     if (this.speed > 1) this.pixelText(ctx, 'x' + this.speed, VIEW_W - 6, 8, '#ff80ff', 'right');
     { const ft = this.human == null ? -1 : this.human, n = ft >= 0 && this.flow ? this.flow[ft] || 0 : 0;
       if (n >= 3) { const col = n >= 10 ? '#ffe14a' : '#66e8ff'; this.pixelText(ctx, 'FLOW x' + n, VIEW_W - 6, 8, col, 'right'); } }
@@ -6754,7 +6754,7 @@ void main(){
       let x = Math.abs(g.axes[0] || 0) > 0.3 ? g.axes[0] : 0, y = Math.abs(g.axes[1] || 0) > 0.3 ? g.axes[1] : 0;
       if (B(14)) x = -1; if (B(15)) x = 1; if (B(12)) y = -1; if (B(13)) y = 1;
       const now = { pass: B(0), shoot: B(1), through: B(2), lob: B(3), k0: B(12), k1: B(14), k2: B(13), k3: B(15), mom: B(11) || B(10) }, prev = n.padPrev || {};
-      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(this.ctls[n.me]) || this.smCombo(this.ctls[n.me])))) { if (LK_KEY[a] != null) this._lkArrow = true; this.netIn(a, now[a]); }
+      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(this.ctls[n.me]) || this.smCombo(this.ctls[n.me])))) { if (LK_KEY[a] != null) this._lkArrow = true; if (a === 'mom' && this.hx >= 38) { if (now[a]) this.twice(this.ctls[n.me], () => { this.netIn('mom', true); this.netIn('mom', false); }, () => {}); } else this.netIn(a, now[a]); }
       n.padPrev = now; n.pad = { x, y, sprint: B(4) || B(5) || B(6) || B(7) };
       return;
     }
@@ -6764,7 +6764,7 @@ void main(){
       let x = Math.abs(g.axes[0] || 0) > 0.3 ? g.axes[0] : 0, y = Math.abs(g.axes[1] || 0) > 0.3 ? g.axes[1] : 0;
       if (B(14)) x = -1; if (B(15)) x = 1; if (B(12)) y = -1; if (B(13)) y = 1;
       const now = { pass: B(0), shoot: B(1), through: B(2), lob: B(3), k0: B(12), k1: B(14), k2: B(13), k3: B(15), mom: B(11) || B(10) }, prev = c.padPrev || {};
-      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(c) || this.smCombo(c)))) { if (LK_KEY[a] != null) this._lkArrow = true; this.action(c, a, now[a]); }
+      for (const a in now) if (now[a] !== !!prev[a] && (LK_KEY[a] == null || now[a] && this.hx < 30 && (this.lkMine(c) || this.smCombo(c)))) { if (LK_KEY[a] != null) this._lkArrow = true; if (a === 'mom' && this.hx >= 38) { if (now[a]) this.twice(c, () => { this.action(c, 'mom', true); this.action(c, 'mom', false); }, () => {}); } else this.action(c, a, now[a]); }
       c.padPrev = now; c.pad = { x, y, sprint: B(4) || B(5) || B(6) || B(7) };
     });
   };
@@ -6907,7 +6907,7 @@ void main(){
       if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing in the testing-ground panel is not play
       let used = false;
       this.ctls.forEach(c => {
-        let a = c && KEYS[c.keys][e.code]; if (!a) return; if (a === 'step' && !e.repeat && this.smMine(c) && this.hx < 29) a = 'mom'; else if (c.keys === 'all' && (a === 'sig' || a === 'step') && RUT.Keys && RUT.Keys.move) a = RUT.Keys.move(a);
+        let a = c && KEYS[c.keys][e.code]; if (!a) return; if (a === 'step' && !e.repeat && this.smMine(c) && this.hx < 29) a = 'mom'; else if (c.keys === 'all' && (a === 'sig' || a === 'step') && RUT.Keys && RUT.Keys.move) { const q9 = a === 'sig'; a = RUT.Keys.move(a); if (q9 && this.hx >= 38) { used = true; if (e.repeat || this.paused) return; const go = z => { if (this.net) { this.netIn(z, true); this.netIn(z, false); } else { this.action(c, z, true); this.action(c, z, false); } }; this.twice(c, () => go('mom'), () => go(a)); return; } } /* v479 (JODIO): Q twice = a moment */
         used = true; if (this.hx < 30 && LK_MOVE[a] && !e.repeat && (this.lkMine(c) || this.smCombo(c))) { this._lkArrow = /^Arrow/.test(e.code); if (this.net) this.netIn(LK_MOVE[a], true); else this.action(c, LK_MOVE[a], true); }
         if (this.net) { if (MOVE[a] || !e.repeat) this.netIn(a, true); return; }
         if (MOVE[a]) c.input[a] = true; else if (!e.repeat) this.action(c, a, true);
@@ -7164,7 +7164,7 @@ void main(){
       if (this.tk % 6 !== ti * 3 || R[ti] || O[ti] || this.lkC && this.lkC[ti] || this.lkS && this.lkS[ti]) continue;
       for (const p of this.players) {
         if (p.team !== ti || !this.smOf(p) || p.cool.stun > 0 || p._smN > this.t) continue; const F = this.smFits(p, p._smL); if (!F.length) continue; const E = p._smE || (p._smE = {}), N = []; for (const m of F) { if (!(this.t - (E[m.k] == null ? -9 : E[m.k]) < 1.2)) N.push(m); E[m.k] = this.t; } if (!N.length) continue;
-        p._smN = this.t + 0.7; const m = this.hx >= 29 ? this.smBest(N) : N[Math.floor(this.rng() * N.length)], c = this.ctls[ti], mine = c && m.on !== 'a' && (c.controlled === p || p.isGK); if (this.rng() >= (this.smP || (mine ? (this.hx >= 31 ? SM_W[m.k] > 2 ? 0.2 : m.on === 'g' ? 0.1 : m.on === 'd' || m.on === 'k' ? 0.12 : 0.15 : this.hx >= 29 ? SM_W[m.k] > 2 ? 0.95 : m.on === 'g' ? 0.12 : m.on === 'o' || m.on === 'r' ? 0.42 : 0.35 : SM_P) : m.on === 'o' || m.on === 'r' || m.on === 'g' ? 1 / 3 : m.on === 'k' ? SM_P : 0.1))) continue;      // the computer chooses for itself: one time in three with the ball, seldom without it
+        p._smN = this.t + 0.7; const m = this.hx >= 29 ? this.smBest(N) : N[Math.floor(this.rng() * N.length)], c = this.ctls[ti], mine = c && m.on !== 'a' && (c.controlled === p || p.isGK); if (mine && this.hx >= 38) continue; /* v479: yours start with Q twice */ if (this.rng() >= (this.smP || (mine ? (this.hx >= 31 ? SM_W[m.k] > 2 ? 0.2 : m.on === 'g' ? 0.1 : m.on === 'd' || m.on === 'k' ? 0.12 : 0.15 : this.hx >= 29 ? SM_W[m.k] > 2 ? 0.95 : m.on === 'g' ? 0.12 : m.on === 'o' || m.on === 'r' ? 0.42 : 0.35 : SM_P) : m.on === 'o' || m.on === 'r' || m.on === 'g' ? 1 / 3 : m.on === 'k' ? SM_P : 0.1))) continue;      // the computer chooses for itself: one time in three with the ball, seldom without it
         if (mine) { O[ti] = { p, m, t0: this.t, until: this.t + (this.hx >= 36 ? (this.net ? 1.3 : 0.4) : this.hx >= 31 ? (this.net ? 3.2 : this.hx >= 32 ? 1.05 : 1.45) : SM_OFFER * (this.net ? 1.2 : 1)), had: this.ball.owner }; p._smN = this.t + (this.hx >= 29 ? SM_W[m.k] > 2 ? 6 : 3 : 5); if (this.hx >= 29) this.smAsk(O[ti]); } else { p._smN = this.t + 8; this.smGo(p, m); } break;
       }
     }
@@ -7187,9 +7187,26 @@ void main(){
     if (on) this.smRing(o, ti); else { this.smGo(o.p, o.m); if (this.smR[ti]) this.smR[ti].ok = true; } return true;
   };
   /* v475 (JODIO): a moment or a connection starts with one button (F, the DRIBBLE button on a phone, R3 on a pad), a double tap on SPACE or a double tap on SHOOT. PASS never touches it: a double tap on PASS is a through ball. */
+  /** v479 (JODIO): the moment that fits right now for the man you control (or your keeper): his own list, the place and the situation decide. No dice in here, so the screen may ask too. */
+  P.smCan = function (c) {
+    if (!c || !RUT.SM || this.phase !== 'play' || this.sp || this.penaltyKick || this._so) return null; const ti = c.team; if (this.smR && this.smR[ti] || this.lkS && this.lkS[ti]) return null; let best = null, bw = -1; const gk = this.players.find(q => q.isGK && q.team === ti);
+    for (const p of [c.controlled, gk]) { if (!p || p.team !== ti || p.cool.stun > 0 || !this.smOf(p)) continue; for (const m of this.smFits(p, p._smL)) { if (m.on === 'a') continue; const w = (SM_W[m.k] || 1) * (p._smU === m.k ? 0.45 : 1); if (w > bw) { bw = w; best = { p, m }; } } if (best) break; }
+    return best;
+  };
+  /** Q twice: 3 times in 10 it happens; otherwise it is an ordinary dribble, and the next try counts after 1.5 seconds. */
+  P.smTry = function (c) {
+    const ti = c.team, q = this.t >= (c.smCd || 0) ? this.smCan(c) : null, R = this.lkR && this.lkR[ti], own = this.ball.owner, clr = () => { c.hold = null; c.queued = null; c.charge = 0; c.strike = null; };
+    if (q) { c.smCd = this.t + 1.5; if (this.rng() < (this.smP3 == null ? 0.3 : this.smP3)) { clr(); q.p.skill = null; q.p._sw = null; q.p._smU = q.m.k; c.smCd = this.t + 4; if (q.m.on === 'o' || q.m.on === 'g') this.smGo(q.p, q.m, { auto: 1 }); else this.smGo(q.p, q.m); if (this.smR[ti]) this.smR[ti].ok = true; return true; } }
+    if (R && own && R.c.a === own && this.ctlOf(own) === c && !this.lkS[ti] && !this.smR[ti]) { clr(); this.lkBegin(ti, R); if (this.lkS[ti]) this.lkS[ti].fast = true; return true; }
+    if (own && own === c.controlled && !own.skill) { c._by = 1; this.action(c, 'auto', true); this.action(c, 'auto', false); c._by = 0; } return false;
+  };
+  /** Two taps on this machine: the first waits a quarter of a second, but only while something fits; `one` is what a single tap does. */
+  P.twice = function (c, send, one) {
+    const now = performance.now(); if (c._t2 && now - c._t2 < 360) { clearTimeout(c._t2t); c._t2 = 0; send(); return true; } c._t2 = now; clearTimeout(c._t2t); if (this.trigReady(c)) c._t2t = setTimeout(() => { if (!this.over) one(); }, 300); else one(); return false;
+  };
   /** What this controller could start now: { o } a moment, { R } a connection, or null. */
   P.trigReady = function (c) {
-    if (!c || this.phase !== 'play' || this.sp || this.rec && this.rec.mode === 'play' && this.headless) return null; const ti = c.team, o = this.smO && this.smO[ti]; if (o && this.smLive(o)) return { o };
+    if (!c || this.phase !== 'play' || this.sp || this.rec && this.rec.mode === 'play' && this.headless) return null; const ti = c.team, o = this.smO && this.smO[ti]; if (this.hx >= 38) { const q = this.t >= (c.smCd || 0) ? this.smCan(c) : null; if (q) return { o: { p: q.p, m: q.m, t0: this.t, until: this.t + 1 } }; } else if (o && this.smLive(o)) return { o };
     const R = this.lkR && this.lkR[ti], p = this.ball.owner; return R && p && R.c.a === p && this.ctlOf(p) === c && !(this.lkS && this.lkS[ti]) && !(this.smR && this.smR[ti]) ? { R } : null;
   };
   P.trigFire = function (c) {
@@ -7198,6 +7215,7 @@ void main(){
   };
   P.trig = function (c, a, down) {
     const one = this.hx >= 35; /* v476 (JODIO): one button only, double tapped: SPACE, DRIBBLE on a phone, R3 on a pad */
+    if (this.hx >= 38 && a !== 'pass') { if (a === 'mom') { if (down) this.smTry(c); return true; } const S9 = this.smR && this.smR[c.team]; return !!(S9 && S9.auto && (a === 'shoot' || a === 'auto') && this.t - S9.t0 < 0.5); }
     if (a === 'mom' && !one) { if (down) this.trigFire(c); return true; }
     if (a === 'pass' && down) {      /* the second tap on PASS while the leg still swings: it becomes a through ball */
       const p = c.controlled, w = p && p._sw; if (!w || w.act !== 'pass' || this.ball.owner !== p) return false; const x = w.o.x - p.x, y = w.o.y - p.y, l = len(x, y) || 1, t = this.pickTarget(p, x / l, y / l, true, 0.4, false); w.o = t || w.o; w.act = 'through'; w.power = 0.45; w.at = this.t + 0.07; if (!this.headless) this.fx({ type: 'text', x: p.x, y: p.y - 3, text: 'THROUGH BALL', color: '#c070ff', life: 0.7 }); c.eat = 'pass'; return true;
@@ -7251,6 +7269,7 @@ void main(){
   P.smGo = function (p, m, tm) {
     const ti = p.team, b = this.ball, c = this.ctlOf(p); this.smO[ti] = null; if (this.smR[ti]) this.smEnd(ti); const S = this.smR[ti] = { p, m, k: m.k, t0: this.t, g0: this.t, ts: this.t, step: 0, ok: this.rng() < (p.card.promo === 'potl' ? 0.92 : 0.95), n: 0, tm: tm && !tm.auto ? tm : null }; if (tm && tm.auto) { S.auto = 1; S.ok = this.rng() < 0.9; if (SM_DRIB[m.k]) S.arm = this.t; }
     if (c) { c.hold = c.queued = null; c.charge = 0; c.strike = null; } if (m.ps && p.pf) { S.pf = p.pf; p.pf = Object.assign({}, p.pf, { [m.ps]: 2.85 }); }
+    if (!this.headless && this.hx >= 38) { const C = p.card.promo === 'potl' ? ((p.card.potl || {}).col || ['#c9f4ff'])[0] : ((RUT.TEAM_PROMO || {})[p.card.promo] || {}).col ? RUT.TEAM_PROMO[p.card.promo].col[0] : '#4fb4ff'; this._mfx = { t0: this.t, p, C, tr: [], x: p.x, y: p.y }; }
     if (!this.headless && this.hx >= 35) this.say(String(p.name || p.card.name).toUpperCase() + ': ' + m.n.toUpperCase()); /* v476: nothing on the screen after the start, only the move */
     else if (!this.headless) { const T = p.card.promo === 'potl' ? { a: ((p.card.potl || {}).col || ['#c9f4ff'])[0], b: '#0b0b14' } : { a: '#3fa0ff', b: '#071a4a' }; this._smFx = { t0: this.t, name: m.n, who: p.name || p.card.name, ps: m.ps, p, T }; this.fx({ type: 'ring', x: p.x, y: p.y, life: 0.7, color: T.a }); if (m.ps) this.psIcon(p, m.ps, 1.8); this.say(String(p.name || p.card.name).toUpperCase() + ': ' + m.n.toUpperCase()); }
     this.smStats = this.smStats || {}; this.smStats[m.k] = (this.smStats[m.k] || 0) + 1; this.smStep(ti, S);
@@ -7271,12 +7290,12 @@ void main(){
   };
   const SM_DRIB = { push: 1, turn: 1, pause: 1, hold: 1, carry: 1 };
   P.smStep = function (ti, S) {
-    const p = S.p, b = this.ball, k = S.k, t = this.t - S.t0, has = b.owner === p, end = () => this.smEnd(ti); if (p.cool.stun > 0 || t > 4.5 || this.hx >= 36 && this.ctls[ti] && this.t - S.g0 > (S.auto && !this.net ? 1.1 : 1.4)) { end(); return; } /* v477 (JODIO): name and move together never take more than 3 seconds */ if (S.step === 9) { if (this.t - S.ts > 0.35) end(); return; }
+    const p = S.p, b = this.ball, k = S.k, t = this.t - S.t0, has = b.owner === p, end = () => this.smEnd(ti); if (p.cool.stun > 0 || t > 4.5 || this.hx >= 36 && this.ctls[ti] && this.t - S.g0 > (this.hx >= 38 ? (S.auto && !this.net ? 1.9 : 2.4) : S.auto && !this.net ? 1.1 : 1.4)) { end(); return; } /* v477 (JODIO): name and move together never take more than 3 seconds */ if (S.step === 9) { if (this.t - S.ts > 0.35) end(); return; }
     if (S.tm && S.tm.wait) {      // the ring closes first; he keeps the ball close and keeps moving
       if (!has) { end(); return; } p._smS = this.t + 0.1; if (S.tm.p == null) { const K9 = this.hx >= 32 && SM_MAX[k] && this.players.find(q => q.isGK && q.team !== ti && dist(q, p) < 3.2); if (t < S.tm.T && !K9) return; S.ok = this.rng() < 0.4; } S.tm.wait = 0; if (S.tm.p == null) S.tm.p = 1; S.t0 = S.ts = this.t; if (this.hx >= 32 && SM_DRIB[k]) S.arm = this.t; this.smStep(ti, S); return;
     }
     if (S.arm != null) { const X = this.smCtx(p);      // v472: a dribble waits until the man is really in front of him (at most a second), then it happens
-      if (!has) { end(); return; } p._smS = this.t + 0.1; if (k !== 'carry' && X.o1 > 3.4 && this.t - S.arm < (this.hx >= 36 ? 0.3 : 1) && X.o) { const l = X.o1 || 1; X.o.vx += (p.x - X.o.x) / l * 0.25; X.o.vy += (p.y - X.o.y) / l * 0.25; return; } S.arm = null; S.t0 = S.ts = this.t; S.big = 1; if (!this.headless && this.hx < 35) { this.fx({ type: 'ring', x: p.x, y: p.y, life: 0.6, color: '#ffd36a' }); if (X.o && X.o1 < 6) this.fx({ type: 'text', x: X.o.x, y: X.o.y - 3, text: 'BEATEN!', color: '#ffe14a', life: 1 }); } this.smStep(ti, S); return;
+      if (!has) { end(); return; } p._smS = this.t + 0.1; if (k !== 'carry' && X.o1 > 3.4 && this.t - S.arm < (this.hx >= 38 ? 0.6 : this.hx >= 36 ? 0.3 : 1) && X.o) { const l = X.o1 || 1; X.o.vx += (p.x - X.o.x) / l * 0.25; X.o.vy += (p.y - X.o.y) / l * 0.25; return; } S.arm = null; S.t0 = S.ts = this.t; S.big = 1; if (!this.headless && this.hx < 35) { this.fx({ type: 'ring', x: p.x, y: p.y, life: 0.6, color: '#ffd36a' }); if (X.o && X.o1 < 6) this.fx({ type: 'text', x: X.o.x, y: X.o.y - 3, text: 'BEATEN!', color: '#ffe14a', life: 1 }); } this.smStep(ti, S); return;
     }
     const X = this.smCtx(p), go = (T, K, x, y) => { if (S.big) { T += 0.25; K = Math.max(K, 1.3); this.players.forEach(q => { if (q.team !== ti && !q.isGK && !q.dummy && dist(q, p) < 4) q.cool.stun = Math.max(q.cool.stun, 0.9); }); } p._cut = { x, y, until: this.t + T }; p._burst = this.t + T + (S.big ? 0.9 : 0.5); p._burstK = K; p.sprinting = true; }, fool = (r, s) => this.players.forEach(q => { if (q.team !== ti && !q.isGK && !q.dummy && dist(q, p) < r) q.cool.stun = Math.max(q.cool.stun, s); });
     const pass = (q, th, o) => { b.sure = false; this.pass(p, q, th, Object.assign({ _lk: 1 }, o)); if (S.ok) { b.sure = true; b._sureT = 0; } S.step = 9; S.ts = this.t; };
@@ -7318,6 +7337,26 @@ void main(){
     end();
   };
   /** The offer on your screen (on a phone it is the DRIBBLE button instead), and the name when it happens. */
+  /** v479 (JODIO): the special effect of a moment: a pillar of light, a gold star that bursts, and a streak of light behind him while he does it. under = on the grass, else over the players. */
+  P.momFx = function (ctx, under) {
+    const F = this._mfx, pr = this.proj; if (!F || !pr) return; const a = this.t - F.t0; if (a < 0 || a > 1.7 || this.phase === 'replay') { this._mfx = null; return; } const s0 = pr(F.x, F.y, 0), s = pr(F.p.x, F.p.y, 0); if (s.x < -900 || s0.x < -900) return; const K = s0.k || 8;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (under) {
+      const T = F.tr, L = T[T.length - 1]; if (!L || Math.hypot(L.x - F.p.x, L.y - F.p.y) > 0.25) { T.push({ x: F.p.x, y: F.p.y, t: this.t }); if (T.length > 26) T.shift(); }
+      for (let i = 1; i < T.length; i++) { const f = clamp(1 - (this.t - T[i].t) / 0.55, 0, 1) * clamp((1.7 - a) * 3, 0, 1); if (f <= 0) continue; for (const [z, w, c] of [[0.35, 5, F.C], [0.95, 3.4, '#ffd36a'], [0.65, 1.3, '#ffffff']]) { const u = pr(T[i - 1].x, T[i - 1].y, z), v = pr(T[i].x, T[i].y, z); ctx.globalAlpha = 0.6 * f; ctx.strokeStyle = c; ctx.lineWidth = w * f; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(v.x, v.y); ctx.stroke(); } }
+      const b = clamp(1 - a / 0.6, 0, 1); if (b > 0) { const w = K * (0.35 + 1.1 * b), h = K * 9 * Math.min(1, a * 9), g = ctx.createLinearGradient(0, s0.y, 0, s0.y - h - 1); g.addColorStop(0, F.C); g.addColorStop(0.5, F.C); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.globalAlpha = 0.65 * b; ctx.fillRect(s0.x - w / 2, s0.y - h, w, h); ctx.globalAlpha = 0.85 * b; const g2 = ctx.createLinearGradient(0, s0.y, 0, s0.y - h * 0.8 - 1); g2.addColorStop(0, 'rgba(255,255,255,.85)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g2; ctx.fillRect(s0.x - w * 0.14, s0.y - h * 0.8, w * 0.28, h * 0.8); }
+    } else {
+      const c = pr(F.x, F.y, 1.1), u = clamp(a / 0.5, 0, 1); if (u < 1) { const R = K * (1.2 + 2.6 * Math.sqrt(u)), r = R * 0.12; ctx.globalAlpha = 1 - u; ctx.translate(c.x, c.y); ctx.rotate(u * 0.8); for (const [q, col] of [[1, '#ffd36a'], [0.6, '#ffffff']]) { ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < 8; i++) { const l = (i % 2 ? r : R) * q, w = i * Math.PI / 4; ctx.lineTo(Math.cos(w) * l, Math.sin(w) * l); } ctx.closePath(); ctx.fill(); } ctx.rotate(-u * 0.8); ctx.translate(-c.x, -c.y); }
+      const v = clamp(a / 0.9, 0, 1); if (v < 1) for (let i = 0; i < 14; i++) { const w = i * 2.399, l = K * (0.6 + (2.2 + (i % 4) * 0.7) * (1 - (1 - v) * (1 - v))), x = c.x + Math.cos(w) * l, y = c.y + Math.sin(w) * l * 0.75 + K * 1.6 * v * v, z = Math.max(0.6, K * 0.2 * (1 - v)); ctx.globalAlpha = 1 - v; ctx.fillStyle = i % 3 ? F.C : '#ffe9a8'; ctx.save(); ctx.translate(x, y); ctx.rotate(0.785 + v * 4); ctx.fillRect(-z, -z, z * 2, z * 2); ctx.restore(); }
+    }
+    ctx.restore();
+  };
+  /** The small line under your man while a moment fits: which button, and which one. */
+  P.momHint = function (ctx) {
+    if (this.hx < 38 || this.lkTouch || !this.proj) return; const c = this.ctls[this.net ? this.net.me : Math.max(0, this.human || 0)]; if (!c || !c.controlled) return; if (this._mhT == null || Math.abs(this.t - this._mhT) > 0.12) { this._mhT = this.t; const q = this.trigReady(c); this._mh = q && q.o || null; } const o = this._mh; if (!o || this.smR && this.smR[c.team]) return;
+    const s = this.proj(o.p.x, o.p.y, 0); if (s.x < -900) return; const K9 = RUT.Keys && RUT.Keys.cur ? RUT.Keys.cur() : {}, k = this.ctls.some(q => q && q.pad) ? 'R3' : String(K9.sig || 'KeyQ').replace(/^Key|^Digit/, '').toUpperCase(), t = o.m.n.toUpperCase(), y = Math.round(s.y + 24), W = 12 + k.length * 4, x = Math.round(s.x - (W * 2 + 6 + t.length * 3.3) / 2);
+    ctx.save(); for (let i = 0; i < 2; i++) { const X = x + i * (W + 2); ctx.fillStyle = '#ffd36a'; ctx.beginPath(); ctx.roundRect(X, y - 6, W, 12, 3); ctx.fill(); this.fcText(ctx, k, X + W / 2, y + 0.6, '#1a0e00', 'center', 8.4, 800); } this.fcText(ctx, t, x + W * 2 + 7, y + 0.6, '#ffffff', 'left', 7, 800); ctx.restore();
+  };
   /** v469: the combination of a moment, then the ring that closes on SHOOT. */
   P.smKeys = function (ctx, o) {
     const me = this.net ? this.net.me : this.human, S = this.smR && this.smR[me], touch = !!this.lkTouch, pad = this.ctls.some(c => c && c.pad), H9 = this._smHit, col = q => q && q.card.promo === 'potl' ? ((q.card.potl || {}).col || ['#c9f4ff'])[0] : q && ((RUT.TEAM_PROMO || {})[q.card.promo] || {}).col ? RUT.TEAM_PROMO[q.card.promo].col[0] : '#5fb4ff';
@@ -7498,7 +7537,7 @@ void main(){
     if (this.lkKeys(ctx)) return; if (this.hx >= 23 && (this.smFx_on = !!(this._smFx || this.smOffer() || this.hx >= 29 && (this._smHit || this.smR && this.smR.some(q => q && q.tm))))) this.smDraw(ctx); if (this._smFx) return;
     const F = this._lkFx, R = this.lkR && this.ctls.map((c, i) => (c && c.controlled === this.ball.owner && !(this.net && this.net.me !== i) ? this.lkR[i] : null)).find(Boolean);
     if (F) { const age = this.t - F.t0, a = age > 1.9 ? Math.max(0, (2.5 - age) / 0.6) : 1, o = Math.min(1, age * 6), w = 156, x = VIEW_W / 2 - w / 2 * o, y = 34; if (age < 2.5 && age >= 0) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = F.col[1]; ctx.beginPath(); ctx.moveTo(x + 8, y); ctx.lineTo(x + w * o, y); ctx.lineTo(x + w * o - 8, y + 21); ctx.lineTo(x, y + 21); ctx.fill(); ctx.fillStyle = F.col[0]; ctx.fillRect(x + 4, y + 19.5, w * o - 12, 1.5); ctx.fillStyle = F.col[2]; ctx.fillRect(x + 8, y, w * o - 8, 1.2); if (o > 0.8) { this.fcText(ctx, F.fast ? 'PERFECT COMBO' : F.full ? 'TEAM CONNECTION · COMPLETE' : 'TEAM CONNECTION', VIEW_W / 2, y + 5.6, F.col[2], 'center', 5.4, 700); this.fcText(ctx, F.name.toUpperCase(), VIEW_W / 2, y + 13.6, '#ffffff', 'center', 10, 800); } ctx.restore(); } }
-    else if (R && !(this.lkS && this.lkS[R.c.a.team])) { const T = (RUT.TEAM_PROMO || {})[R.x.l.promo], t = R.x.l.name.toUpperCase(), K9 = RUT.Keys && RUT.Keys.cur ? RUT.Keys.cur() : {}, w = 164, x = VIEW_W / 2 - w / 2, u = 0.5 + 0.5 * Math.sin(this.t * 8); ctx.save(); ctx.fillStyle = '#070916'; ctx.fillRect(x, 32, w, 15); ctx.fillStyle = T.col[0]; ctx.fillRect(x, 32, 3, 15); ctx.globalAlpha = 0.55 + 0.45 * u; ctx.fillStyle = T.col[2]; ctx.fillRect(x + 7, 35, 54, 9); ctx.globalAlpha = 1; this.fcText(ctx, this.lkTouch ? 'DRIBBLE x2' : this.ctls.some(c => c && c.pad) ? 'R3 x2' : String(K9.auto || 'Space').replace(/^Key|^Digit/, '').toUpperCase() + ' x2', x + 34, 39.8, '#1a0e00', 'center', 7, 800); this.fcText(ctx, t, x + 66, 39.8, '#ffffff', 'left', 8, 800); ctx.restore(); }
+    else if (R && !(this.lkS && this.lkS[R.c.a.team])) { const T = (RUT.TEAM_PROMO || {})[R.x.l.promo], t = R.x.l.name.toUpperCase(), K9 = RUT.Keys && RUT.Keys.cur ? RUT.Keys.cur() : {}, w = 164, x = VIEW_W / 2 - w / 2, u = 0.5 + 0.5 * Math.sin(this.t * 8); ctx.save(); ctx.fillStyle = '#070916'; ctx.fillRect(x, 32, w, 15); ctx.fillStyle = T.col[0]; ctx.fillRect(x, 32, 3, 15); ctx.globalAlpha = 0.55 + 0.45 * u; ctx.fillStyle = T.col[2]; ctx.fillRect(x + 7, 35, 54, 9); ctx.globalAlpha = 1; this.fcText(ctx, this.lkTouch ? 'DRIBBLE x2' : this.ctls.some(c => c && c.pad) ? 'R3 x2' : String((this.hx >= 38 ? K9.sig || 'KeyQ' : K9.auto) || 'Space').replace(/^Key|^Digit/, '').toUpperCase() + ' x2', x + 34, 39.8, '#1a0e00', 'center', 7, 800); this.fcText(ctx, t, x + 66, 39.8, '#ffffff', 'left', 8, 800); ctx.restore(); }
   };
     /** v454: where a long ball should land so that the runner takes it without slowing down: his run, held onside until the kick, and the time the ball needs. */
   P.lbStride = function (p, T, dir) {
