@@ -6907,7 +6907,7 @@ void main(){
       if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing in the testing-ground panel is not play
       let used = false;
       this.ctls.forEach(c => {
-        let a = c && KEYS[c.keys][e.code]; if (!a) return; if (a === 'step' && !e.repeat && this.smMine(c) && this.hx < 29) a = 'mom'; else if (c.keys === 'all' && (a === 'sig' || a === 'step') && RUT.Keys && RUT.Keys.move) { const q9 = a === 'sig'; a = RUT.Keys.move(a); if (q9 && this.hx >= 38) { used = true; if (e.repeat || this.paused) return; const go = z => { if (this.net) { this.netIn(z, true); this.netIn(z, false); } else { this.action(c, z, true); this.action(c, z, false); } }; this.twice(c, () => go('mom'), () => go(a)); return; } } /* v479 (JODIO): Q twice = a moment */
+        let a = c && KEYS[c.keys][e.code]; if (!a) return; if (a === 'step' && !e.repeat && this.smMine(c) && this.hx < 29) a = 'mom'; else if (this.hx >= 39 && c.keys === 'all' && a === 'auto') { used = true; if (e.repeat || this.paused) return; const go = z => { if (this.net) { this.netIn(z, true); this.netIn(z, false); } else { this.action(c, z, true); this.action(c, z, false); } }; this.twice(c, () => go('mom'), () => go('auto')); return; } /* v480 (JODIO): SPACE twice too */ else if (c.keys === 'all' && (a === 'sig' || a === 'step') && RUT.Keys && RUT.Keys.move) { const q9 = a === 'sig'; a = RUT.Keys.move(a); if (q9 && this.hx >= 38) { used = true; if (e.repeat || this.paused) return; const go = z => { if (this.net) { this.netIn(z, true); this.netIn(z, false); } else { this.action(c, z, true); this.action(c, z, false); } }; this.twice(c, () => go('mom'), () => go(a)); return; } } /* v479 (JODIO): Q twice = a moment */
         used = true; if (this.hx < 30 && LK_MOVE[a] && !e.repeat && (this.lkMine(c) || this.smCombo(c))) { this._lkArrow = /^Arrow/.test(e.code); if (this.net) this.netIn(LK_MOVE[a], true); else this.action(c, LK_MOVE[a], true); }
         if (this.net) { if (MOVE[a] || !e.repeat) this.netIn(a, true); return; }
         if (MOVE[a]) c.input[a] = true; else if (!e.repeat) this.action(c, a, true);
@@ -7153,6 +7153,7 @@ void main(){
   P.smMeet = function (p) { const b = this.ball, v = len(b.vx, b.vy); if (v < 5) return null; for (let t = 0.1; t < 1.7; t += 0.1) { const f = Math.max(0.5, 1 - 0.16 * t), x = b.x + b.vx * t * f, y = b.y + b.vy * t * f; if (x < 1 || x > PITCH_W - 1 || y < 1 || y > PITCH_H - 1) return null; if (len(x - p.x, y - p.y) < 1.1 + (p.sprintMax || 8) * 1.1 * t) return { x, y, t }; } return null; };
   P.smTick = function () {
     if (this.hx >= 34) this.trigTick();
+    if (this.hx >= 39 && RUT.SM && this.tk % 6 === 1) for (const c of this.ctls) if (c) this.smRoll(c);
     if (!RUT.SM) return; const O = this.smO || (this.smO = [null, null]), R = this.smR || (this.smR = [null, null]);
     if (this._smLast && this.phase === 'goal') { const q = this._smLast; this._smLast = null; if (!this.headless && this.t - q.t < 4 && this.ball.last !== null) { this.say((q.p.name || q.p.card.name).toUpperCase() + ' · ' + q.m.n.toUpperCase() + (q.top && q.ok ? ' · TOP CORNER!' : ' · GOAL!')); this.fx({ type: 'text', x: q.p.x, y: q.p.y - 4, text: q.m.n.toUpperCase() + '!', color: '#ffd36a', life: 2 }); } }
     if (this.phase !== 'play' || this.sp || this.penaltyKick || this._so) { for (let i = 0; i < 2; i++) { if (R[i]) this.smEnd(i); O[i] = null; } return; }
@@ -7193,20 +7194,32 @@ void main(){
     for (const p of [c.controlled, gk]) { if (!p || p.team !== ti || p.cool.stun > 0 || !this.smOf(p)) continue; for (const m of this.smFits(p, p._smL)) { if (m.on === 'a') continue; const w = (SM_W[m.k] || 1) * (p._smU === m.k ? 0.45 : 1); if (w > bw) { bw = w; best = { p, m }; } } if (best) break; }
     return best;
   };
+  /** v480 (JODIO: "make double tap Q execute the moment"): the dice fall before you press. A new situation: 30% that a moment comes up; when it does it stays on the screen and Q twice always does it. */
+  P.smRoll = function (c) {
+    const q = this.smCan(c), W = c.smW, L = c.smL; if (q) {
+      if (W) { W.q = q; W.seen = this.t; if (this.t - W.t0 > 6) { c.smW = null; c.smNx = this.t + 1.5; } }
+      else if (this.t >= (c.smNx || 0) && !(L && L.k === q.m.k && L.p === q.p && this.t - L.seen < 0.8 && this.t - L.t0 < 2.5)) { c.smNx = this.t + 1; c.smL = { k: q.m.k, p: q.p, t0: this.t, seen: this.t }; if (this.rng() < (this.smP3 == null ? 0.3 : this.smP3)) c.smW = { q, t0: this.t, seen: this.t }; }
+      else if (L && L.k === q.m.k && L.p === q.p) L.seen = this.t;
+    } else if (W && (this.t - W.seen > 0.7 || this.phase !== 'play' || this.smR[c.team])) c.smW = null;
+  };
+  /** The moment that is up for this controller; it holds on for a blink when the situation changes under your fingers. */
+  P.smUp = function (c) {
+    const W = c && c.smW; if (!W || this.phase !== 'play' || this.sp || this.smR && this.smR[c.team] || this.lkS && this.lkS[c.team]) return null; const { p, m } = W.q, b = this.ball; if (p.cool.stun > 0 || (m.on === 'o' || m.on === 'g') && b.owner !== p || !p.isGK && c.controlled !== p) return null; return W.q;
+  };
   /** Q twice: 3 times in 10 it happens; otherwise it is an ordinary dribble, and the next try counts after 1.5 seconds. */
   P.smTry = function (c) {
-    const ti = c.team, q = this.t >= (c.smCd || 0) ? this.smCan(c) : null, R = this.lkR && this.lkR[ti], own = this.ball.owner, clr = () => { c.hold = null; c.queued = null; c.charge = 0; c.strike = null; };
-    if (q) { c.smCd = this.t + 1.5; if (this.rng() < (this.smP3 == null ? 0.3 : this.smP3)) { clr(); q.p.skill = null; q.p._sw = null; q.p._smU = q.m.k; c.smCd = this.t + 4; if (q.m.on === 'o' || q.m.on === 'g') this.smGo(q.p, q.m, { auto: 1 }); else this.smGo(q.p, q.m); if (this.smR[ti]) this.smR[ti].ok = true; return true; } }
+    const ti = c.team, N9 = this.hx >= 39, q = N9 ? this.smUp(c) : this.t >= (c.smCd || 0) ? this.smCan(c) : null, R = this.lkR && this.lkR[ti], own = this.ball.owner, clr = () => { c.hold = null; c.queued = null; c.charge = 0; c.strike = null; };
+    if (q) { c.smCd = this.t + 1.5; c.smW = null; c.smNx = this.t + 4; if (N9 || this.rng() < (this.smP3 == null ? 0.3 : this.smP3)) { clr(); q.p.skill = null; q.p._sw = null; q.p._smU = q.m.k; c.smCd = this.t + 4; if (q.m.on === 'o' || q.m.on === 'g') this.smGo(q.p, q.m, { auto: 1 }); else this.smGo(q.p, q.m); if (this.smR[ti]) this.smR[ti].ok = true; return true; } }
     if (R && own && R.c.a === own && this.ctlOf(own) === c && !this.lkS[ti] && !this.smR[ti]) { clr(); this.lkBegin(ti, R); if (this.lkS[ti]) this.lkS[ti].fast = true; return true; }
     if (own && own === c.controlled && !own.skill) { c._by = 1; this.action(c, 'auto', true); this.action(c, 'auto', false); c._by = 0; } return false;
   };
   /** Two taps on this machine: the first waits a quarter of a second, but only while something fits; `one` is what a single tap does. */
   P.twice = function (c, send, one) {
-    const now = performance.now(); if (c._t2 && now - c._t2 < 360) { clearTimeout(c._t2t); c._t2 = 0; send(); return true; } c._t2 = now; clearTimeout(c._t2t); if (this.trigReady(c)) c._t2t = setTimeout(() => { if (!this.over) one(); }, 300); else one(); return false;
+    const now = performance.now(); if (c._t2 && now - c._t2 < 450) { clearTimeout(c._t2t); c._t2 = 0; send(); return true; } c._t2 = now; clearTimeout(c._t2t); if (this.trigReady(c)) c._t2t = setTimeout(() => { if (!this.over) one(); }, 300); else one(); return false;
   };
   /** What this controller could start now: { o } a moment, { R } a connection, or null. */
   P.trigReady = function (c) {
-    if (!c || this.phase !== 'play' || this.sp || this.rec && this.rec.mode === 'play' && this.headless) return null; const ti = c.team, o = this.smO && this.smO[ti]; if (this.hx >= 38) { const q = this.t >= (c.smCd || 0) ? this.smCan(c) : null; if (q) return { o: { p: q.p, m: q.m, t0: this.t, until: this.t + 1 } }; } else if (o && this.smLive(o)) return { o };
+    if (!c || this.phase !== 'play' || this.sp || this.rec && this.rec.mode === 'play' && this.headless) return null; const ti = c.team, o = this.smO && this.smO[ti]; if (this.hx >= 38) { const q = this.hx >= 39 ? this.smUp(c) : this.t >= (c.smCd || 0) ? this.smCan(c) : null; if (q) return { o: { p: q.p, m: q.m, t0: this.t, until: this.t + 1 } }; } else if (o && this.smLive(o)) return { o };
     const R = this.lkR && this.lkR[ti], p = this.ball.owner; return R && p && R.c.a === p && this.ctlOf(p) === c && !(this.lkS && this.lkS[ti]) && !(this.smR && this.smR[ti]) ? { R } : null;
   };
   P.trigFire = function (c) {
