@@ -210,3 +210,7 @@
 .mv-pic { display: block; width: 100%; height: auto; margin: 8px 0 6px; border-radius: 6px; background: #35994a; }
 .mv-dl { margin: 0; font-size: 12.5px; line-height: 1.45; } .mv-dl dt { margin-top: 5px; font-weight: 800; color: #9ff0ff; } .mv-dl dd { margin: 0; color: #e8edff; }
 .smo { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; } .smo b { font-size: 14px; } .lk { flex-wrap: wrap; } .lk > span:nth-child(2) { flex: 1 1 0; min-width: 0; } .lk-info { flex: 1 1 100%; } .lk-info .mv-pic { max-width: 420px; }
+
+/* v487: a pick of the whole set: all cards on one page you can scroll, the button stays in sight */
+.pks.all { justify-content: flex-start; } .pks.all .pks-r { gap: 14px; padding-bottom: 84px; } .pks.all .pks-c { zoom: .72; } .pks.all .pks-in { transition: none; } .pks.all .pks-g { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px; text-align: center; background: linear-gradient(transparent, rgba(4, 6, 18, .96) 45%); z-index: 2; }
+@media (max-width: 900px), (max-height: 560px) { .pks.all .pks-c { zoom: .5; } .pks.all .pks-r { gap: 8px; } }

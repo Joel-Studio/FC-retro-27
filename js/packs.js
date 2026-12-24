@@ -148,33 +148,37 @@ window.RUT = window.RUT || {};
   /* v469 (JODIO: "I don't like that there are 1,000 packs in the store"): nine packs are sold, the others only come as rewards. Three of them are PLAYER PICKS: you see the options and choose.
      opts = how many you see, take = how many you keep, w = the weight of each overall (a higher one is rarer), potl = the weight of a Player of the League card. */
   const PICK = {
+    pftypick: { name: 'Player of the Year Guaranteed Pick', price: 25000000, opts: ((RUT.PFTY_DATA || {}).picks || []).length, take: 1, promos: ['pfty'], w: {}, all: true, anim: 'storm', text: ['1 Player of the Year card guaranteed', 'You see all of them and choose the one you want, no luck needed'] },      /* v487 (JODIO): 25 million */
     totypick: { name: 'Team of the Year Pick', price: 10000000, opts: 3, take: 1, promos: ['tafc', 'tpsg'], w: { 97: 0.12, 96: 0.45, 95: 0.8, 94: 1.25 }, anim: 'afc', text: ['You see 3 Team of the Year cards and keep 1'] },
     totypick2: { name: 'Team of the Year Ultimate Pick', price: 20000000, opts: 5, take: 3, promos: ['tafc', 'tpsg'], w: { 97: 1, 96: 1, 95: 0.45, 94: 0.12 }, anim: 'psg', text: ['You see 5 Team of the Year cards and keep 3', 'Higher rated players than the 10M pick'] },
     totlpick: { name: 'Team of the League Pick', price: 15000000, opts: 2, take: 1, promos: LEAGUE_P, w: { 95: 0.45, 94: 1, 93: 1.2 }, potl: 0.06, anim: 'mix', text: ['You see 2 Team of the League or Player of the League cards and keep 1'] },
   };
+  /** v487: the cards of a set and their base ids: Players of the Year have their own list. */
+  const setPicks = k => (k === 'pfty' ? (RUT.PFTY_DATA || {}).picks || [] : RUT.TEAM_PROMO[k].picks), setIds = k => (k === 'pfty' ? RUT.DB.PFTY_IDS : RUT.DB.TEAM_IDS[k]);
   /** Every card a pick can show, with its chance. */
   function pickPool(P) {
-    const L = []; P.promos.concat(P.potl ? ['potl'] : []).forEach(k => { const T = RUT.TEAM_PROMO[k]; T.picks.forEach((q, i) => { const w = k === 'potl' ? 0 : P.w[q[1] || q.rating] || 0.3; if (k === 'potl' || w) L.push({ k, i: i + 1, w, r: q[1] || q.rating }); }); });
+    const L = []; P.promos.concat(P.potl ? ['potl'] : []).forEach(k => { setPicks(k).forEach((q, i) => { const w = k === 'potl' ? 0 : P.w[q[1] || q.rating] || 0.3; if (k === 'potl' || w) L.push({ k, i: i + 1, w, r: q[1] || q.rating }); }); });
     if (P.potl) { const sum = L.reduce((a, x) => a + x.w, 0), n = L.filter(x => x.k === 'potl').length; L.forEach(x => { if (x.k === 'potl') x.w = sum * P.potl / (1 - P.potl) / n; }); } return L;
   }
   Object.keys(PICK).forEach(id => { const P = PICK[id], L = pickPool(P), W = L.reduce((a, x) => a + x.w, 0), by = {}; L.forEach(x => { const k = x.k === 'potl' ? 'Player of the League (96)' : x.r; by[k] = (by[k] || 0) + x.w; });
-    PACKS[id] = { id, name: P.name, price: P.price, count: P.opts, tier: 'toty', anim: P.anim, bands: [[93, 99, 1]], untradeable: true, pick: P, team: { promos: P.promos, chance: 1 }, odds: P.text.concat(['Each option: ' + Object.keys(by).sort((a, b) => (/^\d/.test(b) ? +b : 99) - (/^\d/.test(a) ? +a : 99)).map(k => k + (/^\d/.test(k) ? ' rated ' : ' ') + (Math.round(by[k] / W * 1000) / 10) + '%').join(', '), 'The cards are untradeable']) }; });
-  const SOLD = ['totypick', 'totypick2', 'totlpick', 'pftyg1', 'icong', 'herog', 'promo', 'elite', 'gold']; Object.values(PACKS).forEach(p => { if (SOLD.indexOf(p.id) < 0) p.storeHidden = true; else p.ord = SOLD.indexOf(p.id); });
+    PACKS[id] = { id, name: P.name, price: P.price, count: P.opts, tier: P.promos[0] === 'pfty' ? 'pfty' : 'toty', anim: P.anim, bands: [[93, 99, 1]], untradeable: true, pick: P, [P.promos[0] === 'pfty' ? 'pfty' : 'team']: { promos: P.promos, chance: 1, pool: 'all' }, odds: P.text.concat([P.all ? 'Rated 89 to 97' : 'Each option: ' + Object.keys(by).sort((a, b) => (/^\d/.test(b) ? +b : 99) - (/^\d/.test(a) ? +a : 99)).map(k => k + (/^\d/.test(k) ? ' rated ' : ' ') + (Math.round(by[k] / W * 1000) / 10) + '%').join(', '), 'The cards are untradeable']) }; });
+  const SOLD = ['pftypick', 'totypick', 'totypick2', 'totlpick', 'pftyg1', 'icong', 'herog', 'promo', 'elite', 'gold']; Object.values(PACKS).forEach(p => { if (SOLD.indexOf(p.id) < 0) p.storeHidden = true; else p.ord = SOLD.indexOf(p.id); });
   /** Buy (or open an owned) pick: the options are drawn and saved, so a closed page never loses them. */
   function openPick(def, opts) {
     const st = RUT.State.data; if (st.pick) return { ok: true, pick: st.pick, resumed: true };
     if (opts.buy) { if (st.coins < def.price) return { ok: false, isValid: false, msg: 'Pack Failed: not enough coins (' + def.price.toLocaleString() + ' needed).' }; } else if (!st.packsOwned[def.id]) return { ok: false, msg: 'You do not own this pack' };
-    const r = opts.random || Math.random, L = pickPool(def.pick).filter(x => RUT.DB.TEAM_IDS[x.k] && RUT.DB.TEAM_IDS[x.k][x.i - 1]), out = [];
-    while (out.length < def.pick.opts && L.length) { let x = r() * L.reduce((a, q) => a + q.w, 0), i = 0; for (; i < L.length - 1; i++) if ((x -= L[i].w) <= 0) break; const q = L.splice(i, 1)[0], nm = (RUT.TEAM_PROMO[q.k].picks[q.i - 1] || {}).name; if (nm && out.some(o => (RUT.TEAM_PROMO[o.k].picks[o.i - 1] || {}).name === nm)) continue; out.push({ k: q.k, i: q.i }); }
-    if (out.length < def.pick.opts) return { ok: false, msg: 'Pack Failed: the cards could not be loaded. Nothing was charged.' };
+    const r = opts.random || Math.random, L = pickPool(def.pick).filter(x => setIds(x.k) && setIds(x.k)[x.i - 1]), out = [];
+    if (def.pick.all) L.sort((a, b) => b.r - a.r || a.i - b.i).forEach(q => out.push({ k: q.k, i: q.i }));      /* v487: every card, the best first */
+    else while (out.length < def.pick.opts && L.length) { let x = r() * L.reduce((a, q) => a + q.w, 0), i = 0; for (; i < L.length - 1; i++) if ((x -= L[i].w) <= 0) break; const q = L.splice(i, 1)[0], nm = (setPicks(q.k)[q.i - 1] || {}).name; if (nm && out.some(o => (setPicks(o.k)[o.i - 1] || {}).name === nm)) continue; out.push({ k: q.k, i: q.i }); }
+    if (out.length < (def.pick.all ? 1 : def.pick.opts)) return { ok: false, msg: 'Pack Failed: the cards could not be loaded. Nothing was charged.' };
     if (opts.buy) st.coins -= def.price; else st.packsOwned[def.id]--;
     st.pick = { packId: def.id, opts: out, take: def.pick.take }; RUT.State.save(); return { ok: true, pick: st.pick };
   }
-  const pickCard = o => RUT.DB.registerPromo(RUT.DB.TEAM_IDS[o.k][o.i - 1], o.k, o.i);
+  const pickCard = o => RUT.DB.registerPromo(setIds(o.k)[o.i - 1], o.k, o.i);
   /** Keep the chosen options (their places in the list). */
   function takePick(idx) {
     const st = RUT.State.data, P = st.pick; if (!P) return { ok: false, msg: 'There is no pick open.' }; const S = Array.from(new Set(idx)).filter(i => P.opts[i]); if (S.length !== P.take) return { ok: false, msg: 'Choose ' + P.take + '.' };
-    const items = S.map(i => { const o = P.opts[i], c = pickCard(o); return RUT.State.newItem(c.id, { promo: { baseId: RUT.DB.TEAM_IDS[o.k][o.i - 1], type: o.k, boost: o.i }, untradeable: true }); });
+    const items = S.map(i => { const o = P.opts[i], c = pickCard(o); return RUT.State.newItem(c.id, { promo: { baseId: setIds(o.k)[o.i - 1], type: o.k, boost: o.i }, untradeable: true }); });
     st.pick = null; items.sort((a, b) => RUT.State.card(b).rating - RUT.State.card(a).rating); items.forEach(it => st.unassigned.push(it.id)); const best = RUT.State.card(items[0]);
     try { RUT.Quests && RUT.Quests.event('pack', { packId: P.packId, best: best.rating }); } catch (e) { /* quests are optional */ }
     RUT.State.log('Picked ' + items.map(i => RUT.State.card(i).name).join(', ')); RUT.State.save();
