@@ -7838,6 +7838,18 @@ void main(){
         for (let k = 0; k < 14; k++) { f = fly(b.vx, b.vy, b.vz, 0, 0); if (f.z > top) b.vz = b.vz * 0.86 - 0.12; else break; }
       }
     }
+    /* v484 (JODIO: "full auto must not shoot straight at the keeper, 90% accuracy"): with fully assisted shooting, 9 of a person's 10 shots fly on target into the corner the keeper leaves free. The side he aims at is kept unless the keeper stands there */
+    if (this.hx >= 43 && b.shot && b.shot.by === p && !b.owner && !b.shot.au9 && this.ctlOf(p) && this.assist === 'full' && !this.penaltyKick && !b.shot.fk && !smK && !(this.sp && this.sp.taker === p) && b.shot.type !== 'chip' && b.shot.type !== 'header') {
+      b.shot.au9 = 1; const gk = this.players.find(q => q.isGK && q.team !== p.team), dir = this.teams[p.team].dir, gx = dir > 0 ? PITCH_W : 0, dx = (gx - b.x) * dir, r1 = this.rng(), r2 = this.rng();
+      if (dx > 0.8 && r1 < 0.9) {
+        b.shot.far9 = false; b.shot.kn = b.kn = null; const L = GOAL_HALF - 0.45, v = Math.max(15, Math.hypot(b.vx, b.vy)), tl = dx / v, y0 = this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx), ky = gk ? gk.y : PH2, aimS = y0 != null && Math.abs(y0 - PH2) > 0.8 ? Math.sign(y0 - PH2) : 0, open = s => Math.abs(PH2 + s * L - ky) + (s === aimS ? 1.2 : 0), sd = open(1) === open(-1) ? (r2 < 0.5 ? 1 : -1) : open(1) > open(-1) ? 1 : -1, ty = this.inBox(p, 1 - p.team) ? PH2 + sd * (L - 0.7 * r2) : PH2 + clamp(ky - PH2 + sd * (1.45 + 0.75 * r2), -L, L);      /* from outside the box it still flies past him, but nearer, so he can dive for it: long shots stay harder */
+        if (Math.abs(b.spin) > 0 && b.trailType !== 'finesse') b.spin = 0;
+        let a = Math.atan2(ty - b.y, gx - b.x); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
+        for (let i = 0; i < 7; i++) { const k = this.curlCross(b.x, b.y, b.vx, b.vy, b.vz, b.spin, b.tspin, gx); if (k == null || Math.abs(k - ty) < 0.12) break; a = Math.atan2(b.vy, b.vx) + (ty - k) / dx * dir * 0.85; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; }
+        const zAt = () => b.z + b.vz * tl * 1.06 - 4.905 * tl * tl * 1.12, top = GOAL_H - 0.45; for (let i = 0; i < 20 && zAt() > top; i++) b.vz -= 0.3;
+        b.shot.aimY = ty;
+      }
+    }
     // v468 (JODIO): shots from outside the box (open play) go in about 57% less, measured with the keeper's line fix: 45% of them flies within the keeper's reach and he holds it. Finesse shots, from anywhere, go in 30% less on top of that
     if (b.shot && b.shot.by === p && b.shot.far9 && !b.shot.f9 && !b.owner) {
       b.shot.f9 = 1; const gk = this.players.find(q => q.isGK && q.team !== p.team), gx = this.teams[p.team].dir > 0 ? PITCH_W : 0;

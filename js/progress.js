@@ -8,25 +8,25 @@
   const xpFor = lv => 100 * (lv - 1) * (lv - 1);                 // XP needed to reach a level
   const levelOf = xp => Math.max(1, Math.floor(Math.sqrt(xp / 100)) + 1);
   /** Streak rewards: coins every day, a pack on day 7 (then the streak keeps counting, day 14 and 21 pay a pack too). */
-  const dayReward = n => ({ coins: 7600 + 2850 * Math.min(n, 7), pack: n % 7 === 0 ? (n % 21 === 0 ? 'prime' : 'gold') : null });
+  const dayReward = n => ({ coins: 22800 + 8550 * Math.min(n, 7), pack: n % 7 === 0 ? (n % 21 === 0 ? 'prime' : 'gold') : null });
   const ACH = [
-    { id: 'm10', name: 'Rookie', desc: 'Play 10 matches', goal: 10, get: s => s.matches, coins: 9500 },
-    { id: 'm50', name: 'Regular', desc: 'Play 50 matches', goal: 50, get: s => s.matches, coins: 28500 },
-    { id: 'm200', name: 'Veteran', desc: 'Play 200 matches', goal: 200, get: s => s.matches, coins: 95000 },
-    { id: 'w10', name: 'Winner', desc: 'Win 10 matches', goal: 10, get: s => s.wins, coins: 15200 },
-    { id: 'w50', name: 'Serial winner', desc: 'Win 50 matches', goal: 50, get: s => s.wins, coins: 57000 },
-    { id: 'w150', name: 'Dynasty', desc: 'Win 150 matches', goal: 150, get: s => s.wins, coins: 190000 },
-    { id: 'g25', name: 'Goal getter', desc: 'Score 25 goals', goal: 25, get: s => s.goalsFor, coins: 15200 },
-    { id: 'g100', name: 'Sharpshooter', desc: 'Score 100 goals', goal: 100, get: s => s.goalsFor, coins: 57000 },
-    { id: 'g500', name: 'Goal machine', desc: 'Score 500 goals', goal: 500, get: s => s.goalsFor, coins: 228000 },
-    { id: 'cs', name: 'Clean sheets', desc: 'Win 5 matches without conceding', goal: 5, get: (s, p) => p.cleanSheets || 0, coins: 22800 },
-    { id: 'hat', name: 'Hat-trick hero', desc: 'Score 3 or more in one match', goal: 1, get: (s, p) => p.hatTricks || 0, coins: 19000 },
-    { id: 'big', name: 'Thrashing', desc: 'Win a match by 4 goals or more', goal: 1, get: (s, p) => p.bigWins || 0, coins: 19000 },
-    { id: 'hd', name: 'Header king', desc: 'Score 10 headers', goal: 10, get: (s, p) => p.headers || 0, coins: 22800 },
-    { id: 'lv5', name: 'Level 5', desc: 'Reach club level 5', goal: 5, get: (s, p) => levelOf(p.xp), coins: 19000 },
-    { id: 'lv15', name: 'Level 15', desc: 'Reach club level 15', goal: 15, get: (s, p) => levelOf(p.xp), coins: 114000 },
-    { id: 'st7', name: 'Week streak', desc: 'Log in 7 days in a row', goal: 7, get: (s, p) => p.best || 0, coins: 38000 },
-    { id: 'st30', name: 'Month streak', desc: 'Log in 30 days in a row', goal: 30, get: (s, p) => p.best || 0, coins: 285000 },
+    { id: 'm10', name: 'Rookie', desc: 'Play 10 matches', goal: 10, get: s => s.matches, coins: 28500 },
+    { id: 'm50', name: 'Regular', desc: 'Play 50 matches', goal: 50, get: s => s.matches, coins: 85500 },
+    { id: 'm200', name: 'Veteran', desc: 'Play 200 matches', goal: 200, get: s => s.matches, coins: 285000 },
+    { id: 'w10', name: 'Winner', desc: 'Win 10 matches', goal: 10, get: s => s.wins, coins: 45600 },
+    { id: 'w50', name: 'Serial winner', desc: 'Win 50 matches', goal: 50, get: s => s.wins, coins: 171000 },
+    { id: 'w150', name: 'Dynasty', desc: 'Win 150 matches', goal: 150, get: s => s.wins, coins: 570000 },
+    { id: 'g25', name: 'Goal getter', desc: 'Score 25 goals', goal: 25, get: s => s.goalsFor, coins: 45600 },
+    { id: 'g100', name: 'Sharpshooter', desc: 'Score 100 goals', goal: 100, get: s => s.goalsFor, coins: 171000 },
+    { id: 'g500', name: 'Goal machine', desc: 'Score 500 goals', goal: 500, get: s => s.goalsFor, coins: 684000 },
+    { id: 'cs', name: 'Clean sheets', desc: 'Win 5 matches without conceding', goal: 5, get: (s, p) => p.cleanSheets || 0, coins: 68400 },
+    { id: 'hat', name: 'Hat-trick hero', desc: 'Score 3 or more in one match', goal: 1, get: (s, p) => p.hatTricks || 0, coins: 57000 },
+    { id: 'big', name: 'Thrashing', desc: 'Win a match by 4 goals or more', goal: 1, get: (s, p) => p.bigWins || 0, coins: 57000 },
+    { id: 'hd', name: 'Header king', desc: 'Score 10 headers', goal: 10, get: (s, p) => p.headers || 0, coins: 68400 },
+    { id: 'lv5', name: 'Level 5', desc: 'Reach club level 5', goal: 5, get: (s, p) => levelOf(p.xp), coins: 57000 },
+    { id: 'lv15', name: 'Level 15', desc: 'Reach club level 15', goal: 15, get: (s, p) => levelOf(p.xp), coins: 342000 },
+    { id: 'st7', name: 'Week streak', desc: 'Log in 7 days in a row', goal: 7, get: (s, p) => p.best || 0, coins: 114000 },
+    { id: 'st30', name: 'Month streak', desc: 'Log in 30 days in a row', goal: 30, get: (s, p) => p.best || 0, coins: 855000 },
   ];
   const Progress = {
     ACH, xpFor, levelOf, dayReward, day,
@@ -50,7 +50,7 @@
       if (res.won && c === 0) p.cleanSheets = (p.cleanSheets || 0) + 1;
       if (g >= 3) p.hatTricks = (p.hatTricks || 0) + 1;
       if (res.won && g - c >= 4) p.bigWins = (p.bigWins || 0) + 1;
-      let pay = 0; for (let l = Math.max(lv0 + 1, p.lvPaid + 1); l <= lv1; l++) { pay += 3800 * l; p.lvPaid = l; }
+      let pay = 0; for (let l = Math.max(lv0 + 1, p.lvPaid + 1); l <= lv1; l++) { pay += 11400 * l; p.lvPaid = l; }
       if (pay) RUT.State.addCoins(pay, 'Club level ' + lv1);
       RUT.State.save(); return { gain, lv0, lv1, pay };
     },

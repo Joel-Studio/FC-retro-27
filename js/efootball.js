@@ -15,7 +15,7 @@
     take(idx) { const s = this.state(); if (s.taken || !s.offers[idx]) return null; s.taken = true; const it = RUT.State.newItem(s.offers[idx], {}); S().unassigned.push(it.id); RUT.State.save(); return RUT.DB.get(s.offers[idx]); },
     skip() { const s = this.state(); if (s.taken) return false; s.taken = true; RUT.State.addCoins(3800, 'Scout offer declined'); RUT.State.save(); return true; },
   };
-  const ROUNDS = [{ name: 'Quarter-final', lo: 78, hi: 85, coins: 28500 }, { name: 'Semi-final', lo: 84, hi: 91, coins: 76000 }, { name: 'Final', lo: 90, hi: 96, coins: 228000, pack: 'gold' }];
+  const ROUNDS = [{ name: 'Quarter-final', lo: 78, hi: 85, coins: 85500 }, { name: 'Semi-final', lo: 84, hi: 91, coins: 228000 }, { name: 'Final', lo: 90, hi: 96, coins: 684000, pack: 'gold' }];
   const FEE = 10000;
   const Cup = {
     ROUNDS, FEE,
@@ -26,7 +26,7 @@
   };
   /** Campaign (eFootball style): ten fixtures against rising squads. Win 3 points, draw 1. Prizes at the end by points; losses cost nothing. */
   const FIX = [[72, 80], [74, 82], [76, 84], [78, 86], [80, 88], [82, 90], [84, 92], [86, 93], [88, 95], [90, 96]];
-  const CAMP_PRIZE = [{ pts: 10, coins: 57000 }, { pts: 18, coins: 171000 }, { pts: 24, coins: 380000, pack: 'gold' }, { pts: 30, coins: 760000, pack: 'prime' }];
+  const CAMP_PRIZE = [{ pts: 10, coins: 171000 }, { pts: 18, coins: 513000 }, { pts: 24, coins: 1140000, pack: 'gold' }, { pts: 30, coins: 2280000, pack: 'prime' }];
   const Camp = {
     FIX, PRIZE: CAMP_PRIZE,
     state() { const d = S(); return d.camp || (d.camp = { i: 0, pts: 0, log: [] }); },

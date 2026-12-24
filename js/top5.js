@@ -14,7 +14,7 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
   const D = () => RUT.State.data;
-  const T5 = { win: 47500, draw: 15200, goal: 19000, smart: 4.8, hot: 2.4, gb: 8, learnEvery: 6 };   // v120: smart 4 (twice as smart as v119: full reading stats, faster decisions, passes that find their man), gb = goal boost   // hot: Top 5 clubs shoot and tackle about twice as well against you (sharper attacking and defending skills, finishing, tackling)
+  const T5 = { win: 142500, draw: 45600, goal: 57000, smart: 4.8, hot: 2.4, gb: 8, learnEvery: 6 };   // v120: smart 4 (twice as smart as v119: full reading stats, faster decisions, passes that find their man), gb = goal boost   // hot: Top 5 clubs shoot and tackle about twice as well against you (sharper attacking and defending skills, finishing, tackling)
 
   // [club, strength (XI average, 80-90), kit 1, kit 2, tactic trait, key of the club in the player database if it differs]
   const LGS = {
@@ -321,13 +321,13 @@ window.RUT = window.RUT || {};
 
   /** What a final place pays (rank 1 = champions). */
   function seasonReward(rank) {
-    if (rank === 1) return { coins: 2280000, packs: { elite: 2 }, label: 'Champions' };
-    if (rank === 2) return { coins: 1330000, packs: { elite: 1 }, label: 'Runners-up' };
-    if (rank <= 4) return { coins: 760000, packs: { premium: 1 }, label: 'Champions League places' };
-    if (rank <= 6) return { coins: 380000, packs: { gold: 1 }, label: 'Europa places' };
-    if (rank <= 10) return { coins: 190000, packs: {}, label: 'Top half' };
-    if (rank <= 17) return { coins: 95000, packs: {}, label: 'Mid-table' };
-    return { coins: 38000, packs: {}, label: 'Relegation zone (you stay up)' };
+    if (rank === 1) return { coins: 6840000, packs: { elite: 2 }, label: 'Champions' };
+    if (rank === 2) return { coins: 3990000, packs: { elite: 1 }, label: 'Runners-up' };
+    if (rank <= 4) return { coins: 2280000, packs: { premium: 1 }, label: 'Champions League places' };
+    if (rank <= 6) return { coins: 1140000, packs: { gold: 1 }, label: 'Europa places' };
+    if (rank <= 10) return { coins: 570000, packs: {}, label: 'Top half' };
+    if (rank <= 17) return { coins: 285000, packs: {}, label: 'Mid-table' };
+    return { coins: 114000, packs: {}, label: 'Relegation zone (you stay up)' };
   }
 
   /** After a finished season: pay the final-place reward, count a title, pick a league again. */
@@ -388,10 +388,10 @@ window.RUT = window.RUT || {};
    * clubs play with a brain 50% smarter than in the Top 5 leagues.
    * ---------------------------------------------------------------------------------------- */
   // v434 (JODIO): longer matches, prizes in millions and a stronger side every round. half = seconds a half, lvl = strength level (engine.js), win / goal = pay for the match
-  const UCL = { smart: T5.smart, teamIQ: 1.5, draw: 300000,
-    rd: { lp: { half: 120, lvl: 1, win: 1000000, goal: 100000 }, po: { half: 150, lvl: 2, win: 1250000, goal: 125000 }, r16: { half: 165, lvl: 4, win: 1500000, goal: 150000 },
-      qf: { half: 180, lvl: 5, win: 2000000, goal: 200000 }, sf: { half: 210, lvl: 7, win: 2500000, goal: 250000 }, f: { half: 240, lvl: 8, win: 3000000, goal: 300000 } },
-    stage: { po: 500000, r16: 1000000, qf: 2000000, sf: 3000000, f: 5000000, win: 20000000 } };
+  const UCL = { smart: T5.smart, teamIQ: 1.5, draw: 900000,
+    rd: { lp: { half: 120, lvl: 1, win: 3000000, goal: 300000 }, po: { half: 150, lvl: 2, win: 3750000, goal: 375000 }, r16: { half: 165, lvl: 4, win: 4500000, goal: 450000 },
+      qf: { half: 180, lvl: 5, win: 6000000, goal: 600000 }, sf: { half: 210, lvl: 7, win: 7500000, goal: 750000 }, f: { half: 240, lvl: 8, win: 9000000, goal: 900000 } },
+    stage: { po: 1500000, r16: 3000000, qf: 6000000, sf: 9000000, f: 15000000, win: 60000000 } };
   const STAGES = ['po', 'r16', 'qf', 'sf', 'f'], STAGE_NAME = { lp: 'League phase', po: 'Knockout play-off', r16: 'Round of 16', qf: 'Quarter-final', sf: 'Semi-final', f: 'Final' };
   const today = () => new Date().toISOString().slice(0, 10);
   function uclClubs() {

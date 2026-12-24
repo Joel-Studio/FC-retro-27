@@ -12,7 +12,7 @@ window.RUT = window.RUT || {};
 (function () {
   'use strict';
   let on = true, A = null, S = null; try { on = localStorage.getItem('rut_snd') !== '0'; } catch (e) { /* keep on */ }
-  const PTS = { pass: 2.2, skill: 11, tkw: 9, shot: 7, sot: 9, save: 6, post: 12, goal: 45 }, COIN = 475, MAXM = 5;
+  const PTS = { pass: 2.2, skill: 11, tkw: 9, shot: 7, sot: 9, save: 6, post: 12, goal: 45 }, COIN = 1425, MAXM = 5;
 
   function audio() {
     if (!on) return null; if (A) { if (A.c.state === 'suspended') A.c.resume().catch(() => {}); return A; }

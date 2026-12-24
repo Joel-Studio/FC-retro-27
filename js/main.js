@@ -1411,7 +1411,7 @@ bringClub(t); }, true);
   };
   /* Tactics: 3 bars (Attack / Midfield / Defence, 6 points) + 1 tactical trait, saved with the club (D().tactics). Other teams use a trait on its own. */
   const TT = () => Engine.TACTIC_TRAITS;
-  const CLUB_GAIN = 3, EARN = 1.3, INCOME = 1.9;   // v421 (JODIO): 90% more income: every payout for playing (matches, leagues, tournaments, quests, rewards) is 1.9x what it was; card sales, fees and prices are unchanged
+  const CLUB_GAIN = 3, EARN = 1.3, INCOME = 5.7;      /* v484 (JODIO): three times more again */   // v421 (JODIO): 90% more income: every payout for playing (matches, leagues, tournaments, quests, rewards) is 1.9x what it was; card sales, fees and prices are unchanged
   const clubTac = () => { const d = D(), t = d.tactics || {}; const v = Engine.tacFix(t.a == null ? 2 : t.a, t.m == null ? 2 : t.m, t.d == null ? 2 : t.d); d.tactics = { a: v[0], m: v[1], d: v[2], trait: TT()[t.trait] ? t.trait : '' }; return d.tactics; };
   /* v210 (JODIO): FC 27 TACTICS (Club > Tactics). A tactical preset, the formation, a build-up style, a defensive approach with a line height, and a role
      + focus for every position on a pitch view, with a Team Tactical Analysis radar. Saved as D().fctac; D().tacMode picks FC 27 ('fc') or the classic points.
@@ -1887,7 +1887,7 @@ bringClub(t); }, true);
         ${L.done ? `<div class="mt"><p class="${L.rank <= 4 ? 'good' : 'gold'}">Season over: you finished ${ord(L.rank)} (${esc(rw.label)}). Reward: ${fmt(rw.coins)} coins${Object.keys(rw.packs).length ? ' + ' + RUT.Quests.packText(rw.packs) : ''}.</p><button class="btn y" data-act="t5-next">Claim and pick a league</button></div>` : ''}
         ${played === 0 && !L.done ? '<button class="btn sm" data-act="t5-change">Change league</button>' : ''}
         ${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.</p>'}
-        <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(t5GoalFee())}, a defeat 75% of a win. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
+        <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(t5GoalFee())}, a defeat 50% of a win. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
       <div class="grid cols-2 mt">${lastHTML}${newsHTML}</div>`;
   }
   function uclTrophy(x, done) {
@@ -1957,7 +1957,7 @@ bringClub(t); }, true);
   const stars3 = n => '&#9733;'.repeat(n) + '&#9734;'.repeat(3 - n);
   VIEWS.moments = function () {
     const M = RUT.Moments, rows = M.list.map(m => { const dn = M.done(m.id); return `<div class="mt" style="padding:8px;border:1px solid ${dn ? '#ffd400' : '#334'};border-radius:8px"><div class="row between"><b class="${dn ? 'gold' : ''}">${esc(m.name)} <span class="gold">${stars3(m.stars)}</span></b><span class="dim" style="font-size:11px">${dn ? 'Completed' : fmt(m.coins) + ' coins'}</span></div><div class="dim" style="font-size:11px">${esc(m.desc)} Squad ${m.lo}-${m.hi}, 60 s halves.</div><button class="btn sm ${dn ? '' : 'y'}" data-act="mom-play" data-id="${m.id}">${dn ? 'Play again' : 'Play'}</button></div>`; }).join('');
-    return `<h2>Moments</h2><div class="px"><h3>Stars ${M.stars()}/${M.total()}</h3><p class="dim" style="font-size:11px">Short matches with one goal to achieve. Each Moment pays coins the first time you complete it. Losing the match costs 75% of what the Moment pays.</p></div><div class="px mt">${rows}</div>`;
+    return `<h2>Moments</h2><div class="px"><h3>Stars ${M.stars()}/${M.total()}</h3><p class="dim" style="font-size:11px">Short matches with one goal to achieve. Each Moment pays coins the first time you complete it. Losing the match costs 50% of what the Moment pays.</p></div><div class="px mt">${rows}</div>`;
   };
   VIEWS.battles = function () {
     const B = RUT.Battles, s = B.state(), steps = B.claimable().map(c => `<div class="row between mt" style="padding:6px;border:1px solid ${c.ok ? '#ffd400' : '#334'};border-radius:8px"><span class="${c.ok ? 'gold' : 'dim'}">${c.st.pts} points</span><span style="font-size:11px">${fmt(c.st.coins)} coins${c.st.pack ? ' + ' + c.st.pack + ' pack' : ''}</span>${c.got ? '<span class="dim" style="font-size:11px">Claimed</span>' : c.ok ? `<button class="btn sm y" data-act="sb-claim" data-i="${c.i}">Claim</button>` : '<span class="dim" style="font-size:11px">Locked</span>'}</div>`).join('');
@@ -2043,6 +2043,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [484, '24 Dec 2026', ['<b>Three times more coins</b> for matches, leagues, cups, quests and rewards.', '<b>A defeat now costs 50% of a win,</b> it was 75%. Goals against you cost less as well.', '<b>Fully assisted shooting looks for the free corner:</b> 9 shots in 10 fly away from the keeper and on target.']],
     [483, '24 Dec 2026', ['<b>Strikers, wingers and attacking midfielders stay up front.</b> They never come back to defend.', '<b>Defenders stay back.</b> They start in their own place at the kick-off and no longer run up to the halfway line.', 'Midfielders go up and down.']],
     [482, '23 Dec 2026', ['<b>5v5 is five players and a keeper, 7v7 is seven players and a keeper.</b> Your team got one more man: check him in Squad.', '<b>Moments work:</b> once one starts it goes right about 9 times in 10. Cut inside and shoot: top corner. The move fits the place, the man in front of him, his strong foot and the player himself, with his own trick.', '<b>Structured defending in every mode:</b> defenders stay in their own half, strikers stay up top, wingers on their side, and no crowd round one man.', '<b>Defenders cut across</b> to get in front of you instead of running behind you, and they stop backing off.', '<b>Shots go off at once,</b> without slowing down first.', '<b>Corners of the computer are crossed in,</b> not into the hands of the keeper.', 'Your team-mates run into the free space.', 'Olise has his real hairstyle, and beards look better.']],
     [481, '23 Dec 2026', ['<b>A double tap does the moment right away,</b> 30% of the time: Q or SPACE on PC, DRIBBLE on a phone. After every try there are 3 seconds of cooldown.', '<b>The name of the moment shows big over the player.</b>', 'Are his moments switched off? Then the game says so.', '<b>Your defenders:</b> the higher the rating (from 80 to 95), the better they read the game, get there and win the ball.', '<b>Your team-mates</b> get to their place faster and look for free space, so you can pass to them.']],
@@ -2354,7 +2355,7 @@ bringClub(t); }, true);
       [3000, `<div class="un-title"><small>CHAMPIONS LEAGUE NIGHT</small><h1>${[...P.stage.toUpperCase()].map((c, i) => `<b style="animation-delay:${i * 0.045}s">${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</h1>${P.leg ? `<div class="un-leg">LEG ${P.leg} OF 2 <span>${P.leg === 1 ? '5v5' : '7v7'}</span></div>` : `<div class="un-leg">MATCHDAY ${(P.md || 0) + 1}</div>`}</div>`, S => { S.flash = 1; }],
       [4200, `<div class="un-face"><div class="un-p l">${cardHTML(h[0])}<b>${esc(h[0].name)}</b><small>${sm(h[0])}</small></div><div class="un-vs"><span>${esc(o.home.name)}</span><em>VS</em><span>${esc(o.away.name)}</span></div><div class="un-p r">${cardHTML(a[0])}<b>${esc(a[0].name)}</b><small>${sm(a[0])}</small></div></div>`, S => { setTimeout(() => { S.flash = 0.9; }, 650); }],
       [4600, `<div class="un-tape"><h2><span>${esc(o.home.name)} <b>${unOvr(H)}</b></span><i>HEAD TO HEAD</i><span><b>${unOvr(A)}</b> ${esc(o.away.name)}</span></h2>${rows.map((q, i) => `<div class="un-r" style="animation-delay:${i * 0.16}s"><b class="${q[1] >= q[2] ? 'up' : ''}">${q[1]}</b><u><s style="width:${q[1]}%;animation-delay:${0.2 + i * 0.16}s"></s></u><span>${q[0]}</span><u class="r"><s style="width:${q[2]}%;animation-delay:${0.2 + i * 0.16}s"></s></u><b class="${q[2] >= q[1] ? 'up' : ''}">${q[2]}</b></div>`).join('')}</div>`],
-      [4200, `<div class="un-stake"><div><h3>How they play</h3><p>${esc(style((o.styles || [])[1]))}</p><small>AI level ${P.lvl} of 8</small><div class="un-mini">${a.slice(0, 3).map(c => cardHTML(c, { mini: true })).join('')}</div></div><div><h3>What is at stake</h3><p class="gold">Win: ${fmt(P.win)} coins</p><small>${fmt(P.goal)} for every goal, 75% of that lost for every goal against</small>${P.prize ? `<p class="gold">Go through: ${fmt(P.prize)} coins</p>` : ''}<h3>Your season</h3><div class="un-form">${form}</div></div></div>`],
+      [4200, `<div class="un-stake"><div><h3>How they play</h3><p>${esc(style((o.styles || [])[1]))}</p><small>AI level ${P.lvl} of 8</small><div class="un-mini">${a.slice(0, 3).map(c => cardHTML(c, { mini: true })).join('')}</div></div><div><h3>What is at stake</h3><p class="gold">Win: ${fmt(P.win)} coins</p><small>${fmt(P.goal)} for every goal, 50% of that lost for every goal against</small>${P.prize ? `<p class="gold">Go through: ${fmt(P.prize)} coins</p>` : ''}<h3>Your season</h3><div class="un-form">${form}</div></div></div>`],
       ...(P.leg ? [[2600, `<div class="un-rule"><h2>${P.leg === 1 ? 'TWO LEGS. ONE NIGHT.' : 'IT ALL COUNTS NOW'}</h2><div class="un-two"><div class="on"><b>LEG 1</b>${unDots(5)}<span>5v5</span></div><div><b>LEG 2</b>${unDots(7)}<span>7v7</span></div></div><p>The goals of both legs are added up.</p></div>`, S => { S.flash = 0.7; }]] : []),
     ], go);
   }
@@ -2556,7 +2557,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 42 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 43 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2871,7 +2872,7 @@ bringClub(t); }, true);
   }
   VIEWS.online = function () {
     const O = App.online, ready = duelMode() || onlineSquadReady();
-    const head = (SET.net === 'offline' ? `<div class="px mb"><b class="gold">Offline mode is on.</b> <span class="dim">Switch to Online mode in Settings to play other people.</span></div>` : '') + `<h2>Online Match</h2><p class="dim" style="font-size:8px;line-height:1.9">Tap <b>Quick match</b> to be paired with another player automatically, or play a friend over the internet: a club match (7v7) or a 1v1 Duel (any player you like, small pitch). One of you hosts and shares the game code, the other types it in. No account is needed: just open the website. Quick match wins pay 100,000 coins once your Top 5 Leagues are open; games with a code are for fun.</p>`;
+    const head = (SET.net === 'offline' ? `<div class="px mb"><b class="gold">Offline mode is on.</b> <span class="dim">Switch to Online mode in Settings to play other people.</span></div>` : '') + `<h2>Online Match</h2><p class="dim" style="font-size:8px;line-height:1.9">Tap <b>Quick match</b> to be paired with another player automatically, or play a friend over the internet: a club match (7v7) or a 1v1 Duel (any player you like, small pitch). One of you hosts and shares the game code, the other types it in. No account is needed: just open the website. Quick match wins pay 300,000 coins once your Top 5 Leagues are open; games with a code are for fun.</p>`;
     let body;
     const steps = O => { const st = O.theirRating ? 3 : O.theirClub ? 2 : 1; const L = ['Connect', 'Friend found', 'Squads swapped', 'Play'];
       return `<div class="lobby-steps">${L.map((l, i) => `<span class="${i < st ? 'done' : i === st ? 'now' : ''}">${i < st ? '✓ ' : ''}${l}</span>`).join('')}</div>`; };
@@ -3054,7 +3055,7 @@ bringClub(t); }, true);
   const RIV_WAIT = 60, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
   const rivDivName = i => (i >= 10 ? 'Elite' : 'Division ' + (10 - i));
   const rivWeekCoins = (div, w) => (w < 3 ? 0 : Math.round(INCOME * (10000 + div * 6000 + Math.min(w, 20) * 1500)));
-  const CH_HALF = 150, champCoins = w => w * 200000 + (w >= 13 ? 5000000 : w >= 11 ? 3000000 : w >= 7 ? 1000000 : 0);      // v434 (JODIO): longer Champions matches, rewards in millions
+  const CH_HALF = 150, champCoins = w => w * 600000 + (w >= 13 ? 15000000 : w >= 11 ? 9000000 : w >= 7 ? 3000000 : 0);      // v434 (JODIO): longer Champions matches, rewards in millions
   // v262 (JODIO): a Rivals win pays 120K in Division 10 up to 230K in Division 5, then 240K in Division 4 up to 310K in Division 1 (Elite 310K); 45% less against an AI rival. Draws and defeats pay as before.
   const rivWin = div => INCOME * (div >= 10 ? 310000 : div <= 5 ? 120000 + div * 22000 : 240000 + (div - 6) * 70000 / 3);
   const rivCoins = (gf, ga, ai) => (gf > ga ? Math.round(rivWin(RV().div) * (ai ? 0.55 : 1)) : Math.round((gf === ga ? 600 : 300) * EARN * INCOME));
@@ -3062,7 +3063,7 @@ bringClub(t); }, true);
   const withShape = st => { st = String(st || ''); if (st.indexOf('@') >= 0) return st; const k = (st.split('|')[1] || ''), f = Engine.SYS_FORM[k]; return f == null ? st : st + '@' + f; };
   const rivLearn = r => { try { T5().learnFrom(r.scout); } catch (e) { /* the rivals just do not remember this one */ } };   // v262: Rivals / Champions / Champions League sides remember how you play
   // v207 (JODIO): each Champions match pays and costs 40% more than any other mode: win 56K and goal 14K (Champions League 40K / 10K, both before the +30%), goal conceded 21K (Top 5 15K), defeat 14K (10K), quitting 28K (20K). A draw counts as a defeat.
-  const CH_PAY = { win: 1000000 / EARN, goal: 100000 / EARN, get conceded() { return goalCut(100000); }, get loss() { return goalCut(1000000); }, quit: 28000 };
+  const CH_PAY = { win: 3000000 / EARN, goal: 300000 / EARN, get conceded() { return goalCut(300000); }, get loss() { return goalCut(3000000); }, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
     const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(Math.round(winFloor(champPay(1, 0) * EARN * State.weekendK()) * LOSS_CUT), 'Champions: defeat'));
@@ -3257,8 +3258,8 @@ bringClub(t); }, true);
   }
 
   /** Coin fees (v90): abandoning a match costs 20,000, losing one costs 10,000 (never more than you have). */
-  const goalCut = g => Math.round(g * LOSS_CUT * State.weekendK());      // v455 (JODIO): a goal against you costs 75% of what a goal you score pays
-  const QUIT_FEE = 20000, LOSS_CUT = 0.75;      // v437 (JODIO): a defeat costs 75% of what a 1-0 win in that match would have paid
+  const goalCut = g => Math.round(g * LOSS_CUT * State.weekendK());      // v455 (JODIO): a goal against you costs 50% of what a goal you score pays
+  const QUIT_FEE = 20000, LOSS_CUT = 0.5;      /* v484 (JODIO): half of it, was 75% */      // v437 (JODIO): a defeat costs 75% of what a 1-0 win in that match would have paid
   function chargeCoins(n, why) { const d = D(), t = Math.max(0, Math.min(n, d.coins)); if (t) State.addCoins(-t, why); return t; }
   function quitMatch(fee) {
     D().dnf++; const t = chargeCoins(typeof fee === 'number' ? fee : QUIT_FEE, 'Match abandoned'); State.save(); updateHeader(); render();
@@ -3268,7 +3269,7 @@ bringClub(t); }, true);
   /** v430: the score that goes in a table after a shootout: the winner gets one goal more, so a tie on the pitch counts as a win there. */
   const penScore = r => { const s = r.score.slice(); if (r.pens && s[0] === s[1]) s[r.pens[0] > r.pens[1] ? 0 : 1]++; return s; };
   /** v431 (JODIO): once the Top 5 Leagues are open, every win pays at least 100,000 coins, except in Leagues C, B and A. */
-  const WIN_FLOOR = 100000, winFloor = c => { try { return T5().unlocked() ? Math.max(c, WIN_FLOOR) : c; } catch (e) { return c; } };
+  const WIN_FLOOR = 300000, winFloor = c => { try { return T5().unlocked() ? Math.max(c, WIN_FLOOR) : c; } catch (e) { return c; } };
   function finishMatch(res, away, xo) {
     const st = D(), s = st.stats;
     // Coins = Skill Multiplier × (Completion + Goals − Conceded + Clean Sheet + Corner/Possession bonuses) − DNFs
