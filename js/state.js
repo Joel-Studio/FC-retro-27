@@ -293,10 +293,10 @@ window.RUT = window.RUT || {};
 
     /** Starting XI as the match engine sees it: chemistry styles applied by each player's chem. */
     /* v471 (JODIO): the moments and connections of your own club start OFF. moves = { sm: { 'cardId|kind': 1 }, lk: { connection: 1 } }: only these come up in your matches. */
-    movesOn() { const d = this.data, m = d.moves && typeof d.moves === 'object' ? d.moves : (d.moves = {}); m.sm = m.sm || {}; m.lk = m.lk || {}; return m; },
+    movesOn() { const d = this.data, m = d.moves && typeof d.moves === 'object' ? d.moves : (d.moves = {}); m.sm = m.sm || {}; m.lk = m.lk || {}; m.lx = m.lx || {}; return m; },
     setMove(kind, key, on) { const m = this.movesOn()[kind]; if (on) m[key] = 1; else delete m[key]; this.save(); },
     /** A card for a match, with what is switched on for it. A card without these lists (a computer team) uses everything. */
-    tagMoves(c) { if (!c) return c; const S = RUT.SM && RUT.SM.of(c), L = RUT.Links ? RUT.Links.of(c) : []; if (!S && !L.length) return c; const m = this.movesOn(); return Object.assign({}, c, { smx: (S || []).filter(x => m.sm[c.id + '|' + x.k]).map(x => x.k), lkx: L.filter(l => m.lk[l.k]).map(l => l.k) }); },
+    tagMoves(c) { if (!c) return c; const S = RUT.SM && RUT.SM.of(c), L = RUT.Links ? RUT.Links.of(c) : [], X = RUT.Links && RUT.Links.club ? RUT.Links.club.plays(c.club) : []; if (!S && !L.length && !X.length) return c; const m = this.movesOn(); return Object.assign({}, c, { smx: (S || []).filter(x => m.sm[c.id + '|' + x.k]).map(x => x.k), lkx: L.filter(l => m.lk[l.k]).map(l => l.k).concat(X.filter(() => !m.lx[c.club]).map(l => l.k)) }); },
     matchCards() {
       const cards = this.squadCards();
       const chem = RUT.SBC.chemistry(cards);

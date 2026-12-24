@@ -85,7 +85,13 @@ window.RUT = window.RUT || {};
   const of = c => { const d = real(c); return d ? LIST.filter(l => fits(d, l) && l.men.includes(d.name)) : []; };
   /** The connections that are awake in a side: [{l, at: [index in cards of each man, -1 = missing], n}] */
   const active = cards => { const R = (cards || []).map(real); return LIST.map(l => { const at = l.men.map(n => R.findIndex(d => d && fits(d, l) && d.name === n)); return { l, at, n: at.filter(i => i >= 0).length }; }).filter(x => x.n >= 2); };
-  RUT.Links = { LIST, KIND, of, active, real, fits };
+  /* v490 (JODIO: "random players from PSG and then make a connection"): every club has seven plays of its own, for any cards of that club. Two men are enough. */
+  const CP = [['t', 'tri', 'Triangle', 'Three men, two passes, one finish.'], ['w', 'wall', 'One-Two', 'Give it and get it back behind them.'], ['o', 'over', 'Overload', 'From the wing, through two team-mates, into the box.'], ['s', 'swi', 'Big Switch', 'From one side to the man on the other.'], ['d', 'drop', 'False Step', 'The forward comes short and the next one goes.'], ['c', 'cut', 'Pull Back', 'From the goal line to the man arriving.'], ['b', 'cnt', 'Lightning', 'The ball is won and three men are gone.']];
+  const NO = new Set(['Icons', 'Heroes', '', undefined, null]), CC = {}, hash = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1679616; return h.toString(36).padStart(4, '0'); };
+  const plays = c => NO.has(c) ? [] : CC[c] || (CC[c] = CP.map(q => ({ k: 'x' + hash(c) + q[0], club: c, kind: q[1], name: c + ' ' + q[2], d: q[3], men: [] })));
+  const club = { plays, active: cards => { const m = new Map(); (cards || []).forEach((c, i) => { if (!c || NO.has(c.club)) return; if (!m.has(c.club)) m.set(c.club, []); m.get(c.club).push(i); }); return [...m].filter(e => e[1].length > 1).map(([c, at]) => ({ club: c, at, plays: plays(c) })); } };
+  KIND.wall = 'One-two';
+  RUT.Links = { LIST, KIND, of, active, real, fits, club };
 })();
 
 /* v454 (JODIO): SPECIAL MOMENTS. The things a player really does, again and again. A Player of the Year has 10, a Player of the League has 5.
