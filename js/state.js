@@ -165,10 +165,18 @@ window.RUT = window.RUT || {};
         if (!this._saveErr && RUT.toast) RUT.toast('Could not save on this device (storage full or blocked). Your cloud save is still kept.', 'bad'); this._saveErr = 1; }
     },
 
+    /** v496 (JODIO): a new game. Rebirths stay (with their boost), everything else starts again: coins, players, packs, leagues, trophies, stars. */
     reset() {
-      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-      this.data = null; this.load(); RUT.Market.init(true); this.save();
+      const o = this.data; if (o && Object.values(o.items || {}).some(i => i.hold)) return false; if (!o) { this.load(); return true; }
+      const n = this.rebirths(), f = this.blank(o); if (n) f.rb = { n, titles: o.rb.titles || 0, at: o.rb.at || Date.now(), x: o.rb.x || 0, s: 0 };
+      this.begin(f, 'New game started' + (n ? ': rebirth ' + n + ' kept' : '')); return true;
     },
+    /** A fresh save that remembers the club's name and kit and which one-off gifts were given. */
+    blank(o) {
+      const f = freshState(); f.clubName = o.clubName; Object.keys(o).forEach(k => { if (o[k] === true && f[k] === undefined) f[k] = true; }); ['kits', 'gifts', 'aw198', 'vit437'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); if (o.trade) f.trade = { g: o.trade.g, log: o.trade.log };
+      if (o.hourly) f.hourly = { ms: 0, hours: 0, wait: [], gift428: o.hourly.gift428 }; if (o.prog) f.prog = { streak: o.prog.streak || 0, best: o.prog.streak || 0, lastDay: o.prog.lastDay || '', xp: 0, claimed: {}, lvPaid: 1 }; return f;
+    },
+    begin(f, msg) { this.data = f; this.applyFormation(); this.grantStarterSquad(); this.log(msg); this.save(); this.load(); RUT.Market.init(true); this.save(); },
 
     /** A starter XI + bench of generated players so the user can play from minute one. */
     grantStarterSquad() {
@@ -335,11 +343,9 @@ window.RUT = window.RUT || {};
     rebirthInfo() { const t = (this.data.top5 && this.data.top5.uclTitles) | 0, n = this.rebirths(); return { n, titles: Math.min(this.RB_NEED, t), need: this.RB_NEED, max: n >= this.RB_MAX, ok: t >= this.RB_NEED && n < this.RB_MAX, held: Object.values(this.data.items).some(i => i.hold) }; },
     /** Everything back to zero. Kept: the club's name and kit, the one-off flags (so no welcome gift is paid twice) and the rebirths. */
     rebirth() {
-      const q = this.rebirthInfo(), o = this.data; if (!q.ok || q.held) return false; const f = freshState(); f.coins = 0; f.clubName = o.clubName;
-      Object.keys(o).forEach(k => { if (o[k] === true && f[k] === undefined) f[k] = true; }); ['kits', 'gifts', 'aw198', 'vit437'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); if (o.trade) f.trade = { g: o.trade.g, log: o.trade.log };
-      if (o.hourly) f.hourly = { ms: 0, hours: 0, wait: [], gift428: o.hourly.gift428 }; if (o.prog) f.prog = { streak: o.prog.streak || 0, best: o.prog.streak || 0, lastDay: o.prog.lastDay || '', xp: 0, claimed: {}, lvPaid: 1 };
+      const q = this.rebirthInfo(), o = this.data; if (!q.ok || q.held) return false; const f = this.blank(o); f.coins = 0;
       f.rb = { n: q.n + 1, titles: ((o.rb && o.rb.titles) || 0) + ((o.top5 && o.top5.uclTitles) | 0), at: Date.now(), x: 0, s: ((o.rb && o.rb.s) || 0) };
-      this.data = f; this.applyFormation(); this.grantStarterSquad(); this.log('REBIRTH ' + f.rb.n + ': everything 20% faster'); this.save(); this.load(); RUT.Market.init(true); this.save(); return true;
+      this.begin(f, 'REBIRTH ' + f.rb.n + ': everything 20% faster'); return true;
     },
     addCoins(n, why) { if (n > 0 && !/sold|sell|trade|refund/i.test(why || '')) n += this.rbBonus(n); this.data.coins += n; if (why) this.log(why + (n >= 0 ? ' +' : ' ') + n.toLocaleString() + 'c'); },
 

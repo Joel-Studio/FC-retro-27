@@ -2087,10 +2087,11 @@ bringClub(t); }, true);
   function soStart(fk) {
     const cards = State.matchCards(); if (cards.filter(Boolean).length < 8) { toast('You need 8 players in your squad (7 and a keeper).', 'bad'); return; }
     let r = null; const back = () => { App.view = fk ? 'freekicks' : 'penalties'; updateHeader(); render(); };
-    const m = runMatch({ home: { name: D().clubName, short: 'RFC', cards }, away: Engine.buildOpponent(App.difficulty), humans: [0], noIntro: true, noSpeed: true, shootout: fk ? 'fk' : 'pens', onEnd: res => { const sc = res.pens || [0, 0]; r = { fk, sc, won: !!res.won }; r.paid = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, sc[0]), r.won); if (r.won && r.paid > 0 && winFloor(0) > r.paid) { State.addCoins(winFloor(0) - r.paid, 'Shootout win'); r.paid = winFloor(0); State.save(); } App.soLast = r; back(); }, onQuit: () => { App.soLast = null; back(); } }); return m;
+    const m = runMatch({ home: { name: D().clubName, short: 'RFC', cards }, away: Engine.buildOpponent(App.difficulty), humans: [0], noIntro: true, noSpeed: true, shootout: fk ? 'fk' : 'pens', onEnd: res => { const sc = res.pens || [0, 0]; r = { fk, sc, won: !!res.won }; r.paid = soPay(fk, sc[0], r.won); App.soLast = r; back(); }, onQuit: () => { App.soLast = null; back(); } }); return m;
   }
   /* v426: the update log */
   const UPDATES = [
+    [496, '24 Dec 2026', ['<b>Rivals against the computer pays the normal money now.</b> A match pays the same as one in your own league, and a penalty or free-kick shootout pays the same as the normal ones (the first 3 a day, shared). Only online Rivals pays more, and only online wins count for the weekly coins.', '<b>Reset save keeps your rebirth.</b> Coins, players and progress start again, your rebirth and its boost stay. The button is in Settings.']],
     [495, '24 Dec 2026', ['<b>After a rebirth every computer team is smarter and defends much better.</b> They read your passes and step in, stay close to their man, close the man on the ball at once and stand in the way of your shots. Look before you pass, and move the ball quickly.']],
     [494, '24 Dec 2026', ['<b>After a rebirth the game is 50% harder and has more to play for.</b> Every match gives you a mission. Do it and you win a star, 5 stars win a pack. Every 5th match is a Boss match for 2 stars, and every 3rd win in a row gives a star.', '<b>All packs are weaker after a rebirth:</b> the best players and special cards come half as often. Guaranteed cards stay guaranteed.', '<b>Connections are only for Team of the Year and Team of the League cards.</b> Special Moments are only for those and for Player of the Year and Player of the League cards.']],
     [493, '24 Dec 2026', ['<b>A rebirth turns off every other money boost:</b> the 3x coins, the +90%, the +30% and the weekend boost. Only the rebirth boost stays. Goals against you, defeats and prizes shrink the same way. Clubs without a rebirth keep everything.']],
@@ -3135,16 +3136,17 @@ bringClub(t); }, true);
     const st = D(); let r = st.rivals;
     if (!r || typeof r !== 'object') r = st.rivals = { div: 0, pts: 0, week: rivWeek(), w: 0, d: 0, l: 0, champQ: false, champs: null, pending: null };
     if (r.week !== rivWeek()) {                                    // a new week: bank last week's rewards for the Claim button, then reset
-      const c = rivWeekCoins(r.div, r.w) + (r.champs && !r.champs.paid ? champCoins(r.champs.w) : 0);
+      const c = rivWeekCoins(r.div, r.ow == null ? r.w : r.ow) + (r.champs && !r.champs.paid ? champCoins(r.champs.w) : 0);
       if (c) r.pending = { coins: c + (r.pending ? r.pending.coins : 0) };
-      r.week = rivWeek(); r.w = r.d = r.l = 0; r.champQ = false; r.champs = null; State.save();
+      r.week = rivWeek(); r.w = r.d = r.l = r.ow = 0; r.champQ = false; r.champs = null; State.save();
     }
     return r;
   }
   const rivChampsOpen = () => { const r = RV(); return r.champQ && r.champs && r.champs.g < CH_GAMES; };
   /** Records one Rivals or Champions result and returns the note for the full-time pop-up. */
-  function rivRecord(kind, gf, ga) {
-    const r = RV(), win = gf > ga, draw = gf === ga; let out = '';
+  function rivRecord(kind, gf, ga, ai) {
+    const r = RV(); if (r.ow == null) r.ow = r.w; if (kind !== 'champs' && gf > ga && !ai) r.ow++;      // v496: ow = wins against real players, the only ones the weekly coins count
+    const win = gf > ga, draw = gf === ga; let out = '';
     if (kind === 'champs') {
       const c = r.champs; if (!c || c.g >= CH_GAMES) return '';
       c.g++; if (win) c.w++; else c.l++;                           // Champions: a draw counts as a loss
@@ -3160,6 +3162,13 @@ bringClub(t); }, true);
     }
     State.save(); return out;
   }
+  /** What a shootout against the computer pays: the first three of a day, the same in the Penalties and Free kicks menus and in offline Rivals (they share the three). */
+  function soPay(fk, goals, won) { let p = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, goals), won); if (won && p > 0 && winFloor(0) > p) { State.addCoins(winFloor(0) - p, 'Shootout win'); p = winFloor(0); State.save(); } return p; }
+  /** v496 (JODIO: "offline Rivals must give the same money as the league the player is in, only online gives more"): the payout of his own league. */
+  function rivOffline() {
+    let c = null; try { c = T5().cur(); } catch (e) { c = null; } if (c && !c.done) return { name: 'Top 5 Leagues', floor: true, pay: (a, b) => T5().payout(a, b) };
+    const code = (D().league && D().league.code) || 'C3', T = LG().TIERS[code[0]]; return { name: 'League ' + code, floor: false, pay: (a, b) => (a > b ? T.win : 0) + a * T.goal };
+  }
   function rivalsAI(kind, gm) {
     gm = kind === 'rivals' && RIV_GM[gm] ? String(gm) : '11';
     if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.', 'bad'); return; } }
@@ -3173,8 +3182,8 @@ bringClub(t); }, true);
     away.learn = { prior, every: 6 }; away.switchTac = true; if (kind === 'champs') { away.sharp = 1.5; away.smart = 2; }      // v434 (JODIO): the round-by-round strength is for the Champions League only
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
     runMatch({ tag: kind === 'champs' ? 'Champions' : 'Rivals' + (gm === '11' ? '' : ' · ' + RIV_GM[gm][0]), home, away, humans: [0], knockout: true, extraTime: gm === '11', noSpeed: true, pitch: gm === 'rush' ? RUSH_PITCH : 'huge', rush: gm === 'rush', shootout: gm === 'pens' || gm === 'fk' ? gm : undefined, noIntro: gm !== '11', long: kind === 'champs' ? CH_HALF : undefined, halfSeconds: 90, styles: [myTac(), RV0[1]],
-      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, noGa: kind === 'champs', coins: x => kind === 'champs' ? champPay(x.score[0], x.won ? -1 : 99) : rivCoins(...penScore(x), true) * rivK(gm) / EARN,
-        after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1) }),
+      onEnd: res => finishMatch(res, away, Object.assign({ mult: 1, q: { mode: kind }, lossFee: kind === 'champs' ? 0 : null, noGa: kind === 'champs', coins: x => champPay(x.score[0], x.won ? -1 : 99) }, kind === 'champs' ? {} : gm === 'pens' || gm === 'fk' ? { paid: soPay(gm === 'fk', (res.pens || [0, 0])[0], !!res.won), coins: () => 0, lossFee: 0, noGa: true } : (L => ({ coins: x => L.pay(...penScore(x)), noFloor: !L.floor }))(rivOffline()), {
+        after: x => (rivLearn(x), '') + (kind === 'champs' ? champFees(x.won ? 1 : 0, x.score[1]) : '') + rivRecord(kind, x.won ? 1 : 0, x.won ? 0 : x.draw ? 0 : 1, true) })),
       onQuit: () => quitMatch(kind === 'champs' ? CH_PAY.quit : null) });
   }
   VIEWS.rivals = function () {
@@ -3188,10 +3197,10 @@ bringClub(t); }, true);
       <div class="px"><h2>Division Rivals</h2><h3 class="gold">${rivDivName(r.div)}</h3>${bar(pct, '#4caf50')}
         <p class="dim" style="font-size:8px">${elite ? 'Top division: ' + r.pts + ' rank points' : r.pts + '/' + RIV_NEED + ' rank points to ' + rivDivName(r.div + 1)} · win +3, draw +1, loss -1</p>
         <p>This week: <b>${r.w}</b> W · ${r.d} D · ${r.l} L</p>
-        <p class="dim" style="font-size:8px">Weekly reward (3+ wins): ${fmt(rivWeekCoins(r.div, Math.max(3, r.w)))} coins, paid when the week ends (Monday). Each match also pays coins.</p>
+        <p class="dim" style="font-size:8px">Weekly reward (3+ online wins, you have ${r.ow == null ? r.w : r.ow}): ${fmt(rivWeekCoins(r.div, Math.max(3, r.ow == null ? r.w : r.ow)))} coins, paid when the week ends (Monday). Each match also pays coins.</p>
         <div class="row riv-gm" style="justify-content:center;gap:8px;margin:10px 0">${Object.keys(RIV_GM).map(g => `<button class="btn sm ${rivGm() === g ? 'y' : ''}" data-act="riv-gm" data-g="${g}">${RIV_GM[g][0]}</button>`).join('')}</div>
         <button class="btn y qm-btn" data-act="riv-play" data-k="rivals">⚡ PLAY RIVALS · ${RIV_GM[rivGm()][0].toUpperCase()}</button>
-        <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode; Rush pays 80% and shootouts 60% of the coins. If nobody is free after ${RIV_WAIT} s, an AI rival of your division's level plays you.</p></div>
+        <p class="dim" style="font-size:8px">You are paired with a real player who picked the same mode. Rank points are the same in every mode. <b>Online</b> pays the big Rivals money (Rush 80%, shootouts 60% of it). If nobody is free after ${RIV_WAIT} s, an AI rival plays you: that is <b>offline</b> and pays what you normally get, a match like one in ${rivOffline().name}, a shootout like the normal Penalties and Free kicks.</p></div>
       <div class="px"><h2>Champions</h2>${ch}
         <p class="dim" style="font-size:8px;line-height:1.9">The richest and riskiest games: every win pays ${fmt(CH_PAY.win * EARN)}, every goal ${fmt(CH_PAY.goal * EARN)}; every goal conceded costs ${fmt(CH_PAY.conceded)}, a defeat or draw ${fmt(CH_PAY.loss)}, quitting ${fmt(CH_PAY.quit)}. Finals rewards by wins: 7+ = +1M bonus, 11+ = +3M, 13+ = +5M, plus 200K per win. Matches are longer (150 s a half).</p></div></div>`;
   };
@@ -3341,13 +3350,14 @@ bringClub(t); }, true);
     let coins = Math.max(0, Math.round(INCOME * mult * Object.values(parts).reduce((x, y) => x + y, 0) - dnfPenalty));
     if (xo && xo.coins) coins = xo.coins(res);                                                  // League: a fixed payout per win and per goal
     coins = Math.round(coins * EARN * State.weekendK());                                                          // v103: +30% on everything earned by playing
-    if (res.won && res.human && !(xo && xo.q && xo.q.mode === 'league')) coins = winFloor(coins);
+    if (res.won && res.human && !(xo && (xo.noFloor || xo.q && xo.q.mode === 'league'))) coins = winFloor(coins);
+    if (xo && xo.paid != null) coins = xo.paid;      // v496: a shootout that is already paid
     if (st.dnf > 0) st.dnf--; // each completed match clears one DNF
     s.matches++; s.goalsFor += res.score[0]; s.goalsAgainst += res.score[1];
     if (res.won) s.wins++; else if (res.draw) s.draws++; else s.losses++;
-    State.addCoins(coins, 'Match ' + res.score.join('-') + ' vs ' + away.name);
+    if (!(xo && xo.paid != null)) State.addCoins(coins, 'Match ' + res.score.join('-') + ' vs ' + away.name);
     try { if (RUT.Progress) { const hg = App.match && App.match.hdrGoals ? App.match.hdrGoals[0] : 0; for (let k = 0; k < hg; k++) RUT.Progress.onHeader(); const pr = RUT.Progress.onMatch(res); setTimeout(() => toast('+' + pr.gain + ' XP' + (pr.lv1 > pr.lv0 ? ' · LEVEL ' + pr.lv1 + '! +' + pr.pay.toLocaleString() + ' coins' : ''), 'good'), 1200); } } catch (e) { console.warn(e); }   // v344
-    let winPay = 0; if (!res.won && !res.draw && !(xo && xo.lossFee != null)) { winPay = xo && xo.coins ? xo.coins(Object.assign({}, res, { score: [1, 0], pens: null, won: true, draw: false })) : Math.round(INCOME * mult * (parts.completion + 60 + 150 + parts.corners + parts.possession + 300)); winPay = Math.round(winPay * EARN * State.weekendK()); if (res.human && !(xo && xo.q && xo.q.mode === 'league')) winPay = winFloor(winPay); }
+    let winPay = 0; if (!res.won && !res.draw && !(xo && xo.lossFee != null)) { winPay = xo && xo.coins ? xo.coins(Object.assign({}, res, { score: [1, 0], pens: null, won: true, draw: false })) : Math.round(INCOME * mult * (parts.completion + 60 + 150 + parts.corners + parts.possession + 300)); winPay = Math.round(winPay * EARN * State.weekendK()); if (res.human && !(xo && (xo.noFloor || xo.q && xo.q.mode === 'league'))) winPay = winFloor(winPay); }
     const lossFee = !res.won && !res.draw ? chargeCoins(xo && xo.lossFee != null ? xo.lossFee : Math.round(winPay * LOSS_CUT), 'Match lost') : 0;
     let gaFee = 0; if (res.human && res.score[1] > 0 && !(xo && (xo.fees || xo.noGa))) {      // v455: every goal conceded
       const at = n => xo.coins(Object.assign({}, res, { score: [n, 0], pens: null, won: true, draw: false })), g = xo && xo.goal != null ? xo.goal : xo && xo.coins ? (at(2) - at(1)) * EARN : INCOME * mult * 60 * EARN;
@@ -4188,12 +4198,12 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'nav-close': el => { closeModal(); setView(el.dataset.v); },
     close: () => closeModal(),
     'overlay-bg': (el, e) => { if (e.target === el) closeModal(); },
-    reset: () => modal(`<h2>Reset your save?</h2><p class="dim">Coins, club and progress will be wiped.</p>
+    reset: () => modal(`<h2>Reset your save?</h2><p class="dim">Your coins, players, packs, Evolutions, leagues, trophies and level start again like a new game. This cannot be undone.</p><p class="good">${State.rebirths() ? 'You keep Rebirth ' + State.rebirths() + ' and its +' + State.rebirths() * 20 + '% boost.' : 'If you had a rebirth, it would stay.'} Your club name and kit stay too.</p>
       <div class="row"><button class="btn r" data-act="reset-confirm">Reset save</button><button class="btn" data-act="close">Keep playing</button></div>`),
     rebirth: async () => { const q = State.rebirthInfo(); if (!q.ok) return; if (q.held) { toast('Finish or cancel your open trade first.', 'bad'); return; }
       if (!(await askYes('Your coins, players, packs, Evolutions, leagues, trophies and level all go back to zero. You keep your club name and kit. ' + (q.n ? '' : 'All money boosts go off (3x coins, weekend, the rest), so matches pay much less than now, opponents get 50% harder and every pack gets weaker. ') + 'The rebirth boost is then +' + (q.n + 1) * Math.round(State.RB_STEP * 100) + '%. This cannot be undone.', 'Yes, start again', true))) return;
       if (!State.rebirth()) return; App.results = []; setView('home'); updateHeader(); rbShow(State.rebirths()); },
-    'reset-confirm': () => { closeModal(); State.reset(); App.results = []; setView('home'); toast('Fresh save created.'); },
+    'reset-confirm': () => { closeModal(); if (!State.reset()) { toast('Finish or cancel your open trade first.', 'bad'); return; } App.results = []; setView('home'); updateHeader(); toast(State.rebirths() ? 'New game started. Rebirth ' + State.rebirths() + ' kept.' : 'New game started.', 'good'); },
     player: el => openPlayer(el.dataset.item),
     price: el => openPlayer(null, el.dataset.card),
 
