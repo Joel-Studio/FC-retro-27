@@ -330,9 +330,9 @@ window.RUT = window.RUT || {};
     /** Quick-sell price (instant coins, like FUT's discard value). */
     quickSellValue(card, item) {
       if (item && item.untradeable) return 0; // FC rule: untradeables quick sell for 0
-      if (card.rating < 65) return Math.round((50 + (card.rating - 50) * 5) * 0.75);   // v298 (JODIO): sell values cut by 25%
-      if (card.rating < 75) return Math.round((150 + (card.rating - 65) * 15) * 0.75);
-      const q = Math.round(Math.min(5000, 400 + Math.pow(card.rating - 74, 2) * 25) * 0.75); return card.rating >= 88 && RUT.Market ? Math.max(q, Math.round(RUT.Market.mval(card) * 0.1)) : q;      /* v485: a better card always gives more */
+      /* v486 (JODIO): a quick sell pays 90% of his market price, right away */
+      const id = item && item.cardId || card.id, ps = RUT.Market && this.data.market ? RUT.Market.priceStats(id) : null, base = RUT.DB.get(id) || card;
+      return Math.floor((ps ? ps.current : RUT.Market ? RUT.Market.mval(base) : card.value) * 0.9);
     },
 
     squadCards() { return this.data.squad.slots.map(id => (id ? this.card(id) : null)); },

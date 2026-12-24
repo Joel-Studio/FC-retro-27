@@ -53,14 +53,15 @@ window.RUT = window.RUT || {};
   const MAX_PRICE = 20000000;                                       // v152 (JODIO): no card can cost more than 15 million
   /** v152: the market price a card tends towards. Up to 200,000 it is value x PRICE_K; above that the price climbs steeply so the dearest card (Mbappe, value about 800,000) sits at 15,000,000 and the other 92s at 4-10 million. */
   /* v485 (JODIO: "every card can be sold, the highest card has the highest value"): each overall has its own price band and a higher overall is always worth more. Inside a band the better valued player (special cards first) is dearer. */
-  const LO = { 74: 640, 75: 700, 76: 950, 77: 1300, 78: 1800, 79: 2600, 80: 3700, 81: 5400, 82: 8000, 83: 11000, 84: 15500, 85: 22500, 86: 32000, 87: 47000, 88: 72000, 89: 120000, 90: 220000, 91: 450000, 92: 900000, 93: 1500000, 94: 2500000, 95: 4000000, 96: 6000000, 97: 9500000, 98: 15000000, 99: 19000000 };
+  const LO = { 74: 640, 75: 700, 76: 950, 77: 1300, 78: 1800, 79: 2600, 80: 3700, 81: 5400, 82: 8000, 83: 11000, 84: 15500, 85: 22500, 86: 32000, 87: 47000, 88: 72000, 89: 120000, 90: 220000, 91: 450000, 92: 900000, 93: 1500000, 94: 2500000, 95: 4000000, 96: 14000000, 97: 20000000, 98: 20000000, 99: 20000000 };
   const loOf = r => (r >= 74 ? LO[Math.min(99, r)] : Math.round(200 * Math.pow(3.2, Math.max(0, r - 45) / 29)));
   let ranks = null;
   function posOf(card) {
     if (!ranks || ranks.n !== DB().all.length) { ranks = { n: DB().all.length, m: {} }; const by = {}; DB().all.forEach(c => { (by[c.rating] = by[c.rating] || []).push(c); }); Object.keys(by).forEach(r => { const a = by[r].sort((x, y) => x.value - y.value || (x.id < y.id ? -1 : 1)); a.forEach((c, i) => { ranks.m[c.id] = a.length > 1 ? i / (a.length - 1) : 0.5; }); }); }
     const v = ranks.m[card.id]; return v == null ? 0.5 : v;
   }
-  function mval(card) { const r = Math.round(card.rating || 50), a = loOf(r); return r >= 98 ? a : Math.round(a + (Math.max(a, loOf(r + 1) * (r < 75 ? 0.975 : 0.84)) - a) * posOf(card)); }
+  function mval(card) { const r = Math.round(card.rating || 50), a = loOf(r); return r >= 96 ? a :      /* v486 (JODIO): every 97 is 20 million, every 96 is 14 million */
+     Math.round(a + (Math.max(a, loOf(r + 1) * (r < 75 ? 0.975 : 0.84)) - a) * posOf(card)); }
   const PRICE_K = 1.2;                                              // v85: every player costs 20% more on the market
   function tax(price) {
     const net = Math.floor((price - Math.floor(price * TAX_RATE)) * 0.75);   // v298 (JODIO): what you receive for a sale is cut by another 25%
@@ -86,7 +87,7 @@ window.RUT = window.RUT || {};
     const kappa = 0.06;
     const drift = kappa * Math.log(mval(card) / p);
     const v = mval(card);      /* v485: the live price moves up to 7% round the value, so it never passes a card with a higher overall */
-    const w = card.rating < 75 ? 0.01 : 0.07; return Math.max(v * (1 - w), Math.min(v * (1 + w), p * Math.exp(sigma * gauss() + drift + event)));
+    const w = card.rating >= 96 ? 0 : card.rating < 76 ? 0.01 : 0.07; return Math.max(v * (1 - w), Math.min(v * (1 + w), p * Math.exp(sigma * gauss() + drift + event)));
   }
   const rangeCache = {};
   function range(card) { return rangeCache[card.id] || (rangeCache[card.id] = priceRange(card)); }
@@ -104,7 +105,7 @@ window.RUT = window.RUT || {};
     const m = M();
     const price = m.history[card.id][m.history[card.id].length - 1];
     const buyNow = roundPrice(price * (0.96 + rand() * 0.3));
-    const startPrice = roundPrice(buyNow * (0.55 + rand() * 0.3));
+    const startPrice = Math.min(roundPrice(buyNow * 0.98), Math.max(roundPrice(price * 0.92), roundPrice(buyNow * (0.55 + rand() * 0.3))));      /* v486: never under what a quick sell pays */
     return {
       id: 'L' + (m.nextListingId++), cardId: card.id, itemId: null, seller: 'AI',
       startPrice, buyNow, currentBid: 0, bidder: null,
@@ -139,7 +140,7 @@ window.RUT = window.RUT || {};
   function init(force) {
     const st = S();
     if (!st.market || force) {
-      st.market = { tick: 0, lastTs: Date.now(), history: {}, listings: [], nextListingId: 1, events: [], k120: true, clx13: true, k152: true, k157: true, k485: true };
+      st.market = { tick: 0, lastTs: Date.now(), history: {}, listings: [], nextListingId: 1, events: [], k120: true, clx13: true, k152: true, k157: true, k486: true };
       tradeableCards().forEach(c => { st.market.history[c.id] = seedHistory(c); });
       restockAi();
     } else {
@@ -173,8 +174,8 @@ window.RUT = window.RUT || {};
         Object.keys(st.market.history).forEach(id => { st.market.history[id] = st.market.history[id].map(v => Math.round(v * PRICE_K)); });
         st.market.listings.forEach(l => { if (l.seller === 'AI' && l.status === 'active') { l.startPrice = roundPrice(l.startPrice * PRICE_K); l.buyNow = roundPrice(l.buyNow * PRICE_K); if (l.bidder !== 'you') l.currentBid = l.currentBid ? roundPrice(l.currentBid * PRICE_K) : 0; } });
       }
-      if (!st.market.k485) {                                          // one-off (v485): new prices for every card
-        st.market.k485 = true; tradeableCards().forEach(c => { st.market.history[c.id] = seedHistory(c); });
+      if (!st.market.k486) {                                          // one-off (v486): new prices for every card
+        st.market.k486 = true; st.market.listings.forEach(l => { const c = DB().get(l.cardId); if (l.seller === 'you' && l.status === 'active' && c && c.rating >= 96 && l.buyNow < mval(c)) { l.buyNow = mval(c); l.startPrice = Math.max(l.startPrice, roundPrice(mval(c) * 0.9)); if (l.currentBid < l.startPrice) { l.currentBid = 0; l.bidder = null; } } }); tradeableCards().forEach(c => { st.market.history[c.id] = seedHistory(c); });
         st.market.listings = st.market.listings.filter(l => l.seller !== 'AI' || l.bidder === 'you'); restockAi();
       }
       // offline catch-up (capped so a week away doesn't freeze the browser)

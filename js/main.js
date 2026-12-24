@@ -551,7 +551,7 @@ bringClub(t); }, true);
   };
 
   /* v128: sell up to 30 unassigned players at 50% of their market price for a 200,000 fee (does not use the daily sell limit) */
-  const MQ_MAX = 30, MQ_FEE = 120000, MQ_PCT = 0.4875;   // v143 (JODIO): the market quick sell pays 65% with a 120,000 fee (was 50% / 200,000)
+  const MQ_MAX = 30, MQ_FEE = 120000, MQ_PCT = 0.9;   // v143 (JODIO): the market quick sell pays 65% with a 120,000 fee (was 50% / 200,000)
   function mqValue(id) {
     const c = State.card(id), ps = Market.priceStats(D().items[id].cardId);
     return Math.round((ps ? ps.current : c.value) * MQ_PCT);
@@ -596,7 +596,7 @@ bringClub(t); }, true);
     return `<div class="px"><div class="row between"><h2>Unassigned (${st.unassigned.length})</h2>
       <div class="row"><button class="btn g" data-act="unassigned-all-club">Send all to Club</button>
       <button class="btn r" data-act="unassigned-qs-bronze">Quick sell all < 65</button>
-      <button class="btn y" data-act="mq-open">Market quick sell (49%)</button>
+      <button class="btn y" data-act="mq-open">Market quick sell (90%)</button>
       <button class="btn p" data-act="stor-open">To SBC Storage</button>
       <button class="btn r" data-act="bs-open">Bulk sell (19%)</button></div></div>
       <p class="dim" style="font-size:8px">Click a card to store it, quick sell it, or list it on the Transfer Market.</p>
@@ -2043,6 +2043,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [486, '24 Dec 2026', ['<b>Every 97 is worth 20,000,000 and every 96 is worth 14,000,000.</b>', '<b>Quick sell pays 90% of the market price at once:</b> a 97 gives 18,000,000 right away.']],
     [485, '24 Dec 2026', ['<b>Every card can now be sold and traded,</b> also the ones you already own. Only Ballon d\'Or cards stay locked.', '<b>A higher overall is always worth more.</b> New market prices for every card: a 97 is the most expensive.', 'Special cards sell for their own price, no longer for the price of the normal card.']],
     [484, '24 Dec 2026', ['<b>Three times more coins</b> for matches, leagues, cups, quests and rewards.', '<b>A defeat now costs 50% of a win,</b> it was 75%. Goals against you cost less as well.', '<b>Fully assisted shooting looks for the free corner:</b> 9 shots in 10 fly away from the keeper and on target.']],
     [483, '24 Dec 2026', ['<b>Strikers, wingers and attacking midfielders stay up front.</b> They never come back to defend.', '<b>Defenders stay back.</b> They start in their own place at the kick-off and no longer run up to the halfway line.', 'Midfielders go up and down.']],
