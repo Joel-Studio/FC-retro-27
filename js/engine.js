@@ -1291,7 +1291,7 @@ window.RUT = window.RUT || {};
     if (type !== 'header' && !this.penaltyKick && !(this.sp && this.sp.taker === p) && ((b.owner === p && b.airZ > 1.2 && this.t - b.airT < 0.5) || (b.owner !== p && b.z > 0.9 && b.last && b.last !== p && b.last.team === p.team && !b.shot))) type = 'header';   // v339 (JODIO): a finish off a cross or long ball is a header (Precision Header+ or not), never a low driven shot
     if (type === 'header' && !this.penaltyKick && !this.inBox(p, 1 - p.team)) type = (b.owner !== p && b.z > 0.3) ? 'volley' : 'normal';   // v372 (JODIO): a header at goal only works inside the opponent's box; outside it is an ordinary strike
     let greenPS = false;   // v325 (JODIO): a human's Power Shot / Finesse Shot only fire when the bar is released in the green zone, and then the ball rises higher
-    if (bar != null && (type === 'power' || type === 'finesse')) { const zz = this.shotZone(p); if (bar >= zz.lo && bar <= zz.hi) greenPS = true; else if (bar < zz.lo) { type = 'low'; if (!this.headless) this.fx({ type: 'text', x: p.x, y: p.y - 3, text: 'LOW DRIVEN', color: '#ffd040', life: 0.9 }); } else type = 'normal'; }   // v329: below green = a low driven shot with a pop-up
+    if (bar != null && this.hx >= 33) { greenPS = type === 'power' || type === 'finesse'; } else if (bar != null && (type === 'power' || type === 'finesse')) { const zz = this.shotZone(p); if (bar >= zz.lo && bar <= zz.hi) greenPS = true; else if (bar < zz.lo) { type = 'low'; if (!this.headless) this.fx({ type: 'text', x: p.x, y: p.y - 3, text: 'LOW DRIVEN', color: '#ffd040', life: 0.9 }); } else type = 'normal'; }   // v329: below green = a low driven shot with a pop-up
     const h19 = this.hx >= 19, open19 = h19 && !this.penaltyKick && !(this.sp && this.sp.taker === p), inB = this.inBox(p, 1 - p.team);
     let calm = false; if (open19 && type === 'power' && inB) { type = 'normal'; calm = true; greenPS = false; }      // v447 (JODIO): a Power Shot is for outside the box, on every pitch; inside it he simply finishes well
     const AS = ASSIST[opt.assist || this.assist];
@@ -1376,7 +1376,8 @@ window.RUT = window.RUT || {};
       err *= 1 - 0.4 * clamp((nrm(s.headingAccuracy || 55) - 0.6) / 0.4, 0, 1);   // good heading accuracy: a true header
     }
     let skied = 0, timeCut = 1;
-    if (bar != null) {
+    if (bar != null && this.hx >= 33) err *= 0.6; /* v474 (JODIO): no green zone any more: the bar is only how hard he hits it */
+    else if (bar != null) {
       // human power bar: green zone = clean strike; over-hit balloons it and sprays wide, under-hit is weak but tidy. Assists pull an
       // over- or under-charged bar back toward the sweet spot.
       const z = this.shotZone(p), mid = (z.lo + z.hi) / 2;
@@ -2380,7 +2381,7 @@ window.RUT = window.RUT || {};
         if (k.t >= k.T) {
           c.strike = null; c.grace = 0.18;
           const AS = ASSIST[this.assist], dd = k.press == null ? null : k.T - k.press;
-          const timing = dd == null ? { kind: 'none' } : dd <= AS.win ? { kind: 'green' } : { kind: 'early', d: dd };
+          const timing = this.hx >= 33 ? undefined : dd == null ? { kind: 'none' } : dd <= AS.win ? { kind: 'green' } : { kind: 'early', d: dd };
           this.shoot(p, k.aim, k.pw, k.bar, this.assist === 'full' && this.hx >= 21 ? { type: k.type, ty: k.ty } : { type: k.type, timing, ty: k.ty });
         }
         return;
@@ -5551,7 +5552,7 @@ void main(){
     const col = { shoot: '#ff4040', pass: '#40c8ff', through: '#c070ff', lob: '#ffd040' }[c.hold];
     ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, W + 2, H + 2);
     ctx.fillStyle = '#2a2a3a'; ctx.fillRect(x, y, W, H);
-    if (c.hold === 'shoot') { const z = this.shotZone(p); ctx.fillStyle = 'rgba(80,255,80,0.55)'; ctx.fillRect(x + Math.round(z.lo * W), y, Math.max(1, Math.round((z.hi - z.lo) * W)), H); }
+    if (c.hold === 'shoot' && this.hx < 33) { const z = this.shotZone(p); ctx.fillStyle = 'rgba(80,255,80,0.55)'; ctx.fillRect(x + Math.round(z.lo * W), y, Math.max(1, Math.round((z.hi - z.lo) * W)), H); }
     ctx.fillStyle = col; ctx.fillRect(x, y + 1, Math.round(W * c.charge), H - 2);
     const ideal = this.barIdeal(p, c);
     if (ideal != null) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + Math.round(ideal * W), y - 1, 1, H + 2); }
@@ -5936,7 +5937,7 @@ void main(){
       if (this.ctls[0] && this.ctls[1]) this.pixelText(ctx, this.net ? (cc.idx === this.net.me ? 'YOU' : 'OPP') : cc.idx ? 'P2' : 'P1', ax, ay - 9, mc, 'center', 1, 6);
       if (p.cool.sigcd > 0 && this.ball.owner === p) { const w = 14, f = Math.max(0, Math.min(1, 1 - p.cool.sigcd / 3)); ctx.fillStyle = '#000'; ctx.fillRect(ax - 8, Math.round(s.y + 17), w + 2, 3); ctx.fillStyle = '#ff9a2e'; ctx.fillRect(ax - 7, Math.round(s.y + 18), Math.round(w * f), 1); }
       if (cc.hold && !(this.penaltyKick || this.sp && this.sp.taker === p && this.spCamera())) this.drawPowerBar(ctx, p, cc, ax, Math.round(s.y + (cc.hold === 'shoot' ? 12 : 4)));
-      else if (cc.strike && cc.strike.p !== 0) this.drawStrikeBar(ctx, p, cc, ax, Math.round(s.y + 4));
+      else if (cc.strike && cc.strike.p !== 0 && this.hx < 33) this.drawStrikeBar(ctx, p, cc, ax, Math.round(s.y + 4));
     }
   };
 
@@ -7160,13 +7161,13 @@ void main(){
   /* v470 (JODIO: "just two buttons"): a combination is a cycle of presses of PASS (left click, 0) and SHOOT (right click, 1). true = the press was used up.
      A first press that does not fit is an ordinary pass or shot, so an offer never gets in your way. Without the ball the first press also does its normal job (tackle, slide). */
   P.two = function (c, k) {
-    const ti = c.team; if (this.lkC && this.lkC[ti]) { this.lkKey(ti, k); return true; } const S = this.smR && this.smR[ti], o = this.smO && this.smO[ti]; if (S && S.tm && S.tm.p == null) return k === 0;
+    const ti = c.team; if (this.lkC && this.lkC[ti]) { this.lkKey(ti, k); return true; } const S = this.smR && this.smR[ti], o = this.smO && this.smO[ti]; if (S && S.tm && S.tm.p == null) return k === 0; if (S && S.auto && this.t - S.t0 < 0.7) return true;
     if (!o || !o.seq || o.i >= o.seq.length || !this.smLive(o)) return false; const on = o.m.on === 'o' || o.m.on === 'g';
     if (o.seq[o.i] !== k) { this.smO[ti] = null; o.p._smN = this.t + 3; if (o.i && on) { if (!this.headless) this._smHit = { t0: this.t, bad: 1, u: 1 }; return true; } return false; }
     o.i++; o.hit = this.t; if (o.i < o.seq.length) { o.k0 = k; return on; }
     if (on) this.smRing(o, ti); else { this.smGo(o.p, o.m); if (this.smR[ti]) this.smR[ti].ok = true; } return true;
   };
-  P.smRing = function (o, ti) { const cut = !!SM_CUT[o.m.k]; this.smGo(o.p, o.m, { t0: this.t, T: cut ? 1.02 : 0.8, a: cut ? 0.66 : 0.5, b: cut ? 0.86 : 0.76, wait: cut ? 0 : 1 }); };
+  P.smRing = function (o, ti) { if (this.hx >= 33) { this.smGo(o.p, o.m, { auto: 1 }); return; } const cut = !!SM_CUT[o.m.k]; this.smGo(o.p, o.m, { t0: this.t, T: cut ? 1.02 : 0.8, a: cut ? 0.66 : 0.5, b: cut ? 0.86 : 0.76, wait: cut ? 0 : 1 }); };
   /** The combination on this screen that still waits for a press: { seq, i } or null. */
   P.combo2 = function () { if (this.hx < 30) return null; const c = this.ctls[this.net ? this.net.me : Math.max(0, this.human || 0)], C = this.lkMine(c), o = C ? null : this.smMine(c); return C || (o && o.seq && o.i < o.seq.length ? o : null); };
   /** One button of a combination on the screen: a mouse with the right half lit, the phone button's name, the pad's letter, or your own key when the mouse is off. */
@@ -7193,7 +7194,7 @@ void main(){
   P.cineSlow = function (dt) {
     if (this.net || this.rec && this.rec.mode === 'play') return 1; let k = 1; const n = this._cn || (this._cn = [0, 0]);
     for (let i = 0; i < 2; i++) { if (!this.ctls[i]) continue; const o = this.smO && this.smO[i], S = this.smR && this.smR[i], C = this.lkC && this.lkC[i], L = this.lkS && this.lkS[i], ring = S && S.tm && S.tm.p == null;
-      if (S && S.tm || L && L.fast != null) { const id = S && S.tm ? S : L; if (this._cnI !== id && !ring) { this._cnI = id; n[i] = 1.8; } } if (o && o.seq || C) k = Math.min(k, this.hx >= 32 ? 0.28 : 0.4); else if (ring) k = Math.min(k, 0.5); else if (n[i] > 0 && this.phase === 'play') { n[i] -= dt; k = Math.min(k, 0.45); } }
+      if (S && (S.tm || S.auto) || L && L.fast != null) { const id = S && (S.tm || S.auto) ? S : L; if (this._cnI !== id && !ring) { this._cnI = id; n[i] = 1.8; } } if (o && o.seq || C) k = Math.min(k, this.hx >= 32 ? 0.28 : 0.4); else if (ring) k = Math.min(k, 0.5); else if (n[i] > 0 && this.phase === 'play') { n[i] -= dt; k = Math.min(k, 0.45); } }
     this._ck = (this._ck == null ? 1 : this._ck) + (k - (this._ck == null ? 1 : this._ck)) * (1 - Math.exp(-dt / 0.09)); return this._ck;
   };
   P.smSlow = function () { if (this.hx < 29 || this.net || this.rec && this.rec.mode === 'play') return false; for (let i = 0; i < 2; i++) { const o = this.smO && this.smO[i], S = this.smR && this.smR[i]; if (this.ctls[i] && (o && o.seq && (this.hx >= 30 ? o.i > 0 : o.acc || o.i > 1) || S && S.tm && S.tm.p == null)) return true; } return false; };
@@ -7202,7 +7203,7 @@ void main(){
   P.smEnd = function (ti) { const S = this.smR[ti]; if (!S) return; this.smR[ti] = null; const p = S.p; if (S.pf) p.pf = S.pf; p._smS = this.hx >= 31 && S.ok && S.m.on === 'o' && this.ball.owner === p ? this.t + 0.8 : 0; if (p._smGo && p._smGo.sm) p._smGo = null; };
   /** It happens. */
   P.smGo = function (p, m, tm) {
-    const ti = p.team, b = this.ball, c = this.ctlOf(p); this.smO[ti] = null; if (this.smR[ti]) this.smEnd(ti); const S = this.smR[ti] = { p, m, k: m.k, t0: this.t, ts: this.t, step: 0, ok: this.rng() < (p.card.promo === 'potl' ? 0.92 : 0.95), n: 0, tm: tm || null };
+    const ti = p.team, b = this.ball, c = this.ctlOf(p); this.smO[ti] = null; if (this.smR[ti]) this.smEnd(ti); const S = this.smR[ti] = { p, m, k: m.k, t0: this.t, ts: this.t, step: 0, ok: this.rng() < (p.card.promo === 'potl' ? 0.92 : 0.95), n: 0, tm: tm && !tm.auto ? tm : null }; if (tm && tm.auto) { S.auto = 1; S.ok = this.rng() < 0.9; if (SM_DRIB[m.k]) S.arm = this.t; }
     if (c) { c.hold = c.queued = null; c.charge = 0; c.strike = null; } if (m.ps && p.pf) { S.pf = p.pf; p.pf = Object.assign({}, p.pf, { [m.ps]: 2.85 }); }
     if (!this.headless) { const T = p.card.promo === 'potl' ? { a: ((p.card.potl || {}).col || ['#c9f4ff'])[0], b: '#0b0b14' } : { a: '#3fa0ff', b: '#071a4a' }; this._smFx = { t0: this.t, name: m.n, who: p.name || p.card.name, ps: m.ps, p, T }; this.fx({ type: 'ring', x: p.x, y: p.y, life: 0.7, color: T.a }); if (m.ps) this.psIcon(p, m.ps, 1.8); this.say(String(p.name || p.card.name).toUpperCase() + ': ' + m.n.toUpperCase()); }
     this.smStats = this.smStats || {}; this.smStats[m.k] = (this.smStats[m.k] || 0) + 1; this.smStep(ti, S);
