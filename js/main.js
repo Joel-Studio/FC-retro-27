@@ -317,7 +317,7 @@ bringClub(t); }, true);
       const showcase = futureStars.map(card => cardHTML(card, { mini: true, attrs: `data-act="price" data-card="${card.id}"` })).join('');
       const link = (view, title, subtitle) => `<button data-act="nav" data-v="${view}"><b>${title}</b><small>${subtitle}</small><span aria-hidden="true">↗</span></button>`;
       return `<section class="fc-home"><header><small>YOUR CLUB</small><h1>${esc(st.clubName)}</h1></header>
-        <div class="fc-home-stats" aria-label="Club summary"><div><small>Rating</small><b>${rating}</b></div><div><small>Chemistry</small><b>${chem}/21</b></div><div><small>Record</small><b>${s.wins}W · ${s.draws}D · ${s.losses}L</b></div></div>
+        <div class="fc-home-stats" aria-label="Club summary"><div><small>Rating</small><b>${rating}</b></div><div><small>Chemistry</small><b>${chem}/24</b></div><div><small>Record</small><b>${s.wins}W · ${s.draws}D · ${s.losses}L</b></div></div>
         <section class="fc-home-stars" aria-label="Future Stars"><h2>Future Stars</h2><div class="fc-home-starstrip">${showcase || '<p>Future Stars cards are coming soon.</p>'}</div></section>
         <div class="fc-home-actions">${link('playhub', 'Play', 'Choose your match')}${link('clubhub', 'Club', 'Squad & development')}</div>
         <p class="fc-home-status">${st.unassigned.length ? st.unassigned.length + ' items waiting in Club → Unassigned' : 'Your club is ready. Pick a mode and play.'}</p></section>`;
@@ -340,7 +340,7 @@ bringClub(t); }, true);
     <div class="grid cols-3">
       <div class="px"><h2>${esc(st.clubName)}</h2>
         <div class="row between"><span class="dim">Squad Rating</span><span class="gold" style="font-size:18px">${rating}</span></div>
-        <div class="row between"><span class="dim">Chemistry</span><span class="good" style="font-size:18px">${chem}/21</span></div>
+        <div class="row between"><span class="dim">Chemistry</span><span class="good" style="font-size:18px">${chem}/24</span></div>
         <div class="row between"><span class="dim">Record</span><span>${s.wins}W ${s.draws}D ${s.losses}L</span></div>
         <div class="row between"><span class="dim">Goals</span><span>${s.goalsFor} : ${s.goalsAgainst}</span></div>
         <div class="row mt"><button class="btn y" data-act="nav" data-v="play">▶ Play Match</button><button class="btn" data-act="nav" data-v="squad">Squad</button></div>
@@ -435,7 +435,7 @@ bringClub(t); }, true);
         ${opt('halfSeconds', App.halfSeconds, [45, 90, 150, 240].map(n => [n, n + 's per half']))}
         <label>Opponent's tactic</label><select id="set-opp">${styleOptions(App.oppStyle, true)}</select>
         <label><input type="checkbox" id="set-ko" ${App.knockout ? 'checked' : ''}> Knockout tie (draw → penalty shootout, ABAB + sudden death)</label>
-        <p class="dim" style="font-size:11px">Matches are 7v7 on a 112 x 80 m pitch.</p></div>
+        <p class="dim" style="font-size:11px">Matches are 7v7: seven outfield players and a keeper on each side.</p></div>
       <div class="px"><h3>Shooting & assists</h3>
         <label>Shot assist</label>
         ${opt('assist', SET.assist, [['full', 'Fully assisted', 'one press, aim and power corrected'], ['semi', 'Semi-assisted', 'some help with aim and power'], ['manual', 'Fully manual', 'you aim every shot yourself']])}
@@ -472,7 +472,7 @@ bringClub(t); }, true);
       ${sec('Fouls & cards', ['Slides from behind, reckless slides and careless tackles can be fouls', 'Advantage: play on for 2.5s while the fouled team keeps the ball, otherwise it comes back for a free kick', 'Yellow: reckless or from-behind tackles, persistent fouling (3 fouls), stopping a fast break', 'Red: second yellow, DOGSO outside the box, violent conduct', 'DOGSO in the box: penalty plus yellow when playing the ball'])}
       ${sec('Restarts', ['Direct free kick for physical fouls, with the wall 9.15m back', 'Indirect free kick (goalkeeper holding over 6s, offside): a goal straight from it does not count', 'Penalty: keeper stays on the line until the kick', 'Goal kicks, corners, throw-ins'])}
       ${sec('Stamina & PlayStyles+', ['Below 30% stamina, Acceleration, Sprint Speed and Agility drop proportionally', 'Rapid+: 2 s speed burst when sprinting with the ball (5 s cooldown)', 'Quick Step+: 3 s sharper acceleration when sprinting without the ball (5 s cooldown)', 'Finesse Shot+: +40% curve, faster finesse shots', 'Anticipate+: +35% tackle success, half the foul chance', 'Trivela+: outside-of-the-boot curve under pressure (purple arc)'])}
-      ${sec('Ultimate Team', ['Chemistry (7 players): club 2/3/4, league 2/4/5, nation 2/3/5 → 1/2/3 pts, max 21. SBC squads have 11: club 2/4/7, league 3/5/8, nation 2/5/8, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Untradeables quick sell for 0. You can own and play the same player more than once, even twice in one squad', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
+      ${sec('Ultimate Team', ['Chemistry (8 players): club 2/3/4, league 2/4/5, nation 2/3/5 → 1/2/3 pts, max 24. SBC squads have 11: club 2/4/7, league 3/5/8, nation 2/5/8, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Untradeables quick sell for 0. You can own and play the same player more than once, even twice in one squad', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
     </div>`;
   };
 
@@ -641,6 +641,7 @@ bringClub(t); }, true);
 
   /* v99: the cards on the squad pitches are laid out in rows (slot numbers per row, GK first) and fitted so that none overlap: fitPitch() sizes the cards and spaces the rows evenly. */
   const FORM_ROWS = {
+    '331': [[0], [1, 2, 3], [4, 5, 6], [7]], '313': [[0], [1, 2, 3], [4], [5, 6, 7]], '322': [[0], [1, 2, 3], [4, 5], [6, 7]], '232': [[0], [1, 2], [3, 4, 5], [6, 7]], '241': [[0], [1, 2], [3, 4, 5, 6], [7]], '3121': [[0], [1, 2, 3], [4], [5, 6], [7]], '412': [[0], [1, 2, 3, 4], [5], [6, 7]],
     '231': [[0], [1, 2], [3, 4, 5], [6]], '321': [[0], [1, 2, 3], [4, 5], [6]], '222': [[0], [1, 2], [3, 4], [5, 6]], '213': [[0], [1, 2], [3], [4, 5, 6]], '312': [[0], [1, 2, 3], [4], [5, 6]], '132': [[0], [1], [2, 3, 4], [5, 6]], '2121': [[0], [1, 2], [3], [4, 5], [6]],
     '433': [[0], [1, 2, 3, 4], [5], [6, 7], [8, 9, 10]], '442': [[0], [1, 2, 3, 4], [5, 6, 7, 8], [9, 10]], '4231': [[0], [1, 2, 3, 4], [5, 6], [7, 8, 9], [10]],
     '451': [[0], [1, 2, 3, 4], [5, 6, 7, 8, 9], [10]], '352': [[0], [1, 2, 3], [4, 5, 6, 7, 8], [9, 10]], '343': [[0], [1, 2, 3], [4, 5, 6, 7], [8, 9, 10]],
@@ -648,7 +649,7 @@ bringClub(t); }, true);
     '4121': [[0], [1, 2, 3, 4], [5], [6, 7], [8], [9, 10]], '3241': [[0], [1, 2, 3], [4, 5], [6, 7, 8, 9], [10]], '4222': [[0], [1, 2, 3, 4], [5, 6], [7, 8], [9, 10]], '4321': [[0], [1, 2, 3, 4], [5, 6, 7], [8, 9], [10]],
   };
   function rowAttrs(key) {
-    const rows = FORM_ROWS[key || '433'] || FORM_ROWS['433'], pts = (Engine.FORMATIONS[key || '433'] || Engine.FORMATIONS['231']).pts, out = [];
+    const rows = FORM_ROWS[key || '433'] || FORM_ROWS['433'], pts = (Engine.FORMATIONS[key || '433'] || Engine.FORMATIONS['331']).pts, out = [];
     rows.forEach((r, ri) => { const s = r.slice().sort((a, b) => pts[a][1] - pts[b][1]); s.forEach((slot, ci) => { out[slot] = `data-fr="${ri}" data-fc="${ci}" data-fn="${s.length}"`; }); });
     return out;
   }
@@ -715,7 +716,7 @@ bringClub(t); }, true);
     const stars = Math.max(1, Math.min(5, Math.round((rating - 60) / 7)));
     return `<div class="fut">
       <div class="fut-top"><div class="fut-badge">FC</div><div class="fut-club"><b>${esc(D().clubName || 'My Club')}</b><span class="fut-stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span> <span class="dim">Rating</span> <b class="gold">${rating}</b></div>
-        <div class="fut-chem"><span class="dim">Total Chemistry</span> <b class="good">${chem.total}/21</b></div>
+        <div class="fut-chem"><span class="dim">Total Chemistry</span> <b class="good">${chem.total}/24</b></div>
         <div class="row" style="margin-left:auto"><label class="dim" for="sq-form" style="font-size:11px">Formation</label> <select id="sq-form">${Engine.F7.map(k => `<option value="${k}" ${fk === k ? 'selected' : ''}>${esc(State.FORMS[k].name)}</option>`).join('')}</select>
           <button class="btn y sm" data-act="squad-auto">Auto-build best 7</button><button class="btn sm" data-act="squad-clear">Clear</button></div></div>
       <div class="fut-main"><div class="fut-stage">${pitchHTML(slots, 'squad-slot')}<div class="fut-form">${esc(State.FORMS[fk].name)}</div></div>
@@ -814,7 +815,7 @@ bringClub(t); }, true);
     const key = spec + '#' + cards.map(c => c && c.id).join(',');
     if (TB.cache[key]) return TB.cache[key];
     const opp = Engine.buildOpponent('pro', 101), SZ = Engine.PITCH7;
-    const m = new Engine.Match({ home: { name: 'You', short: 'YOU', cards }, away: opp, humans: [], halfSeconds: 120, seed: 21, pitch: SZ, n7: true, styles: [spec, '2-2-2|'] });
+    const m = new Engine.Match({ home: { name: 'You', short: 'YOU', cards }, away: opp, humans: [], halfSeconds: 120, seed: 21, pitch: SZ, n7: true, n8: true, styles: [spec, '2-2-2|'] });
     m.headless = true;
     const dir = m.teams[0].dir, W = SZ[0], H = SZ[1], mkA = () => ({ n: 0, x: new Array(22).fill(0), y: new Array(22).fill(0) }), acc = { with: mkA(), without: mkA() };
     let next = 0;
@@ -855,13 +856,13 @@ bringClub(t); }, true);
       [[10, 1], [W - 10, -1]].forEach(([x, s]) => { c.strokeRect(s > 0 ? x : x - 96, H / 2 - 110, 96, 220); c.strokeRect(s > 0 ? x : x - 36, H / 2 - 50, 36, 100); });
       const px = p => 10 + p.x * (W - 20), py = p => 10 + p.y * (H - 20);
       // the other team (mirrored so it faces left)
-      for (let i = 7; i < 14; i++) { const p = P[ph][i]; c.fillStyle = 'rgba(224,60,60,.85)'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(px(p), py(p), 8, 0, 7); c.fill(); c.stroke(); }
-      for (let i = 0; i < 7; i++) {
+      for (let i = P[ph].length / 2; i < P[ph].length; i++) { const p = P[ph][i]; c.fillStyle = 'rgba(224,60,60,.85)'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(px(p), py(p), 8, 0, 7); c.fill(); c.stroke(); }
+      for (let i = 0; i < P[ph].length / 2; i++) {
         const a = P[oth][i], b = P[ph][i];
         c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(px(a), py(a)); c.lineTo(px(b), py(b)); c.stroke(); c.setLineDash([]);
         c.fillStyle = 'rgba(80,140,255,.25)'; c.beginPath(); c.arc(px(a), py(a), 7, 0, 7); c.fill();
       }
-      for (let i = 0; i < 7; i++) { const p = P[ph][i]; c.fillStyle = '#2f7bff'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(px(p), py(p), 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(P.names[i], px(p), py(p)); }
+      for (let i = 0; i < P[ph].length / 2; i++) { const p = P[ph][i]; c.fillStyle = '#2f7bff'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(px(p), py(p), 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(P.names[i], px(p), py(p)); }
       const s = P.stats, st = document.getElementById('tb-stats');
       if (st) st.innerHTML = `Possession <b class="gold">${P.possession}%</b> · back line <b class="gold">${Math.round(100 * (ph === 'with' ? s.lineWith : s.line))}%</b> up the pitch · team width <b class="gold">${Math.round(100 * s.wide)}%</b> of the pitch · team length <b class="gold">${Math.round(100 * s.deep)}%</b>`;
     }, 20);
@@ -1388,7 +1389,7 @@ bringClub(t); }, true);
         <button class="btn g" data-act="nav" data-v="casual">Set up a casual match</button></div>
       <div class="mt cas-promo"><h3>Testing Ground · 1 player</h3><p class="dim" style="font-size:8px">A huge empty pitch for you alone, or a full CPU team to play against (Opponent AI). Pick any player, then add cones, pressing defenders, attackers, a keeper or team-mates, and feed crosses to test everything. Live speed and strike read-out. No clock, fouls or rewards.</p>
         <button class="btn c" data-act="train">Open the testing ground</button></div>
-      ${ready ? '' : '<p class="bad">Your team needs 7 players. Go to Squad → Auto-build.</p>'}
+      ${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.</p>'}
       <p class="dim" style="font-size:8px">Rewards: coins scale with opponent difficulty, result and goals. Evolving players progress only if they start.</p>
       </div>
       <div class="px"><h2>Controls</h2>
@@ -1440,7 +1441,7 @@ bringClub(t); }, true);
      so the picture matches how he really moves. In possession and out of possession are separate maps. */
   const ZC = 6, ZR = 8;
   function fcZones(i, key) {
-    const pts = (Engine.FORMATIONS[State.formationKey()] || Engine.FORMATIONS['231']).pts, p = pts[i], c = State.squadCards()[i], pos = State.FORMATION[i];
+    const pts = (Engine.FORMATIONS[State.formationKey()] || Engine.FORMATIONS['331']).pts, p = pts[i], c = State.squadCards()[i], pos = State.FORMATION[i];
     if (!p) return null;
     const tg = c ? RUT.effectiveTags(c, pos, key || State.slotRole(i)) : new Set(), h = t => tg.has(t), foc = String(key || State.slotRole(i) || '').split(':')[1] || 'b';
     const X = p[1] / 68 * 100, Y = Math.min(100, p[0] / 64 * 100), side = X < 40 ? -1 : X > 60 ? 1 : 0, gk = pos === 'GK';
@@ -1450,7 +1451,7 @@ bringClub(t); }, true);
   const zoneCells = (g, mini) => g.map(v => { const l = v < 0.14 ? 0 : v < 0.35 ? 1 : v < 0.6 ? 2 : v < 0.82 ? 3 : 4; return `<i class="z${l}"></i>`; }).join('');
   const zoneGrid = (g, label, mini) => `<div class="fcz ${mini ? 'mini' : ''}"><div class="fcz-grid">${zoneCells(g)}</div>${label ? `<small>${label}</small>` : ''}</div>`;
   function fcPitchHTML() {
-    const key = State.formationKey(), pts = (Engine.FORMATIONS[key] || Engine.FORMATIONS['231']).pts, cards = State.squadCards(), sp = fcSpots(pts);
+    const key = State.formationKey(), pts = (Engine.FORMATIONS[key] || Engine.FORMATIONS['331']).pts, cards = State.squadCards(), sp = fcSpots(pts);
     // v214 (JODIO's FC 27 screenshot): dark player tiles on the pitch: surname, role with ++/+, focus, position, and a rating dot
     return `<div class="fc-pitch fc27-pitch"><div class="fc27-lines"><i class="m"></i><i class="c"></i><i class="b"></i><i class="b t"></i><i class="g"></i><i class="g t"></i></div><div class="fc27-zones" id="fc-zones">${'<i></i>'.repeat(ZC * ZR)}</div><div class="fc27-zl" id="fc-zl">Hover or tap a player to see his zones</div>${pts.map((p, i) => {
       const c = cards[i], pos = State.FORMATION[i], r = RUT.ROLE_BY[State.slotRole(i)] || (c ? RUT.roleOf(c, pos) : null), fam = c && r && r.fc ? RUT.roleFam(c, r.key, pos) : 0;
@@ -1797,7 +1798,7 @@ bringClub(t); }, true);
         <p class="dim" style="font-size:7px;line-height:1.9">${esc(t.name)} · clubs rated ${Math.round(R.lo)}-${Math.round(R.hi)} OVR · win +3, draw +1, loss -3, plus 1 point per goal of goal difference · top 2 ${next ? 'move up to ' + next : 'stay at the top'}</p></div>
       <div class="px"><h3>Fixtures (${played}/${L.teams.length})</h3>${fx}
         ${L.done ? `<div class="mt"><p class="${L.rank <= 2 ? 'good' : 'bad'}">Season over: you finished ${L.rank}${L.rank === 1 ? 'st' : L.rank === 2 ? 'nd' : L.rank === 3 ? 'rd' : 'th'}${L.rank <= 2 ? ' - promoted!' : ' - not enough for promotion.'}</p><button class="btn y" data-act="lg-next">${L.rank <= 2 ? (next ? 'Move up to ' + next : 'Claim reward') : 'Start a new season'}</button></div>` : ''}
-        ${ready ? '' : '<p class="bad">Your team needs 7 players. Go to Squad → Auto-build.</p>'}
+        ${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.</p>'}
         ${LG().playoff() ? (po => `<div class="mt px"><h3>Promotion playoff</h3><p class="dim" style="font-size:7px;line-height:1.9">${po.top5 ? `Skip a full A1 season: play one knockout match against the strongest League A1 team. Win and the Top 5 Leagues are unlocked. It costs ${fmt(po.cost)} coins win or lose, and your League season carries on.` : `Skip the table: play one knockout match against a League ${po.next} club. Win and you jump straight to ${po.next}. It costs ${fmt(po.cost)} coins win or lose (League B's costs more), and your current ${esc(g.code)} season is dropped.`}</p><button class="btn y" data-act="lg-po-ask" ${ready ? '' : 'disabled'}>Play for ${po.top5 ? 'the Top 5' : po.next} (${fmt(po.cost)})</button></div>`)(LG().playoff()) : ''}
         <p class="dim" style="font-size:7px;line-height:1.9">Every club has its own players and tactic, and the game draws your next opponent at random. League matches use your Club tactic and the half length from Kick Off. This league pays ${fmt(t.win)} per win and ${fmt(t.goal)} per goal you score. Quitting a match counts as a DNF and the fixture stays open.</p></div></div>`;
   };
@@ -1842,7 +1843,7 @@ bringClub(t); }, true);
     const status = U.won ? `<p class="good">Champions of Europe! +${fmt(K.stage.win)} coins.</p><button class="btn y" data-act="ucl-show">Watch the trophy lift again</button>` : U.out ? `<p class="bad">Knocked out${U.ko && U.ko.rank > 24 ? ` (${ord(U.ko.rank)} in the league phase)` : ''}.</p>` : '';
     const play = nx ? `<div class="mt"><p style="font-size:9px"><b>Next: ${fmtS(nx.stage)}${nx.stage === 'lp' ? ' matchday ' + (nx.md + 1) + '/' + U.opp.length : ''}</b> v <b>${esc(nx.club.name)}</b> <span class="dim">${Math.round(nx.club.ovr * 10) / 10} OVR</span></p>
       <p class="dim" style="font-size:8px">No daily limit: play as many matches as you like.</p>
-      ${nx.ko ? `<div class="leg-bar"><div class="${nx.leg === 1 ? 'on' : 'ok'}"><b>LEG 1</b><span>5v5</span><i>${nx.leg === 2 ? nx.agg.join(' - ') : 'next'}</i></div><div class="${nx.leg === 2 ? 'on' : ''}"><b>LEG 2</b><span>7v7</span><i>${nx.leg === 2 ? 'next' : ''}</i></div></div>` : ''}<button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>${nx.ko ? 'Play leg ' + nx.leg : 'Play'}</button> ${nx.ko ? '' : `<button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button>`} <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your team needs 7 players.</p>'}</div>` : '';
+      ${nx.ko ? `<div class="leg-bar"><div class="${nx.leg === 1 ? 'on' : 'ok'}"><b>LEG 1</b><span>5v5</span><i>${nx.leg === 2 ? nx.agg.join(' - ') : 'next'}</i></div><div class="${nx.leg === 2 ? 'on' : ''}"><b>LEG 2</b><span>7v7</span><i>${nx.leg === 2 ? 'next' : ''}</i></div></div>` : ''}<button class="btn y" data-act="ucl-play" data-mode="play" ${ready && left > 0 ? '' : 'disabled'}>${nx.ko ? 'Play leg ' + nx.leg : 'Play'}</button> ${nx.ko ? '' : `<button class="btn y" data-act="ucl-play" data-mode="play" data-rush="1" ${ready && left > 0 ? '' : 'disabled'}>Rush</button>`} <button class="btn c" data-act="ucl-play" data-mode="watch" ${ready && left > 0 ? '' : 'disabled'}>Watch (AI plays)</button>${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper).</p>'}</div>` : '';
     return `<div class="grid cols-2"><div class="px"><h3>Champions League <span class="dim" style="font-size:8px">season ${U.season} · ${fmtS(U.stage === 'out' ? 'lp' : U.stage)} · earned ${fmt(U.earned)}</span></h3>${status}${play}${U.out || U.won ? '' : skip}${U.paid ? '<p class="gold" style="font-size:11px">Paid entry: you started in the Round of 16.</p>' : ''}
         <div class="mt">${head.slice(head.indexOf('<table'))}</div><h3 class="mt">League phase</h3>${fx}${ko}
         ${U.won || U.out ? '<button class="btn y mt" data-act="ucl-start">New Champions League season</button>' + skip : '<button class="btn sm mt" data-act="ucl-quit">Leave this season</button>'}</div>
@@ -1885,7 +1886,7 @@ bringClub(t); }, true);
       <div class="px"><h3>Fixtures (${played}/${total})</h3>${fx}
         ${L.done ? `<div class="mt"><p class="${L.rank <= 4 ? 'good' : 'gold'}">Season over: you finished ${ord(L.rank)} (${esc(rw.label)}). Reward: ${fmt(rw.coins)} coins${Object.keys(rw.packs).length ? ' + ' + RUT.Quests.packText(rw.packs) : ''}.</p><button class="btn y" data-act="t5-next">Claim and pick a league</button></div>` : ''}
         ${played === 0 && !L.done ? '<button class="btn sm" data-act="t5-change">Change league</button>' : ''}
-        ${ready ? '' : '<p class="bad">Your team needs 7 players. Go to Squad → Auto-build.</p>'}
+        ${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.</p>'}
         <p class="dim" style="font-size:7px;line-height:1.9">Each matchday the other clubs play at the same time as you: their scores tick up on the match screen and the table updates when your match ends. Clubs trade players in a summer and a winter window, so their squads change. Wins pay ${fmt(T.T5.win)}, draws ${fmt(T.T5.draw)}, every goal ${fmt(T.T5.goal)}; every goal you concede costs ${fmt(t5GoalFee())}, a defeat 75% of a win. Quitting is a 3-0 defeat on the table and costs ${fmt(QUIT_FEE)}.</p></div></div>
       <div class="grid cols-2 mt">${lastHTML}${newsHTML}</div>`;
   }
@@ -1947,7 +1948,7 @@ bringClub(t); }, true);
   /* v345 batch 2: Moments, Squad Battles, Penalty Shootout */
   const AI_STYLES = ['2-2-2|tikitaka', '1-3-2|wings', '3-1-2|lowblock', '3-2-1|counter', '1-2-3|gegen', '2-3-1|positional', '2-2-2|total'];
   function aiChallenge(tag, tier, half, xo) {
-    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad, Auto-build.', 'bad'); return; } }
+    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper). Go to Squad, Auto-build.', 'bad'); return; } }
     const seed = (Math.random() * 1e9) | 0, nm = ['Moment XI', 'Battle FC', 'Rival Select', 'Pixel Stars', 'Retro Legends'][seed % 5], st = AI_STYLES[seed % AI_STYLES.length];
     const away = Engine.buildOpponent({ name: nm, lo: tier.lo, hi: tier.hi, pool: 'all', floor: tier.lo - 4 }, seed); away.name = nm;
     const home = { name: D().clubName, short: 'RFC', cards: State.matchCards() };
@@ -2036,7 +2037,7 @@ bringClub(t); }, true);
   };
   VIEWS.penalties = () => soPage(false); VIEWS.freekicks = () => soPage(true);
   function soStart(fk) {
-    const cards = State.matchCards(); if (cards.filter(Boolean).length < 7) { toast('You need 7 players in your squad.', 'bad'); return; }
+    const cards = State.matchCards(); if (cards.filter(Boolean).length < 8) { toast('You need 8 players in your squad (7 and a keeper).', 'bad'); return; }
     let r = null; const back = () => { App.view = fk ? 'freekicks' : 'penalties'; updateHeader(); render(); };
     const m = runMatch({ home: { name: D().clubName, short: 'RFC', cards }, away: Engine.buildOpponent(App.difficulty), humans: [0], noIntro: true, noSpeed: true, shootout: fk ? 'fk' : 'pens', onEnd: res => { const sc = res.pens || [0, 0]; r = { fk, sc, won: !!res.won }; r.paid = RUT.Pen[fk ? 'fkFinish' : 'finish'](Math.min(5, sc[0]), r.won); if (r.won && r.paid > 0 && winFloor(0) > r.paid) { State.addCoins(winFloor(0) - r.paid, 'Shootout win'); r.paid = winFloor(0); State.save(); } App.soLast = r; back(); }, onQuit: () => { App.soLast = null; back(); } }); return m;
   }
@@ -2373,7 +2374,7 @@ bringClub(t); }, true);
      and a KICK OFF flash. About 11 s; any key, tap or the Skip button jumps straight to the match. Not used online or in training. */
   function preMatchFlat(o, wrap, go) {
     const xi = t => (t && t.cards || []).filter(Boolean).slice(0, 11), H = xi(o.home), A = xi(o.away);
-    if (H.length < 7 || A.length < 7) { go(); return; }
+    if (H.length < 8 || A.length < 8) { go(); return; }
     const ovr = cs => Math.round(cs.reduce((a, c) => a + (c.rating || 0), 0) / cs.length);
     const crest = (t, side) => { const nm = String(t.name || '?'), ini = nm.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase(); return `<div class="pm-crest ${side}"><b>${esc(ini)}</b></div>`; };
     const row = c => { const p = c.position || ''; return p === 'GK' ? 0 : /^(CB|LB|RB|LWB|RWB)$/.test(p) ? 1 : /^(CDM|CM|LM|RM|CAM)$/.test(p) ? 2 : 3; };
@@ -2484,23 +2485,23 @@ bringClub(t); }, true);
     const ord = names.map((l, i) => i && names.filter(x => x === l).length > 1 ? l + ' ' + (names.slice(1, i + 1).filter(x => x === l).length) : l);
     const pool = []; for (let i = 1; i <= 10; i++) if (cards[i]) pool.push(cards[i]); (State.benchCards() || []).forEach(c => { if (c && c.position !== 'GK' && !pool.some(x => x.name === c.name) && !(cards[0] && cards[0].name === c.name)) pool.push(c); });   // v329: the whole club can play Rush, not only the XI
     const top = pool.map((c, i) => i).sort((a, b) => pool[b].rating - pool[a].rating);
-    const prev = App.rushPrev || {}, defI = top.slice(0, 4), defS = [2, 5, 8, 10];
-    const rows = [0, 1, 2, 3].map(r => {
+    const prev = App.rushPrev || {}, defI = top.slice(0, 5), defS = [2, 5, 8, 9, 10];
+    const rows = [0, 1, 2, 3, 4].map(r => {
       const pi = prev.i && pool[prev.i[r]] ? prev.i[r] : defI[r], sl = prev.slot ? prev.slot[r] : (defS[r]), mv = prev.order ? prev.order[r] : '';
       return `<tr><td class="gold">${r + 1}</td>
         <td><select data-rs="i${r}">${top.map(i => `<option value="${i}" ${i === pi ? 'selected' : ''}>${esc(pool[i].name)} (${pool[i].rating}, ${esc(pool[i].position)})</option>`).join('')}</select></td>
         <td><select data-rs="s${r}">${ord.map((l, i) => i ? `<option value="${i}" ${i === sl ? 'selected' : ''}>${esc(l)}</option>` : '').join('')}</select></td>
         <td><select data-rs="o${r}">${Object.entries(RUSH_MOVES).map(([k, n]) => `<option value="${k}" ${k === mv ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`; }).join('');
-    modal(`<h3>Rush 5v5: set up your team</h3><p class="dim" style="font-size:9px;line-height:1.8">Your keeper stays in goal. Pick four outfield players, where each one plays, and how he moves while you control someone else. Each player and each position can be used once.</p>
+    modal(`<h3>Rush 5v5: set up your team</h3><p class="dim" style="font-size:9px;line-height:1.8">Your keeper stays in goal. Pick five outfield players, where each one plays, and how he moves while you control someone else. Each player and each position can be used once.</p>
       <table class="tbl" style="width:100%"><tr><th>#</th><th>Player</th><th>Position</th><th>Movement</th></tr>${rows}</table>
-      <div class="row mt"><button class="btn y" id="rs-go">Kick off</button><button class="btn" id="rs-auto">Best four, auto</button></div>`);
+      <div class="row mt"><button class="btn y" id="rs-go">Kick off</button><button class="btn" id="rs-auto">Best five, auto</button></div>`);
     const val = k => document.querySelector(`[data-rs="${k}"]`).value;
     document.getElementById('rs-auto').onclick = () => { o.rushSetup = null; App.rushPrev = null; closeModal(); go(); };
     document.getElementById('rs-go').onclick = () => {
-      const i = [0, 1, 2, 3].map(r => +val('i' + r)), slot = [0, 1, 2, 3].map(r => +val('s' + r)), order = [0, 1, 2, 3].map(r => val('o' + r));
-      if (new Set(i).size < 4) { toast('Pick four different players.', 'bad'); return; }
-      if (new Set(slot).size < 4) { toast('Give each player his own position.', 'bad'); return; }
-      App.rushPrev = { i, slot, order }; o.rushSetup = [0, 1, 2, 3].map(r => ({ card: pool[i[r]], slot: slot[r], order: order[r] }));
+      const L5 = [0, 1, 2, 3, 4], i = L5.map(r => +val('i' + r)), slot = L5.map(r => +val('s' + r)), order = L5.map(r => val('o' + r));
+      if (new Set(i).size < 5) { toast('Pick five different players.', 'bad'); return; }
+      if (new Set(slot).size < 5) { toast('Give each player his own position.', 'bad'); return; }
+      App.rushPrev = { i, slot, order }; o.rushSetup = L5.map(r => ({ card: pool[i[r]], slot: slot[r], order: order[r] }));
       closeModal(); go();
     };
   }
@@ -2510,14 +2511,14 @@ bringClub(t); }, true);
   function runMatch(o) {
     if (App.rushOnce && !o.online && !o.training && !o.duel) { App.rushOnce = false; o.rush = true; o.pitch = RUSH_PITCH; o.halfSeconds = 60; o.noIntro = true; o.tag = (o.tag ? o.tag + ' · ' : '') + 'Rush 5v5'; }   // v323: Rush buttons next to Play / Watch everywhere
     if (o.rush && !o._rushSet && !o.online && o.home && o.home.name === D().clubName) { rushSetup(o, () => { o._rushSet = true; runMatch(o); }); return; }   // v329: pick positions and movement first
-    if (seven(o)) { o.n7 = true; o.pitch = Engine.PITCH7; ['home', 'away'].forEach((k, i) => { const t = o[k]; if (t && t.cards && t.cards.length > 7) o[k] = Object.assign({}, t, { cards: Engine.pick7(t.cards, Engine.form7((o.styles || [])[i], t.cards)) }); }); }
+    if (!o.duel && !o.training) o.n8 = true; if (seven(o)) { o.n7 = true; o.pitch = Engine.PITCH7; ['home', 'away'].forEach((k, i) => { const t = o[k]; if (t && t.cards && t.cards.length > 8) o[k] = Object.assign({}, t, { cards: Engine.pick7(t.cards, Engine.form7((o.styles || [])[i], t.cards)) }); }); }
     if (!o.online && !o.training && !o.agg && RUT.MenuFX) RUT.MenuFX.enter();   // v328: "Entering the grounds"
     const humans = o.humans || [], two = humans.length > 1 && !o.online;
     const canTac = humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush;      // v113: tactic changes during the match (by button / keys 1-9) and the auto coach
     const btnTac = canTac ? '<button class="btn sm y" data-mact="tac">Tactics</button>' : '';
     // v229 (JODIO): substitutions from the 10 sub spots, when this is the user's own club (max 5 changes, like FC)
     const myXI = (State.squadCards() || []).filter(Boolean).map(c => c.name), homeNames = ((o.home && o.home.cards) || []).map(c => c && c.name);
-    const benchPool = canTac && humans[0] === 0 && myXI.length === 7 && homeNames.filter(n => myXI.includes(n)).length >= 6 ? State.benchCards().filter(c => !homeNames.includes(c.name)).map(c => State.tagMoves(c)) : [];
+    const benchPool = canTac && humans[0] === 0 && myXI.length === 8 && homeNames.filter(n => myXI.includes(n)).length >= 6 ? State.benchCards().filter(c => !homeNames.includes(c.name)).map(c => State.tagMoves(c)) : [];
     const subSt = { pool: benchPool.slice(), used: 0, max: 5, off: new Set() };
     const btnSub = benchPool.length ? '<button class="btn sm y" data-mact="subs">Subs</button>' : '';
     const hint = o.training ? '<span class="kbd">Z</span>pass <span class="kbd">X</span>shoot <span class="kbd">C</span>thru <span class="kbd">V</span>lob · <span class="kbd">SPACE</span>dribble <span class="kbd">Q</span><span class="kbd">E</span>special dribbles · <span class="kbd">B</span>ball <span class="kbd">N</span>reset <span class="kbd">F</span>cross <span class="kbd">G</span>ground ball'
@@ -2553,7 +2554,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 40 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 41 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer
@@ -2562,7 +2563,7 @@ bringClub(t); }, true);
       extraTime: !!o.extraTime || (humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush && !o.shootout), camera: App.camMode || 'tv', seed: o.seed,
       penAsk: (humans.length === 1 && !o.online && !o.training) ? (mm, cb) => (o.shootout ? shootout3D(mm, wrap, humans[0], cb, o.shootout === 'fk') : askPens(mm, wrap, humans[0], cb)) : undefined,
       long: o.long || undefined,      // v434: seconds a half, for the long matches
-      training: o.training || null, duel: !!o.duel, rush: !!o.rush, n7: !!o.n7, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
+      training: o.training || null, duel: !!o.duel, rush: !!o.rush, n7: !!o.n7, n8: !!o.n8, rushSetup: o.rushSetup || null, pitch: o.pitch || App.pitch || 'huge', surface: (o.phys || physCfg()).surface, ballModel: (o.phys || physCfg()).ballModel, assist: (o.phys || physCfg()).assist, styles: o.styles, brain: o.brain || (gfxPref() === 'ultra' ? 'ultra' : 'std'),
       press: (hu && humans.length === 1 && !o.online && RUT.AIBal) ? (pr => [humans[0] === 0 ? 0 : pr, humans[0] === 1 ? 0 : pr])(RUT.AIBal.pressure(D().aiBal)) : undefined,   // v309 (JODIO): smarter AI when you win 2+ of the last 3
       onEnd: res => { if (hu && humans.length === 1 && !o.online && RUT.AIBal) { const hw = humans[0] === 0 ? res.won : (!res.won && !res.draw); D().aiBal = RUT.AIBal.push(D().aiBal, hw ? 1 : res.draw ? 0.5 : 0); State.save(); }   // v306: the balancer remembers how you did
         { const mo = own && humans.length && RUT.MatchFX ? RUT.MatchFX.moments(m) : 0; if (mo) { State.addCoins(mo * RUT.MatchFX.COIN, 'Crowd moments x' + mo); toast('Crowd moments x' + mo + ': +' + (mo * RUT.MatchFX.COIN).toLocaleString() + ' coins', 'good'); } }   // v413
@@ -2828,11 +2829,11 @@ bringClub(t); }, true);
   const duelMode = () => SET.onlineMode === 'duel';
   const DUEL_PITCH = [98, 69];                                          // smaller than the standard 105x80
   const duelPlayer = () => (SET.duelPick && DB.get(SET.duelPick)) || State.matchCards()[State.XI - 1] || DB.all.slice().sort((a, b) => b.rating - a.rating)[0];
-  /** A 1v1 squad: the picked player plus the keeper whose rating is closest to his. Padded to 7 cards so the squad swap is unchanged. */
+  /** A 1v1 squad: the picked player plus the keeper whose rating is closest to his. Padded to 8 cards so the squad swap is unchanged. */
   function duelSquad() {
     const pl = duelPlayer(), gks = DB.players.concat(DB.reserves).filter(c => c.position === 'GK');
     const gk = gks.sort((a, b) => Math.abs(a.rating - pl.rating) - Math.abs(b.rating - pl.rating))[0] || DB.reserves[0];
-    return [gk, pl].concat(new Array(5).fill(pl));
+    return [gk, pl].concat(new Array(6).fill(pl));
   }
   function duelPicker() {
     const clubs = Object.keys(DB.CLUBS).sort();
@@ -2883,7 +2884,7 @@ bringClub(t); }, true);
       body = `<div class="qm-hero"><button class="btn y qm-btn" data-act="qm-start">⚡ QUICK MATCH</button><p class="dim" style="font-size:8px">Finds an opponent automatically. No codes, no setup. 7v7 with offside, quick and fluid.${ready ? '' : ' Your XI is built for you.'}</p><button class="btn g" data-act="nav" data-v="rivals">🏆 Division Rivals &amp; Champions</button></div>
         <div class="row mt"><button class="btn ${duelMode() ? '' : 'y'}" data-act="on-mode" data-m="club">Club team (7v7)</button><button class="btn ${duelMode() ? 'y' : ''}" data-act="on-mode" data-m="duel">1v1 Duel</button></div>
         ${dp ? `<div class="req ok" style="display:block">Your player: <b>${esc(dp.name)}</b> ${miniOvr(dp)} ${dp.position} · ${esc(dp.club)} <button class="btn sm c" data-act="on-pick">Pick player</button></div>` : ''}
-        ${ready ? '' : '<p class="bad">Your team needs 7 players. Go to Squad → Auto-build.</p>'}
+        ${ready ? '' : '<p class="bad">Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.</p>'}
         <div class="row mt"><button class="btn y" data-act="on-host" ${ready ? '' : 'disabled'}>Host a game</button></div>
         <h3 class="mt">Join a game</h3>
         <div class="row"><input id="on-code" placeholder="GAME CODE" maxlength="8" value="${esc(lastCode)}" style="width:150px;text-transform:uppercase" autocomplete="off" autocapitalize="characters" inputmode="text" enterkeyhint="go"><button class="btn g" data-act="on-join" ${ready ? '' : 'disabled'}>Join</button></div>`;
@@ -2932,7 +2933,7 @@ bringClub(t); }, true);
     if (transport) code = 'DIRECT';
     else { code = Net.normCode(code); if (code.length < 4) { toast('Enter the game code.', 'bad'); return; }
       try { localStorage.setItem('rut_last_code', role === 'guest' ? code : ''); } catch (e) { /* ignore */ } }
-    if (!duelMode() && !onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad → Auto-build.', 'bad'); if (transport) transport.leave(); App.direct = null; render(); return; }
+    if (!duelMode() && !onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.', 'bad'); if (transport) transport.leave(); App.direct = null; render(); return; }
     const duel = duelMode(), sess = new Net.Session({ role, code, transport: transport || null, club: duel ? duelPlayer().name.slice(0, 20) : D().clubName, cards: duel ? duelSquad() : State.matchCards(), duel, tac: myTac(), onEvent: onlineEvent });
     App.online = { role, code, status: 'Connecting...', session: sess, error: null, theirClub: '', theirRating: 0, quick: quick || null };
     if (quick) quickWatch(App.online);
@@ -2972,7 +2973,7 @@ bringClub(t); }, true);
   }
   function agentMatch(a) {
     if (!a || App.match) return;
-    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players.', 'bad'); return; } }
+    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper).', 'bad'); return; } }
     if (App.quick) { clearTimeout(App.quick.bot); clearTimeout(App.quick.wide); try { App.quick.q && App.quick.q.close(); } catch (e) { /* closed */ } App.quick = null; }
     const p = RUT.Agents.progress(a), lo = Math.max(68, p.rating - 4), away = Engine.buildOpponent({ name: '[AI] ' + a.displayName, lo, hi: Math.min(96, p.rating + 2), pool: 'all', specials: p.level >= 35, floor: lo - 3 }, a.seed + p.matches);
     away.name = '[AI AGENT] ' + a.displayName;
@@ -2988,7 +2989,7 @@ bringClub(t); }, true);
     if (!Net || !Net.Quick) { toast('Online play is not available in this build.', 'bad'); return; }
     if (SET.net === 'offline') { if (kind) { toast('Offline mode: you face an AI rival.', 'good'); rivalsAI(kind, gm); } else toast('Offline mode is on. Switch to Online mode in Settings to play online.', 'bad'); return; }   // v198
     if (kind && duelMode()) { SET.onlineMode = 'club'; saveSet(); }               // Rivals and Champions are always Club XI
-    if (!duelMode() && !onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad → Auto-build.', 'bad'); return; } }
+    if (!duelMode() && !onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.', 'bad'); return; } }
     if (App.quick && App.quick.q) App.quick.q.close();
     const duel = duelMode(), Q = App.quick = { status: 'Searching for an opponent...', online: 1, skip: skip || [], q: null, t0: Date.now(), kind: kind || null, gm };
     if (kind) Q.ai = setTimeout(() => { if (App.quick !== Q) return; clearTimeout(Q.wide); Q.q.close(); App.quick = null; toast('No player free right now: you face an AI rival.', 'good'); rivalsAI(kind, gm); }, RIV_WAIT * 1000);
@@ -3097,7 +3098,7 @@ bringClub(t); }, true);
   }
   function rivalsAI(kind, gm) {
     gm = kind === 'rivals' && RIV_GM[gm] ? String(gm) : '11';
-    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 7 players. Go to Squad → Auto-build.', 'bad'); return; } }
+    if (!onlineSquadReady()) { autoBuildSquad(); if (!onlineSquadReady()) { toast('Your team needs 8 players (7 and a keeper). Go to Squad → Auto-build.', 'bad'); return; } }
     // v261 (JODIO): Division 10 to 6 rivals field 81-96 players, Division 5 to 1, Elite and the Champions finals 90-96. Every rival has its own way of playing, and switches it mid-match to beat you.
     const r = RV(), top = kind === 'champs' || r.div >= 5, lo = top ? 90 : 81, seed = (Math.random() * 1e9) | 0;
     const RIVALS = [['Real Rivals', '2-2-2|tikitaka'], ['United FC', '1-3-2|wings'], ['Atletico Pixel', '3-1-2|lowblock'], ['Inter 99', '3-2-1|counter'], ['Dynamo Retro', '1-2-3|gegen'],
@@ -3133,8 +3134,8 @@ bringClub(t); }, true);
 
   /* ------------------------------ CASUAL -------------------------------- */
   // Two people build any XI from every player in the game and play each other (or the CPU). No coins, no DNF.
-  const CAS_POS = State.FORMS['231'].pos, CAS_XY = slotXYNow('231');      // v444: casual teams play 2-3-1
-  const casualKey = () => 'retro_ut_99_casual7' + (RUT.Auth ? RUT.Auth.ns : '');
+  const CAS_POS = State.FORMS['331'].pos, CAS_XY = slotXYNow('331');      // v482: casual teams play 3-3-1
+  const casualKey = () => 'retro_ut_99_casual8' + (RUT.Auth ? RUT.Auth.ns : '');
   const CTL_NAME = { p1: 'Player 1', p2: 'Player 2', cpu: 'CPU' };
   function casualState() {
     if (App.casual) return App.casual;
@@ -3145,8 +3146,8 @@ bringClub(t); }, true);
       t.name = String(t.name || (i ? 'Away 7' : 'Home 7')).slice(0, 18);
       t.ctl = CTL_NAME[t.ctl] ? t.ctl : 'cpu';
       t.style = validStyle(t.style) ? t.style : 'balanced';
-      t.ids = (Array.isArray(t.ids) ? t.ids : []).slice(0, 7).map(id => (id && DB.get(id) ? id : null));
-      while (t.ids.length < 7) t.ids.push(null);
+      t.ids = (Array.isArray(t.ids) ? t.ids : []).slice(0, 8).map(id => (id && DB.get(id) ? id : null));
+      while (t.ids.length < 8) t.ids.push(null);
     });
     return (App.casual = c);
   }
@@ -3156,7 +3157,7 @@ bringClub(t); }, true);
 
   /** Best XI by position from a pool of cards (no duplicate names), optionally shuffled for a random team. */
   function casualAuto(pool, random) {
-    const ids = new Array(7).fill(null), used = new Set();
+    const ids = new Array(8).fill(null), used = new Set();
     const list = random ? pool.slice().sort(() => Math.random() - 0.5) : pool;
     CAS_POS.forEach((pos, i) => { const c = list.find(x => !used.has(x.name) && x.altPositions.includes(pos)); if (c) { ids[i] = c.id; used.add(c.name); } });
     CAS_POS.forEach((pos, i) => { if (ids[i] || pos === 'GK') return; const c = list.find(x => !used.has(x.name) && x.position !== 'GK'); if (c) { ids[i] = c.id; used.add(c.name); } });
@@ -3165,7 +3166,7 @@ bringClub(t); }, true);
 
   function casualPitchHTML(ti) {
     const t = casualState().teams[ti], cards = castCards(t), chem = SBC.chemistry(cards, CAS_POS);
-    const RA = rowAttrs('231');
+    const RA = rowAttrs('331');
     return `<div class="pitch"><div class="box t"></div><div class="box b"></div>
       ${CAS_POS.map((pos, i) => `<div class="slot" ${RA[i]} style="left:${CAS_XY[i][0]}%;top:${CAS_XY[i][1]}%">
         ${cardHTML(cards[i], { mini: true, attrs: `data-act="cas-slot" data-team="${ti}" data-slot="${i}"`, chem: cards[i] ? chem.perPlayer[i] : null, offpos: cards[i] && !chem.onPos[i], emptyLabel: '+ ' + pos })}
@@ -3184,7 +3185,7 @@ bringClub(t); }, true);
         <div class="row">${['p1', 'p2', 'cpu'].map(k => `<button class="btn sm ${t.ctl === k ? (k === 'cpu' ? 'c' : 'y') : ''}" data-act="cas-ctl" data-team="${ti}" data-ctl="${k}">${CTL_NAME[k]}</button>`).join('')}</div>
         ${casualPitchHTML(ti)}
         <div class="row mt"><button class="btn sm g" data-act="cas-auto" data-team="${ti}">Best XI</button><button class="btn sm" data-act="cas-random" data-team="${ti}">Random</button><button class="btn sm" data-act="cas-club" data-team="${ti}">My club XI</button><button class="btn sm r" data-act="cas-clear" data-team="${ti}">Clear</button></div>
-        <p class="dim" style="font-size:7px">${n}/7 picked · tap a slot to choose any player</p></div>`;
+        <p class="dim" style="font-size:7px">${n}/8 picked · tap a slot to choose any player</p></div>`;
     };
     const hs = C.teams.map(t => t.ctl).filter(k => k !== 'cpu');
     const keys = hs.length === 2
@@ -3241,7 +3242,7 @@ bringClub(t); }, true);
     const home = team(C.teams[0]), away = team(C.teams[1]);
     // human order: Player 1 first (left keyboard / pad 1), then Player 2
     const humans = ['p1', 'p2'].map(k => C.teams.findIndex(t => t.ctl === k)).filter(i => i >= 0);
-    runMatch({ home, away, humans, knockout: false, styles: C.teams.map(t => (t.style || 'balanced') + (String(t.style || '').includes('@') ? '' : '@' + Engine.FORM_KEYS.indexOf('231'))), onEnd: res => casualResult(res, home, away), onQuit: () => render() });
+    runMatch({ home, away, humans, knockout: false, styles: C.teams.map(t => (t.style || 'balanced') + (String(t.style || '').includes('@') ? '' : '@' + Engine.FORM_KEYS.indexOf('331'))), onEnd: res => casualResult(res, home, away), onQuit: () => render() });
   }
   function casualResult(res, home, away) {
     const st2 = res.stats, ps = penScore(res), w = ps[0] > ps[1] ? home.name : ps[1] > ps[0] ? away.name : null;
@@ -4243,7 +4244,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     't5-play': el => top5Match(+el.dataset.i, +el.dataset.leg, el.dataset.mode),
     't5-next': () => { const o = T5().advance(); if (o) toast(`${T5().LGS[o.lg].name}: ${ord(o.rank)} place, +${fmt(o.reward.coins)} coins${Object.keys(o.reward.packs).length ? ' + ' + RUT.Quests.packText(o.reward.packs) : ''}`, 'good'); updateHeader(); render(); },
     't5-tab': el => { App.t5tab = el.dataset.t; render(); },
-    'ucl-show': () => { if (State.matchCards().filter(Boolean).length < 7) { toast('Your team needs 7 players.', 'bad'); return; } uclTrophy({ coins: 0 }); },
+    'ucl-show': () => { if (State.matchCards().filter(Boolean).length < 8) { toast('Your team needs 8 players (7 and a keeper).', 'bad'); return; } uclTrophy({ coins: 0 }); },
     'ucl-skip': async () => { const C = T5().ucl; if (!C.canSkip()) return; if (!(await askYes('Pay ' + fmt(C.SKIP) + ' coins and go straight to the Round of 16? The coins are not given back if you lose.', 'Pay ' + fmt(C.SKIP)))) return; const r = C.skip(); if (!r.ok) { toast(r.msg, 'bad'); return; } toast('You are in the Round of 16!', 'good'); updateHeader(); render(); },
     'ucl-start': () => { T5().ucl.start(); State.save(); render(); },
     'ucl-quit': async () => { if (!(await askYes('Leave this Champions League season? Your progress in it is lost.', 'Leave', true))) return; T5().ucl.quit(); render(); },
@@ -4365,7 +4366,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
       const ids = State.matchCards().map(c => (c ? c.id : null));
       casualState().teams[+el.dataset.team].ids = ids.map(id => (id && DB.get(id) ? id : null)); saveCasual(); render();
     },
-    'cas-clear': el => { casualState().teams[+el.dataset.team].ids = new Array(7).fill(null); saveCasual(); render(); },
+    'cas-clear': el => { casualState().teams[+el.dataset.team].ids = new Array(8).fill(null); saveCasual(); render(); },
     'cas-swap': () => { const C = casualState(); C.teams.reverse(); saveCasual(); render(); },
     'cas-start': () => startCasual(),
     'cas-rematch': () => { closeModal(); startCasual(); },
@@ -4567,7 +4568,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     State.save();
     render();
     if (RUT.Hourly) RUT.Hourly.start({ match: () => App.match, toast, changed: () => { if ((App.view === 'home' || App.view === 'store') && !App.match && !document.querySelector('#modal-root .modal')) render(); } });
-    if (D().seven444) { delete D().seven444; State.save(); setTimeout(() => toast('The game is 7v7 now. Your best seven start and the others are on your bench. Change it in Squad.', 'good'), 5200); }
+    if (D().seven444) { delete D().seven444; State.save(); setTimeout(() => toast('7v7 now means seven players and a keeper, so your team has one more man. Check him in Squad.', 'good'), 5200); }
     if (D().vit437) { const g = D().vit437; delete D().vit437; State.save(); setTimeout(() => toast('Your 97 Vitinha was removed. You got ' + g.join(' and ') + ' instead.', 'good'), 3500); }
     if (D().pftyTaken) { const n = D().pftyTaken; delete D().pftyTaken; State.save(); setTimeout(() => toast(n + ' Players of the Year card' + (n > 1 ? 's' : '') + ' from the old SBCs removed. The SBCs are open again with stricter rules.', 'bad'), 3500); }
     setInterval(marketTick, Market.TICK_MS);

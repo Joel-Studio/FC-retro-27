@@ -13,7 +13,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const PHYSICS_VERSION = 47;   // v416: the neural brain, device-independent maths, adaptive input delay
+  const PHYSICS_VERSION = 48;   // v416: the neural brain, device-independent maths, adaptive input delay
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
   const FACE = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'];
@@ -222,7 +222,7 @@
     }
     if (k === 'start') {
       if (d.physicsVersion !== PHYSICS_VERSION) { this.fail('Game update required before starting.'); return; }
-      if (this.theirs.length < 7) return;                      // not ready: no ack, the host keeps asking
+      if (this.theirs.length < 8) return;                      // not ready: no ack, the host keeps asking
       this.emit({ k: 'ack', a: n });
       if (this.seen.has(key)) return; this.seen.add(key);
       this.begin({ delay: num(d.delay, 4, 30, 8), seed: num(d.seed, 1, 2e9, 1), half: num(d.half, 20, 600, 90), pitch: d.pitch === 'colossal' ? 'colossal' : 'huge', brain: d.brain === 'ultra' ? 'ultra' : 'std', phys: cleanPhys(d.phys), duel: !!this.o.duel && !!d.duel, styles: [str(d.styles && d.styles[0], 20, 'balanced'), str(d.styles && d.styles[1], 20, 'balanced')], gm: cleanGm(d.gm) });
@@ -230,15 +230,15 @@
     }
     this.emit({ k: 'ack', a: n });
     if (this.seen.has(key)) return; this.seen.add(key);
-    const i = d.i | 0; if (i < 0 || i > 6) return;
+    const i = d.i | 0; if (i < 0 || i > 7) return;
     this.theirParts[i] = cleanCard(d.card);
-    if (this.theirParts.filter(Boolean).length === 7 && !this.theirs.length) {
+    if (this.theirParts.filter(Boolean).length === 8 && !this.theirs.length) {
       this.theirs = this.theirParts.slice(); this.o.onEvent({ type: 'team', club: this.theirClub, rating: avgRating(this.theirs) });
       if (this.startWanted) this.sendStart();
     }
   };
   /** Host: start the match with these options once both squads are in. */
-  S.start = function (cfg) { if (this.role !== 'host') return; this.lastCfg = Object.assign({}, cfg); this.startWanted = cfg; if (this.theirs.length === 7) this.sendStart(); else this.say('Waiting for the squad...'); };
+  S.start = function (cfg) { if (this.role !== 'host') return; this.lastCfg = Object.assign({}, cfg); this.startWanted = cfg; if (this.theirs.length === 8) this.sendStart(); else this.say('Waiting for the squad...'); };
   S.sendStart = function () {
     if (this.startSent) return; const c = this.startWanted;
     if (this.link && !this.linkOpen() && !this.linkWait) { this.linkWait = Date.now(); this.say('Opening a direct link to ' + this.theirClub + '...'); }   // give the direct link a moment, then start on the relay and switch over during the match

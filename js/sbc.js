@@ -30,7 +30,7 @@ window.RUT = window.RUT || {};
    * Empty slots count as 0, so incomplete squads rate low.
    */
   function squadRating(ratings) {
-    const n = ratings.length === 7 ? 7 : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
+    const n = ratings.length === 7 || ratings.length === 8 ? ratings.length : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
     const sum = r.reduce((a, b) => a + b, 0);
     const avg = sum / n;
     const extra = r.reduce((a, b) => a + Math.max(0, b - avg), 0);
@@ -40,7 +40,7 @@ window.RUT = window.RUT || {};
   }
   /** Unrounded version, handy for the UI ("80.7 → need +0.3"). */
   function squadRatingExact(ratings) {
-    const n = ratings.length === 7 ? 7 : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
+    const n = ratings.length === 7 || ratings.length === 8 ? ratings.length : 11, r = ratings.slice(0, n); while (r.length < n) r.push(0);      // v444: a match squad has 7, an SBC 11
     const sum = r.reduce((a, b) => a + b, 0), avg = sum / n;
     return (sum + r.reduce((a, b) => a + Math.max(0, b - avg), 0)) / n;
   }
@@ -58,7 +58,7 @@ window.RUT = window.RUT || {};
    */
   function chemistry(cards, formation) {
     formation = formation || RUT.State.FORMATION;
-    const TH = formation.length === 7 ? CHEM7 : CHEM_THRESHOLDS;
+    const TH = formation.length === 7 || formation.length === 8 ? CHEM7 : CHEM_THRESHOLDS;
     const onPos = cards.map((c, i) => !!c && c.altPositions.includes(formation[i]));
     const count = { club: {}, nation: {}, league: {} };
     cards.forEach((c, i) => {

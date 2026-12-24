@@ -17,10 +17,19 @@ window.RUT = window.RUT || {};
   const VERSION = 1;
   const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'tafc', 'tpsg', 'lmci', 'lfcb', 'lint', 'lbay', 'llen', 'lgal', 'potl', 'icon', 'hero'];   // v299: these can never be listed or sold
   const BASE_FORMATION = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW']; // 4-3-3 (attack): the formation every AI side's cards are picked for
-  const XI = 7;                                        // v444 (JODIO): the game is 7v7, keeper included
-  const FORMATION = ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
+  const XI = 8;                                        // v444 (JODIO): the game is 7v7, keeper included
+  const FORMATION = ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
   // v97: formations the player can pick. Slot order follows the engine's FORMATIONS table (keeper, back line left to right, midfield, forwards).
-  const FORMS = {
+  const FORMS = {      // v482 (JODIO): 7v7 = seven outfield players and a keeper
+    '331': { name: '3-3-1', pos: ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'] },
+    '313': { name: '3-1-3', pos: ['GK', 'CB', 'CB', 'CB', 'CM', 'LW', 'ST', 'RW'] },
+    '322': { name: '3-2-2', pos: ['GK', 'LB', 'CB', 'RB', 'CM', 'CM', 'ST', 'ST'] },
+    '232': { name: '2-3-2', pos: ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST', 'ST'] },
+    '241': { name: '2-4-1', pos: ['GK', 'CB', 'CB', 'LM', 'CM', 'CM', 'RM', 'ST'] },
+    '3121': { name: '3-1-2-1', pos: ['GK', 'LB', 'CB', 'RB', 'CDM', 'LM', 'RM', 'ST'] },
+    '412': { name: '4-1-2', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'ST', 'ST'] },
+  };
+  const FORMS7 = {
     '231': { name: '2-3-1', pos: ['GK', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'] },
     '321': { name: '3-2-1', pos: ['GK', 'LB', 'CB', 'RB', 'CM', 'CM', 'ST'] },
     '222': { name: '2-2-2', pos: ['GK', 'CB', 'CB', 'CM', 'CM', 'ST', 'ST'] },
@@ -30,7 +39,7 @@ window.RUT = window.RUT || {};
     '2121': { name: '2-1-2-1', pos: ['GK', 'CB', 'CB', 'CDM', 'LM', 'RM', 'ST'] },
   };
   /** The 11-a-side shapes: only for recordings made before v444, Rush and the AI's rosters. */
-  const FORMS11 = {
+  const FORMS11 = Object.assign({}, FORMS7, {
     '433': { name: '4-3-3', pos: BASE_FORMATION },
     '442': { name: '4-4-2', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'LM', 'CM', 'CM', 'RM', 'ST', 'ST'] },
     '4231': { name: '4-2-3-1', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'LW', 'CAM', 'RW', 'ST'] },
@@ -44,7 +53,7 @@ window.RUT = window.RUT || {};
     '3241': { name: '3-2-4-1', pos: ['GK', 'CB', 'CB', 'CB', 'CDM', 'CDM', 'LM', 'CAM', 'CAM', 'RM', 'ST'] },
     '4222': { name: '4-2-2-2', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CDM', 'CAM', 'CAM', 'ST', 'ST'] },
     '4321': { name: '4-3-2-1', pos: ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CDM', 'CM', 'CAM', 'CAM', 'ST'] },
-  };
+  });
 
   function freshState() {
     return {
@@ -214,14 +223,14 @@ window.RUT = window.RUT || {};
     },
 
     /** The club's formation key ('433', '442'...), or null for the default 4-3-3 (then the tactic trait picks the shape on the pitch). */
-    formationKey() { const k = this.data && this.data.formation; return k && FORMS[k] ? k : '231'; },
+    formationKey() { const k = this.data && this.data.formation; return k && FORMS[k] ? k : '331'; },
     /** v444 (JODIO): an 11-man squad becomes a 7-man one: the closest 7v7 shape, the best man for every place, the other starters go to free bench spots (nobody leaves the club). */
     toSeven() {
-      const d = this.data, M = { 433: '213', 442: '222', 4231: '231', 451: '231', 352: '132', 343: '213', 3331: '231', 532: '312', 541: '321', 4121: '2121', 3241: '231', 4222: '222', 4321: '231' };
-      if (!FORMS[d.formation]) d.formation = M[d.formation || '433'] || '231'; const pos = FORMS[d.formation].pos, rate = id => { const c = this.cardRaw(id); return c ? c.rating : 0; };
-      const left = d.squad.slots.filter(id => id && d.items[id]).sort((a, b) => rate(b) - rate(a)), out = new Array(XI).fill(null), take = (i, ok) => { const k = left.findIndex(id => { const c = this.cardRaw(id); return c && ok(c); }); if (k >= 0) out[i] = left.splice(k, 1)[0]; };
+      const d = this.data, M = { 433: '313', 442: '232', 4231: '331', 451: '241', 352: '232', 343: '313', 3331: '331', 532: '322', 541: '331', 4121: '3121', 3241: '241', 4222: '322', 4321: '331', 231: '331', 321: '331', 222: '232', 213: '313', 312: '322', 132: '232', 2121: '3121' };
+      if (!FORMS[d.formation]) d.formation = M[d.formation || '433'] || '331'; const pos = FORMS[d.formation].pos, rate = id => { const c = this.cardRaw(id); return c ? c.rating : 0; };
+      const nm = new Set(), left = d.squad.slots.filter(id => id && d.items[id]).sort((a, b) => rate(b) - rate(a)).concat((d.squad.bench || []).filter(id => id && d.items[id]).sort((a, b) => rate(b) - rate(a)), (d.club || []).filter(id => id && d.items[id] && !d.squad.slots.includes(id) && !(d.squad.bench || []).includes(id)).sort((a, b) => rate(b) - rate(a)).slice(0, 60)).filter(id => { const c = this.cardRaw(id); if (!c || nm.has(c.name)) return false; nm.add(c.name); return true; }), old = d.squad.slots.filter(Boolean), out = new Array(XI).fill(null), take = (i, ok) => { const k = left.findIndex(id => { const c = this.cardRaw(id); return c && ok(c); }); if (k >= 0) out[i] = left.splice(k, 1)[0]; };
       pos.forEach((p, i) => take(i, c => c.position === p)); pos.forEach((p, i) => { if (!out[i]) take(i, c => c.altPositions.includes(p)); }); pos.forEach((p, i) => { if (!out[i] && p !== 'GK') take(i, c => c.position !== 'GK'); });
-      d.squad.slots = out; d.squad.bench = (d.squad.bench || []).filter(id => id && !out.includes(id)); left.forEach(id => { if (d.squad.bench.length < 10 && !d.squad.bench.includes(id)) d.squad.bench.push(id); }); while (d.squad.bench.length < 10) d.squad.bench.push(null);
+      d.squad.slots = out; d.squad.bench = (d.squad.bench || []).filter(id => id && !out.includes(id)); left.forEach(id => { if (old.includes(id) && d.squad.bench.length < 10 && !d.squad.bench.includes(id)) d.squad.bench.push(id); }); while (d.squad.bench.length < 10) d.squad.bench.push(null);
       d.setPieces = null; (d.plays || []).forEach(p => { p.on = false; }); d.seven444 = true;
     },
     /** Rewrite the shared FORMATION array in place to the saved formation (the squad slots were saved in that layout already). */
