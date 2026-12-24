@@ -2042,6 +2042,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [478, '23 Dec 2026', ['<b>Low Driven Shot:</b> with this PlayStyle (+ or not), every shot under half the bar goes low.', '<b>Finesse shots</b> go in less, and only curl into the far post if you aim there. Moments stay the same.', '<b>Champions League:</b> from the round of 16 the computer scores about twice as often.']],
     [477, '23 Dec 2026', ['<b>Moments last 3 seconds at most,</b> from the name to the end of the move.', '<b>Fixed:</b> when you did not tap, the slow motion could stay on. Now the name goes away and the match carries on.', '<b>Power Shots</b> only from outside the box, with at least half the bar. <b>The bar fills faster.</b>', '<b>Aim with the mouse:</b> click and a line shows where you point, and the shot goes that way. The arrow over your player is gone.']],
     [476, '23 Dec 2026', ['<b>One button for moments and connections:</b> double tap SPACE, or DRIBBLE on a phone. Shooting moments also take a double tap on SHOOT.', '<b>Nothing to follow after that:</b> no circles, lines or name strips, only the move.']],
     [475, '23 Dec 2026', ['<b>Moments and connections with one button:</b> F on a keyboard, DRIBBLE on a phone. Or double tap SPACE or SHOOT. No more click cycles.', '<b>Mouse:</b> with the ball, left click shoots and right click passes. Without it, left click tackles and right click slides.', '<b>Double tap PASS for a through ball.</b> It never starts or stops a moment.']],
@@ -2549,7 +2550,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 36 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 37 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer

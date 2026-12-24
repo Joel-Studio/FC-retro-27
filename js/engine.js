@@ -492,6 +492,7 @@ window.RUT = window.RUT || {};
     [cfg.home, cfg.away].forEach((t, ti) => { if (t && t.smart > 1.5) this.players.forEach(p => { if (p.team === ti) p.iq = Math.min(1.2, p.iq + 0.3 * (t.smart - 1.5)); }); });   // v94: past 1.5 the football brain itself sharpens (2.0 = +0.15)
     if (this.brain) this.players.forEach(p => { p.iq = Math.min(1.15, p.iq + 0.1); });
     this.lvl = [cfg.home, cfg.away].map(t => clamp((t && t.lvl) || 0, 0, 10));      // v434 (JODIO): how strong a Champions side is, one step more every round: quicker feet and heads, cleaner tackles and passes, better finishing and keeping
+    this.kx = [cfg.home, cfg.away].map(t => (cfg.hx | 0) >= 37 && t && t.kx ? t.kx : 0); this.kx.forEach((k, i) => { if (k) { this.sharp[i] += KX_S * k; this.lvl[i] = Math.min(10, this.lvl[i] + KX_L * k); } });      // v478 (JODIO): from the round of 16 on the Champions League computer scores twice as often
     this.players.forEach(p => { const k = this.lvl[p.team]; if (k) { p.sprintMax *= 1 + 0.022 * k; p.jogMax *= 1 + 0.035 * k; p.accel *= 1 + 0.08 * k; p.turnAcc *= 1 + 0.08 * k; } });
     if ((cfg.hx | 0) >= 29) { const hm = cfg.humans || (cfg.humanTeam === 0 || cfg.humanTeam === 1 ? [cfg.humanTeam] : []); if (hm.length) [0, 1].forEach(i => { if (hm.includes(i)) return; this.sharp[i] += 0.25; this.lvl[i] = Math.min(10, this.lvl[i] + 0.5); }); }      // v469 (JODIO: smarter AI): the computer you play against decides quicker and is one half step stronger
     this.sharp = this.sharp.map((v, i) => v * (1 + 0.12 * this.lvl[i]));
@@ -1262,6 +1263,10 @@ window.RUT = window.RUT || {};
     return { body, mom, foot, lane: 1 + 0.5 * lane, tired, ft, across };
   };
 
+  /* v478 (JODIO): Champions League clubs from the round of 16 on: decide quicker, five steps stronger, shoot sooner, lose the ball less, beat the keeper more. Measured at round-of-16 strength: 3.9 -> 7.9 goals a match (26 to 35 matches). */
+  const KX_S = 1.2, KX_L = 5;
+  const KX_V = 0.1, KX_T = 0.45;
+  const KX_SAVE = 0.35;
   /** A kicked/loose ball struck on the move. Types: normal, low, finesse, chip, power, volley, header (and auto-picked by ball height). */
   P.shotType = function (p, opt) {
     if (opt.type) return opt.type;
@@ -1309,7 +1314,8 @@ window.RUT = window.RUT || {};
       const wide = (GOAL_HALF - 0.9) * (finesse ? 0.5 + 0.15 * fin0 : 0.72 + 0.22 * fin0);
       ty = PH2 + (Math.sign(off) || 1) * clamp(Math.max(Math.abs(off), wide), 0, GOAL_HALF - 0.6);
     }
-    if (open19 && finesse && Math.abs(PH2 - p.y) > 2 && d > 7) { const fs = Math.sign(PH2 - p.y); ty = PH2 + fs * (GOAL_HALF - 0.45 - 0.5 * (1 - nrm(s.finishing))); aim = fs * Math.max(0.6, Math.abs(aim)); }      // v447 (JODIO): a finesse shot always bends into the far post
+    if (open19 && finesse && Math.abs(PH2 - p.y) > 2 && d > 7) { const fs = Math.sign(PH2 - p.y); ty = PH2 + fs * (GOAL_HALF - 0.45 - 0.5 * (1 - nrm(s.finishing))); aim = fs * Math.max(0.6, Math.abs(aim));
+      if (this.hx >= 37 && bar != null) { const w = opt.ty != null ? opt.ty - PH2 : aim * GOAL_HALF; this._fq9 = w * fs > 1.2 ? 1 : 0; if (!this._fq9) ty = PH2 + clamp(w, -(GOAL_HALF - 0.6), GOAL_HALF - 0.6); } }      /* v478 (JODIO): your finesse shot only curls into the far post when you aim there; aimed at the keeper or the near post it goes there, and is easy to save */      // v447 (JODIO): a finesse shot always bends into the far post
     const ps0 = p.card.position, elite = ((!!this.tac[p.team].elite || ps0 === 'ST' || ps0 === 'CF' || ps0 === 'RW' || ps0 === 'LW' || this.uclT[p.team]) && !this.ctlOf(p) && !p.isGK) || !!opt.onFrame;   // A1 teams, and every AI striker / winger in any league: shots always on frame
     const autoA = !!opt.auto || elite, humanAs = (autoA || ((bar != null || opt.human) && this.assist !== 'manual')) && (!opt.long || elite) && !this.penaltyKick;
     // auto-assist with no aim given: pick a corner away from the keeper; how close to the post depends on the shooter's finishing
@@ -1450,7 +1456,7 @@ window.RUT = window.RUT || {};
     if (volley) vz = 0.3 + this.rng() * 1.2 * (1 - fin) + lift * 0.6 + Math.max(0, b.z - 0.5) * -0.8;       // taken on the half-turn: keeps down if it is hit cleanly
     if (head) vz = -(0.6 + 2.6 * nrm(s.headingAccuracy) * jt) * (1 + 0.5 * clamp((nrm(s.headingAccuracy || 55) - 0.6) / 0.4, 0, 1)) + (1 - jt) * 3.2 + this.gauss() * 0.5 * (1 - fin);   // v327: a good header is driven down and bounces up past the keeper   // nodded down; a mistimed jump sends it up
     if (scuff) vz *= 0.5;
-    if (finesse && curlComp && !chip && !isPen && Math.abs(p.y - PH2) > 2 && Math.abs(gx - p.x) > 4) {   // v223 (JODIO): a finesse shot to the far post finishes at the far post: aim error may push it wide, not back into the middle
+    if (finesse && curlComp && !chip && !isPen && this._fq9 !== 0 && Math.abs(p.y - PH2) > 2 && Math.abs(gx - p.x) > 4) {   // v223 (JODIO): a finesse shot to the far post finishes at the far post: aim error may push it wide, not back into the middle
       const dx = gx - p.x, ay = p.y + Math.tan(ang) * dx, fs = Math.sign(PH2 - p.y);
       if (Math.sign(ay - PH2) === fs || Math.abs(ay - PH2) < 1) { const minOff = open19 ? GOAL_HALF - 0.75 - 0.9 * (1 - fin) : GOAL_HALF - 2.5 - 1.0 * (1 - fin); if ((ay - PH2) * fs < minOff) ang = Math.atan2(PH2 + fs * minOff - p.y, dx); }
     }
@@ -1723,7 +1729,7 @@ window.RUT = window.RUT || {};
     p -= 0.07 * (car.pf['Enforcer'] || 0); p += 0.03 * (def.pf['Enforcer'] || 0);                // v148 Enforcer: a carrier shields the ball better, a defender wins the shoulder challenge more
     p *= 1 + 0.35 * (def.pf['Anticipate'] || 0); // Anticipate+: +35% tackle success
     p += (this.defQ(def) - 0.5) * 0.3;                                   // all-round defending: the better the defender, the more often he wins the ball
-    p += 0.05 * (this.lvl[def.team] - this.lvl[car.team]);
+    p += 0.05 * (this.lvl[def.team] - this.lvl[car.team]); if (this.kx[car.team] && !this.ctlOf(car)) p -= KX_T; /* v478: harder to win the ball from him */
     p = clamp(p, 0.1, this.tac[def.team].hot > 1 ? 0.95 : 0.86);
     const fromBehind = slide && (def.fx * car.fx + def.fy * car.fy) > 0.5;
     let foulP = slide ? (fromBehind ? 0.8 : 0.3) : 0.2;
@@ -2420,7 +2426,7 @@ window.RUT = window.RUT || {};
         const aim = fb ? 0 : c.aimSet != null ? c.aimSet : dy < -0.3 ? -1 : dy > 0.3 ? 1 : 0; c.aimSet = null; c.hfx = null; c.hfy = null; c.side = 0; c.sideT = 0;   // the arrow's aim (A / D or mouse); without one, ↑ far post, ↓ near post
         // shot type: hold SHOOT, tap LOB for a chip, THRU for a finesse curler, both for a low driven shot; a full bar is a power shot
         const m = c.mod || {}; c.mod = null;
-        const type = m.lob && m.through ? 'low' : m.lob ? 'chip' : m.through ? 'finesse' : (power > 0.93 && !(p.pf['Finesse Shot'] || 0) ? 'power' : null);
+        const type = m.lob && m.through ? 'low' : m.lob ? 'chip' : m.through ? 'finesse' : (power > 0.93 && !(p.pf['Finesse Shot'] || 0) ? 'power' : this.hx >= 37 && power < 0.5 && (p.pf['Low Driven Shot'] || 0) > 0 && !spm && !this.penaltyKick && !(b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45) ? 'low' : null);      /* v478 (JODIO): under half the bar, a player with Low Driven Shot (+ or not) hits it low */
         const pw = clamp(power, 0.2, 1);
         const h21 = this.hx >= 21 && !spm && !this.sp && !this.penaltyKick && this.phase === 'play' && !(b.airZ > 1.2 && this.t - (b.airT || -9) < 0.45);
         if (h21) {      // v451 (JODIO): time to see the strike: the big ones take longer, with a man on him he has to hurry
@@ -3555,7 +3561,7 @@ window.RUT = window.RUT || {};
       } else if (q.type === 5) {
         const wf = (p.card.details && p.card.details.weakFoot) || 3, fk = this.strikeFoot(p, (dir > 0 ? PITCH_W : 0) - p.x, PH2 - p.y), ang = f[11], clear = f[12], sk = dG < 19 ? f[17] : f[18];
         v += dG < 14 ? 0.1 : dG < 19 ? 0.075 : dG < 24 ? X[10] * (0.4 + sk) : dG < 28 ? -0.03 + 0.04 * sk * clear : -0.1 + 0.05 * sk * clear;
-        v += 0.04 * (clear - 0.45) - 0.05 * Math.max(0, f[16] - 0.3) - 0.06 * Math.max(0, 0.35 - ang); if (fk.weak) v -= 0.006 * (5 - wf);
+        v += 0.04 * (clear - 0.45) - 0.05 * Math.max(0, f[16] - 0.3) - 0.06 * Math.max(0, 0.35 - ang); if (fk.weak) v -= 0.006 * (5 - wf); if (this.kx[p.team] && dG < 25) v += KX_V * (0.5 + clear); /* v478: he takes his chances sooner */
       } else {
         const o = q.o, op = f[11], ln = f[12], ty = Math.abs(f[7]), oW = /^[LR][WM]$/.test(o.card.position) || /^[LR]W?B$/.test(o.card.position) && f[8] > 0, wide = ty > 0.5, far = wide && (o.y - PH2) * S < 0 && !mid || wide && f[10] * 40 > 22, box = f[15] * 60 < 20 && ty < 0.36;
         if (f[18]) return -0.01;
@@ -4565,12 +4571,13 @@ window.RUT = window.RUT || {};
     { const fx = b.shot.fx != null ? b.shot.fx : b.shot.by.x, gxl = this.teams[b.shot.team].dir > 0 ? PITCH_W : 0;      // v188 (JODIO): a low drive from far outside the box is saved
       if (lowBall && Math.abs(fx - gxl) > 22 && shoS < 90) p = Math.max(p, 0.97); }
     p += 0.045 * (this.lvl[gk.team] - this.lvl[b.shot.team]);
-    p = clamp(p, this.tac[b.shot.team].gb > 1 && !this.ctlOf(b.shot.by) ? 0.55 - 0.07 * this.lvl[b.shot.team] : 0.1, eg > 0 && shoS < 80 ? 0.995 : 0.98);   // v301 (JODIO): even the top AI's best chances are saved about half the time: they score through the number of chances
+    p = clamp(p, this.tac[b.shot.team].gb > 1 && !this.ctlOf(b.shot.by) ? (this.kx[b.shot.team] ? 0.06 : 0.55 - 0.07 * this.lvl[b.shot.team]) : 0.1, eg > 0 && shoS < 80 ? 0.995 : 0.98);   // v301 (JODIO): even the top AI's best chances are saved about half the time: they score through the number of chances
     if (k70) p = 0.7;
     this.stats.onTarget[b.shot.team]++;
     this.ev('sot', b.shot.by, { team: b.shot.team });
     if (this._so && this._so.fk) p = clamp(0.84 - 0.16 * Math.abs(b.y - PH2 - this._so.gy) + 0.3 * (nrm(s.gkReflexes) - 0.7), 0.08, 0.9);      // v426: a free-kick shootout is about placing it away from where the keeper stands
     if (this.hx >= 29) p -= 0.05 * ((b.shot.by.luck || 0) - (gk.luck || 0));      // v469: luck
+    if (this.kx[b.shot.team] && !this.ctlOf(b.shot.by)) p = Math.max(0.06, p - KX_SAVE * this.kx[b.shot.team]);      // v478
     if (b.shot.sm) p = b.shot.sm === 1 ? 0.2 : Math.max(p, 0.72);
     if (b.shot.far9) p = 1;      // v468
     const saved = this.rng() < p; if (!saved) b.shot.beat = true;
@@ -7624,9 +7631,10 @@ void main(){
   };
 
   /* v467 (JODIO): every shot of a Champions League club goes on target. Whatever the strike was, a ball that would miss is put just inside the post, or under the bar. */
+  const KX_FAR = 0.55;
   const shoot0 = P.shoot;
   P.shoot = function (p) {
-    const out = shoot0.apply(this, arguments), b = this.ball; if (this.hx >= 28 && b.shot && b.shot.by === p && !b.owner && !b.shot.l9 && !(this.hx >= 29 && this.smR && this.smR[p.team] && this.smR[p.team].p === p)) { b.shot.l9 = 1; b.shot.far9 = !this.penaltyKick && !b.shot.fk && !(this.sp && this.sp.taker === p) && this.rng() < 1 - (this.inBox(p, 1 - p.team) ? 1 : 0.55) * (b.trailType === 'finesse' || b.shot.type === 'finesse' ? 0.7 : 1); }
+    this._fq9 = null; const out = shoot0.apply(this, arguments), b = this.ball; if (this._fq9 != null && b.shot && b.shot.by === p) b.shot.fq9 = this._fq9; if (this.hx >= 28 && b.shot && b.shot.by === p && !b.owner && !b.shot.l9 && !(this.hx >= 29 && this.smR && this.smR[p.team] && this.smR[p.team].p === p)) { b.shot.l9 = 1; b.shot.far9 = !this.penaltyKick && !b.shot.fk && !(this.sp && this.sp.taker === p) && this.rng() < 1 - (this.inBox(p, 1 - p.team) ? 1 : 0.55) * (b.trailType === 'finesse' || b.shot.type === 'finesse' ? (this.hx >= 37 ? (b.shot.fq9 === 0 ? 0.3 : 0.63) : 0.7) : 1) - (this.kx[p.team] && !this.ctlOf(p) ? KX_FAR * this.kx[p.team] : 0); }
     const sm9 = this.hx >= 29 && this.smR && this.smR[p.team], smK = sm9 && sm9.p === p && sm9.ok;
     if (smK && b.shot && !b.owner && b.shot.type === 'chip') { const gx = this.teams[p.team].dir > 0 ? PITCH_W : 0, gk = this.players.find(q => q.isGK && q.team !== p.team), D = Math.abs(gx - b.x), ty = PH2 + (gk && gk.y > PH2 ? -1 : 1) * GOAL_HALF * 0.45, sp = clamp(D * 0.85, 8, 15), T = D / sp, a = Math.atan2(ty - b.y, gx - b.x); b.vx = Math.cos(a) * sp * 1.04; b.vy = Math.sin(a) * sp * 1.04; b.vz = (1.5 + 4.905 * T * T) / T; b.spin = b.tspin = 0; b.shot.on9 = 1; b.shot.kn = null; if (gk) gk.cool.stun = Math.max(gk.cool.stun, 0.55); }      // v469: over him and down under the bar
     if ((this.uclT[p.team] && !this.ctlOf(p) || smK) && b.shot && b.shot.by === p && !b.owner && !this.penaltyKick && !b.shot.on9) {
