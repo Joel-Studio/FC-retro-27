@@ -321,8 +321,8 @@ window.RUT = window.RUT || {};
 
     /** v311 (JODIO): weekend boost, +50% on every kind of income (match, league, Top 5, Champions League, Rivals, quests) on Saturday and Sunday (the player's local days). */
     weekendK() { const d = new Date().getDay(); return d === 0 || d === 6 ? 1.5 : 1; },
-    /** v491 (JODIO): REBIRTH. Win the Champions League twice, start again from zero, and everything you earn after it goes 20% faster, for each rebirth (5 at most). d.rb = { n, titles, at, x: what the bonus has paid }. */
-    RB_NEED: 2, RB_STEP: 0.2, RB_MAX: 5,
+    /** v491 (JODIO): REBIRTH. Win the Champions League (v492: once), start again from zero, and everything you earn after it goes 20% faster, for each rebirth (5 at most). d.rb = { n, titles, at, x: what the bonus has paid }. */
+    RB_NEED: 1, RB_STEP: 0.2, RB_MAX: 5,
     rebirths() { return Math.max(0, Math.min(this.RB_MAX, ((this.data && this.data.rb) || {}).n | 0)); },
     rebirthK() { return 1 + this.RB_STEP * this.rebirths(); },
     /** What the bonus adds to an amount you earned. */

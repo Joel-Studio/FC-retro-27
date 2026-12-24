@@ -223,8 +223,8 @@
   function rbCard() {
     const q = State.rebirthInfo(), pct = Math.round(State.RB_STEP * 100), cups = Array.from({ length: q.need }, (_, i) => `<i class="${i < q.titles ? 'on' : ''}">&#127942;</i>`).join('');
     return `<div class="px rb-card ${q.ok ? 'go' : ''}"><div class="row between"><h3>Rebirth${q.n ? ' ' + q.n : ''}</h3>${q.n ? `<b class="gold">+${q.n * pct}%</b>` : ''}</div>
-      <div class="rb-cups">${cups}<span>${q.max ? 'Highest rebirth reached' : q.titles + ' of ' + q.need + ' Champions League wins'}</span></div>
-      <p class="dim" style="font-size:12px">${q.max ? 'You have done all ' + q.n + ' rebirths.' : `Win the Champions League ${q.need} times, then start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in <b class="good">${pct}% faster</b>${q.n ? ' on top of the ' + q.n * pct + '% you have now' : ''}, for good.`}${q.n ? ` Paid by your bonus so far: ${fmt((D().rb || {}).x || 0)} coins.` : ''}</p>
+      <div class="rb-cups">${cups}<span>${q.max ? 'Highest rebirth reached' : q.titles + ' of ' + q.need + ' Champions League win' + (q.need > 1 ? 's' : '')}</span></div>
+      <p class="dim" style="font-size:12px">${q.max ? 'You have done all ' + q.n + ' rebirths.' : `Win the Champions League${q.need > 1 ? ' ' + q.need + ' times' : ''}, then start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in <b class="good">${pct}% faster</b>${q.n ? ' on top of the ' + q.n * pct + '% you have now' : ''}, for good.`}${q.n ? ` Paid by your bonus so far: ${fmt((D().rb || {}).x || 0)} coins.` : ''}</p>
       ${q.ok ? '<button class="btn y" data-act="rebirth">Rebirth now</button>' : ''}</div>`;
   }
   function rbShow(n) {
@@ -1924,7 +1924,7 @@ bringClub(t); }, true);
       const o = C.record(...(nx.ko ? r.score : penScore(r)), r.pens ? (r.pens[0] > r.pens[1] ? 0 : 1) : null); if (!o) return ''; updateHeader();
       const sum = leg === 2 ? `<p class="gold">On aggregate: ${o.agg.join(' - ')}${r.pens ? ', penalties ' + r.pens.join(' - ') : ''}</p>` : '';
       if (o.leg) return '';
-      if (o.champion) return sum + `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>${(q => q.max ? '' : q.ok ? '<p class="gold">You can do a REBIRTH now: open the Champions League page.</p>' : `<p class="gold">Rebirth: ${q.titles} of ${q.need} Champions League wins.</p>`)(State.rebirthInfo())}`;
+      if (o.champion) return sum + `<p class="good">CHAMPIONS OF EUROPE! +${fmt(o.bonus)} coins.</p>${(q => q.max ? '' : q.ok ? '<p class="gold">You can do a REBIRTH now: open the Champions League page.</p>' : `<p class="gold">Rebirth: ${q.titles} of ${q.need} Champions League win${q.need > 1 ? 's' : ''}.</p>`)(State.rebirthInfo())}`;
       if (o.out || o.outNow) return sum + `<p class="bad">${o.outNow ? 'League phase over: ' + ord(o.rank) + '. You are out of the Champions League.' : 'Knocked out of the Champions League.'}</p>`;
       if (o.drawn) return `<p class="good">League phase over: ${ord(o.rank)}. ${o.rank <= 8 ? 'Straight into the round of 16' : 'Into the knockout play-off'} (+${fmt(o.bonus)} coins).</p>`;
       return sum + (o.bonus ? `<p class="good">Through to the ${C.STAGE_NAME[C.get().stage]} (+${fmt(o.bonus)} coins).</p>` : ''); } });
@@ -2060,6 +2060,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [492, '24 Dec 2026', ['<b>Rebirth needs only 1 Champions League win now,</b> not 2.']],
     [491, '24 Dec 2026', ['<b>REBIRTH.</b> Win the Champions League 2 times and you can start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in 20% faster, for good. Each new rebirth adds 20% more, up to 5 times. You find it on the Champions League page and in the Trophy Room.', '<b>The best players are 50% harder to pack:</b> half the chance of an 88+ player and of a special card, and the highest cards in the picks come half as often. Guaranteed cards stay guaranteed.']],
     [490, '24 Dec 2026', ['<b>Tactics matter in 5v5 and 7v7.</b> Every tactic has its own shape, passing and pressing, and your team keeps to it.', '<b>Game plan meter</b> under the score: play the way your tactic wants and it fills. When it is full the plan is ON for 15 seconds: the whole team thinks and moves faster and its own passes arrive.', '<b>Role+ and Role++</b> change what a player does: a poacher follows in every shot, a stopper steps in front of his man, a playmaker gets free and somebody runs for him.', '<b>Connections: any 2 players of the same club.</b> Tap 1 time, then 2 times, then 3 times while the bar is green (Q, SPACE, or DRIBBLE on a phone). In time, it always works.', '<b>Keeper rush: press E twice.</b> Phone: KEEPER.', '<b>Gametraits+ always work:</b> Range Finder+ and Time Finisher+ always hit the target and score about 9 of 10.', '<b>Computer teams defend corners</b> man for man.']],
     [489, '24 Dec 2026', ['<b>The Player of the Year Guaranteed Pick now shows 6 cards</b> and you keep 2 of them.']],
