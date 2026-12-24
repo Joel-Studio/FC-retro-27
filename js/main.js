@@ -245,7 +245,7 @@
   const rbNext = () => { const b = D().rb; let L = RB_M.filter(x => x.id !== b.mi && (!x.can || x.can())); b.mi = L[Math.floor(Math.random() * L.length)].id; };
   const rbState = () => { const b = D().rb; if (!b || !State.rebirths()) return null; b.m = b.m | 0; b.s = b.s | 0; b.w = b.w | 0; if (!RB_M.some(x => x.id === b.mi)) rbNext(); return Object.assign({ boss: b.m % RB_BOSS === RB_BOSS - 1, mission: RB_M.find(x => x.id === b.mi), pack: RUT.Packs.PACKS[RB_PACKS[Math.floor(b.s / 5) % RB_PACKS.length]] }, b); };
   /** The opponent of a reborn club. */
-  const rbAway = (t, boss) => Object.assign({}, t, { lvl: Math.min(10, (t.lvl || 0) + (t.ucl ? RBH.ul : RBH.l) + (boss ? 1 : 0)), sharp: Math.max(1, t.sharp || 1) * (t.ucl ? RBH.uk : RBH.k), kx: Math.max(t.kx || 0, t.ucl ? RBH.ux : 0) || undefined }, boss ? { kit: ['#15151c', '#ffcf4a'] } : {}), RBH = { l: 2, k: 1.25, ul: 3, uk: 1.4, ux: 0 };
+  const rbAway = (t, boss) => Object.assign({}, t, { rb: 1, lvl: Math.min(10, (t.lvl || 0) + (t.ucl ? RBH.ul : RBH.l) + (boss ? 1 : 0)), sharp: Math.max(1, t.sharp || 1) * (t.ucl ? RBH.uk : RBH.k), kx: Math.max(t.kx || 0, t.ucl ? RBH.ux : 0) || undefined }, boss ? { kit: ['#15151c', '#ffcf4a'] } : {}), RBH = { l: 2, k: 1.25, ul: 3, uk: 1.4, ux: 0 };
   /** The mission on the screen while you play. */
   function rbChip(m, wrap, q) {
     const e = document.createElement('div'); e.className = 'rb-chip' + (q.boss ? ' boss' : ''); e.innerHTML = `<b>${q.boss ? 'BOSS MATCH · 2 STARS' : 'MISSION · 1 STAR'}</b><span>${esc(q.mission.t)}</span><i></i>`; wrap.append(e); const i = e.querySelector('i'); setTimeout(() => e.classList.add('sm'), 9000);
@@ -2091,6 +2091,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [495, '24 Dec 2026', ['<b>After a rebirth every computer team is smarter and defends much better.</b> They read your passes and step in, stay close to their man, close the man on the ball at once and stand in the way of your shots. Look before you pass, and move the ball quickly.']],
     [494, '24 Dec 2026', ['<b>After a rebirth the game is 50% harder and has more to play for.</b> Every match gives you a mission. Do it and you win a star, 5 stars win a pack. Every 5th match is a Boss match for 2 stars, and every 3rd win in a row gives a star.', '<b>All packs are weaker after a rebirth:</b> the best players and special cards come half as often. Guaranteed cards stay guaranteed.', '<b>Connections are only for Team of the Year and Team of the League cards.</b> Special Moments are only for those and for Player of the Year and Player of the League cards.']],
     [493, '24 Dec 2026', ['<b>A rebirth turns off every other money boost:</b> the 3x coins, the +90%, the +30% and the weekend boost. Only the rebirth boost stays. Goals against you, defeats and prizes shrink the same way. Clubs without a rebirth keep everything.']],
     [492, '24 Dec 2026', ['<b>Rebirth needs only 1 Champions League win now,</b> not 2.']],

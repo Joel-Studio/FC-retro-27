@@ -513,6 +513,7 @@ window.RUT = window.RUT || {};
     // v120: past smart 2 the side also thinks faster (smart 4 = decisions twice as quick) and its passes find their man more truly
     this.pressMask = cfg.pressMask == null ? 7 : cfg.pressMask;
     this.pressT = Array.isArray(cfg.press) ? [cfg.press[0] || 0, cfg.press[1] || 0] : [0, 0];   // v309 balancer pressure per side
+    this.rbT = [cfg.home, cfg.away].map(t => (t && t.rb ? 1 : 0)); this.players.forEach(p => { if (this.rbT[p.team] && !p.isGK) p.iq = Math.min(1.2, p.iq + 0.15); });      // v495 (JODIO): the opponents of a reborn club, see rbDef
     this.uclT = [cfg.home, cfg.away].map(t => !!(t && t.ucl));      // v467 (JODIO): Champions League clubs: every shot on target, passes with 95% less error, better reading and cleaner tackles at the back
     this.smartT = [cfg.home, cfg.away].map(t => (t && t.smart) || 1); this.teamIQ = [cfg.home, cfg.away].map(t => (t && t.teamIQ) || 1); /* v201: Champions League sides play 1.5x more as a team */ this.thinkK = this.smartT.map(v => v > 2 ? 2 / v : 1);
     /* v481 (JODIO): a person's own team. Team-mates get to their place faster and get free (below); a highly rated defender reads the game, gets there and wins the ball more: nothing at 80, all of it from 95. */
@@ -2516,7 +2517,7 @@ window.RUT = window.RUT || {};
     if (p._dq == null) {
       const s = p.card.sub;
       p._dq = clamp(0.32 * nrm(s.standingTackle) + 0.26 * nrm(s.defAwareness) + 0.14 * nrm(s.interceptions) + 0.1 * nrm(s.slidingTackle) + 0.1 * nrm(s.strength) + 0.08 * nrm(s.aggression)
-        + (this.uclT[p.team] ? 0.14 : 0) + 0.06 * (p.pf['Anticipate'] || 0) + 0.04 * (p.pf['Bruiser'] || 0) + 0.04 * (p.pf['Jockey'] || 0) + (p.tr.has('stp') ? 0.04 : 0), 0, 1);
+        + (this.uclT[p.team] ? 0.14 : 0) + (this.rbT[p.team] ? 0.12 : 0) + 0.06 * (p.pf['Anticipate'] || 0) + 0.04 * (p.pf['Bruiser'] || 0) + 0.04 * (p.pf['Jockey'] || 0) + (p.tr.has('stp') ? 0.04 : 0), 0, 1);
     }
     return p._dq;
   };
@@ -2537,7 +2538,7 @@ window.RUT = window.RUT || {};
   const ORG = { cov: 4.9, covIn: 0.5, tight: 1.5, loose: 4.6, lane: 0.125, blockW: 37, shift: 0.55, trig: 2.3, sup: 9.8, supB: 8.4, wide: 0.41, rest: 13, space: 11 };
   Match.ORG = ORG;
   const ORG29 = Object.assign({}, ORG, { cross: 0.78, hdr: 0.5 }); Match.ORG29 = ORG29;      // v469: 1,938 training matches on the bigger pitch and goal found nothing better than the old numbers, so only crossing is new
-  P.orgOf = function (t) { if (this.hx >= 44 && !(this._orgP && this._orgP[t])) return this.tcOf(t).O; return this._orgP && this._orgP[t] || (this.hx >= 29 ? ORG29 : ORG); };
+  P.orgOf = function (t) { if (this.hx >= 44 && !(this._orgP && this._orgP[t])) return this.rbT[t] ? this.rbOrg(t) : this.tcOf(t).O; return this._orgP && this._orgP[t] || (this.hx >= 29 ? ORG29 : ORG); };
   /** v466 (JODIO: play by their position, a striker is a poacher). The man of a team who stays up front: its most central striker. */
   P.poacher = function (team) {
     const K = '_poa' + team, c = this[K]; if (c && this.t - c.t < 1 && this.t >= c.t) return c.p; const F = FORMATIONS[this.tac[team].formation]; let q = null, bs = -1e9;
@@ -2711,6 +2712,7 @@ window.RUT = window.RUT || {};
     if (org && !p.isGK && !weHave) {
       const ours = !theyHave && b.passTo && b.passTo.p.team === p.team && !b.shot;
       if (ours && b.passTo.p !== p && p.plan) { this.seek(p, p.plan.x, p.plan.y, false); return; }      // our own pass is rolling: everybody keeps his place, only the receiver goes to the ball
+      if (this.rbT[p.team] && !ours && this.rbDef(p, chaser)) return;
       if (this.hx >= 44 && !ours && p !== chaser && this.roleDef(p)) return;
       if (!ours && (p !== chaser || !theyHave && b.passTo && b.passTo.p.team !== p.team) && !(kclaim && !theyHave) && this.orgMove(p)) return;
     }
@@ -4767,7 +4769,7 @@ window.RUT = window.RUT || {};
     this.players.forEach(p => {
       if (p === b.noPick || p.cool.stun > 0 || p.dummy === 'cone' || b.smP && p.team !== b.smP.q.team || p.isGK && b.ckT && this.t < b.ckT.until && !b.ckT.gk && !b.shot && p.team !== b.ckT.team && Math.abs(b.x - (this.teams[p.team].dir > 0 ? 0 : PITCH_W)) > 1.6 || b.shot && b.shot.sm === 3) return;
       if (b.shot && !p.isGK) {                                           // a struck shot flies through outfield players: no blocks, no bounces ... except a defender with the Block PlayStyle (v148)
-        const bl = Math.max(p.pf['Block'] || 0, p._lkD > this.t ? 1.5 : 0);
+        const bl = Math.max(p.pf['Block'] || 0, p._lkD > this.t ? 1.5 : 0, this.rbT[p.team] && !p.isGK && !this.ctlOf(p) ? 0.9 : 0);
         if (bl && b.shot.sm !== 3 && p.team !== b.shot.team && b.z < 1.6 && dist(p, b) < 0.8 + 1.0 * bl && !(b.shot.bl && b.shot.bl.has(p))) {
           (b.shot.bl || (b.shot.bl = new Set())).add(p);
           if (this.rng() < 0.2 + 0.3 * bl) { this.deflect(p, 0.35); if (this.hx >= 10 && Math.abs(b.x - (this.teams[p.team].dir > 0 ? 0 : PITCH_W)) < 16 && this.rng() < 0.5) { this.turnBehind(p.team, b.y - p.y, false); b.shot = null; b.last = p; } this.fx({ type: 'text', x: p.x, y: p.y - 2, text: 'BLOCK!', color: '#7fb8ff', life: 0.7 }); this.psIcon(p, 'Block', 1.2); }
@@ -4792,6 +4794,7 @@ window.RUT = window.RUT || {};
         // cutting out a pass is hard: only a 90+ Interceptions player reads and reaches it like a specialist (Intercept+ counts as +20)
         const ic = clamp(((s.interceptions || 60) + 20 * (p.pf['Intercept'] || 0) - 60) / 30, 0, 1);
         if (b.passTo && b.passTo.p !== p && !b.shot) r *= (0.14 + 0.86 * ic * ic) * 0.9 * (1 + IC_PSC * (PSC - 1));
+        if (this.rbT[p.team] && b.passTo && b.passTo.p.team !== p.team && !b.shot && !b.smP && !p.isGK) r *= 1.35;      // v495: he reads the pass, so his foot is there
         if (b.passTo && b.passTo.p !== p && !b.shot) { const lc = Math.min(2.4, gtLv(p, 'lane')); if (lc && (this.hx < 7 || (p._lnP !== b.passTo && (p._lnP = b.passTo, p._lnR = this.gtRoll(p, 'lane')), p._lnR))) { r *= 1 + 0.8 * lc; this.gtPop(p, 'lane'); } }
         r += 0.2 * ic; r *= 0.78;                                          // v184 (JODIO): shorter interception reach
         if (!p.isGK && sp > 3 && ((b.x - p.x) * b.vx + (b.y - p.y) * b.vy) > 0) return;   // v184: a ball already past him (moving away) can't be cut out from behind
@@ -7792,6 +7795,31 @@ void main(){
       r.x = own + dir * Math.max(3, x); });
   };
 
+/* ------------------------- v495 (JODIO: "make all AI smarter and better at defending" after a rebirth) ------------------------- */
+  /** Their shape without the ball: closer to their men, more in the passing lanes, and they hunt longer after losing it. */
+  P.rbOrg = function (t) { const c = this.tcOf(t), K = this._rbO || (this._rbO = [null, null]); if (!K[t] || K[t].c !== c) K[t] = { c, O: Object.assign({}, c.O, { tight: c.O.tight * 0.75, loose: c.O.loose * 0.68, cov: c.O.cov * 0.85, lane: 0.2, trig: c.O.trig + 1.2 }) }; return K[t].O; };
+  /** The best man to cut out a pass: the first who can be on its way before it arrives. Worked out once for each moment. */
+  P.rbReader = function (team) {
+    const b = this.ball, K = this._rbR || (this._rbR = [null, null]), c = K[team]; if (c && c.k === (this.tk / 3 | 0)) return c; let q = null, m = null; const T = b.passTo && b.passTo.p, v = len(b.vx, b.vy), ta = T ? dist(T, b) / Math.max(6, v) : 1.2;
+    if (b.z < 2.4 || v > 5) for (const p of this.players) { if (p.team !== team || p.isGK || p.cool.stun > 0 || this.ctlOf(p) || p.dummy) continue; const x = this.smMeet(p); if (x && x.t < ta + 0.12 && (!m || x.t < m.t)) { m = x; q = p; } }
+    return (K[team] = { k: this.tk / 3 | 0, p: q, m });
+  };
+  /** One of them without the ball. True when he has something better to do than his place in the block. */
+  P.rbDef = function (p, chaser) {
+    const b = this.ball, car = b.owner, dir = this.teams[p.team].dir, own = dir > 0 ? 0 : PITCH_W; if (p.isGK || this.sp || p.cool.stun > 0) return false;
+    if (!car && b.passTo && b.passTo.p && b.passTo.p.team !== p.team && !b.shot && !b.smP) {      // a pass is on its way: the one who can reach it goes, and the marker steps in front of his man
+      const R = this.rbReader(p.team); if (R.p === p) { p._lkSp = this.t + 0.2; p.sprinting = true; this.seek(p, R.m.x, R.m.y, true); return true; }
+      const T = b.passTo.p; if (dist(p, T) < 5 && !(R.p && dist(R.p, T) < 3) && (T.x - p.x) * dir > -1) { const l = dist(T, b) || 1; p._lkSp = this.t + 0.2; this.seek(p, T.x + (b.x - T.x) / l * 1.4, T.y + (b.y - T.y) / l * 1.4, true); return true; } return false;
+    }
+    if (!car || car.team === p.team || car.isGK) return false; const D = len(own - car.x, PH2 - car.y);
+    if (p !== chaser && D < 31 && D > 6) {      // he can shoot: the nearest man on the goal side stands in the way of the ball
+      const K = this._rbB || (this._rbB = [null, null]); let c = K[p.team]; if (!c || c.k !== (this.tk / 6 | 0)) { let q = null, bd = 9; const x = car.x + (own - car.x) / D * 2.6, y = car.y + (PH2 - car.y) / D * 2.6; for (const o of this.players) if (o.team === p.team && !o.isGK && o !== chaser && !this.ctlOf(o) && o.cool.stun <= 0 && Math.abs(o.x - own) < Math.abs(car.x - own) + 1) { const l = len(o.x - x, o.y - y) - (c && c.p === o ? 1.5 : 0); if (l < bd) { bd = l; q = o; } } c = K[p.team] = { k: this.tk / 6 | 0, p: q }; }
+      if (c.p === p) { p._lkSp = this.t + 0.15; this.seek(p, car.x + car.vx * 0.15 + (own - car.x) / D * 2.6, car.y + car.vy * 0.15 + (PH2 - car.y) / D * 2.6, true); return true; }
+    }
+    if (p === chaser && dist(p, car) > 3 && dist(p, car) < 20) p._lkSp = this.t + 0.15;      // he closes the space at once, then stays on his feet
+    return false;
+  };
+
 /* ------------------------- v490 (JODIO): ROLE+ ------------------------- */
   /* What a role does, done by a man who really knows it. + does it now and then, ++ every time it is on. Nothing here touches a stat: it is where he goes, when he goes and how fast he sees it. */
   const RK = { 'fc-af': 'run', 'fc-poa': 'box', 'fc-f9': 'pocket', 'fc-tf': 'hold', 'st-poach': 'box', 'st-tar': 'hold', 'st-comp': 'run', 'st-f9': 'pocket', 'st-2nd': 'pocket', 'st-prs': 'run', 'st-chn': 'run', 'st-sub': 'run', 'fc-wng': 'line', 'fc-wm': 'line', 'fc-wpm': 'pocket', 'fc-if': 'cutin', 'w-trad': 'line', 'w-inv': 'cutin', 'w-run': 'run', 'w-def': 'pocket',
@@ -7799,7 +7827,7 @@ void main(){
     'fc-fb': 'guard', 'fc-wb': 'flank', 'fc-awb': 'flank', 'fc-fsb': 'tuck', 'fc-iwb': 'tuck', 'fb-def': 'guard', 'fb-att': 'flank', 'fb-wb': 'flank', 'fb-inv': 'tuck', 'fc-def': 'guard', 'fc-stp': 'step', 'fc-bpd': 'show', 'fc-wdb': 'guard', 'cb-stop': 'step', 'cb-ball': 'show', 'cb-lib': 'guard', 'cb-hyb': 'show' };
   const RSAY = { run: 'IN BEHIND!', box: 'NEAR POST!', cutin: 'FAR POST!', late: 'ARRIVING!', step: 'MINE!', shield: 'LANE SHUT!' };
   /** 0, 1 (+) or 2 (++) for the role he plays in this match, and what kind of role it is. */
-  P.rpOf = function (p) { const r = p.role; if (p._rpR !== r) { p._rpR = r; p._rp = !r || p.isGK || p.dummy ? 0 : r.fc ? (RUT.roleFam ? RUT.roleFam(p.card, r.key, p.fpos) : 0) : 1; p._rk = r ? RK[r.base || r.key] || null : null; } return p._rp; };
+  P.rpOf = function (p) { const r = p.role; if (p._rpR !== r) { p._rpR = r; p._rp = !r || p.isGK || p.dummy ? 0 : r.fc ? (RUT.roleFam ? RUT.roleFam(p.card, r.key, p.fpos) : 0) : 1; p._rk = r ? RK[r.base || r.key] || null : null; if (p._rp && this.rbT[p.team]) p._rp = 2; } return p._rp; };
   P.roleSay = function (p, k) { if (!this.headless && RSAY[k] && p._rp === 2 && this.ctls[p.team]) this.shout(p, RSAY[k], '#ffe14a'); };
   P.roleRun = function (p, x, y, T, k) { p._rpT = this.t + (p._rp === 2 ? 5 : 9); p._lkRun = { x: clamp(x, 4, PITCH_W - 4), y: clamp(y, 4, PITCH_H - 4), until: this.t + T }; p._lkSp = this.t + T; this.rpN = this.rpN || {}; this.rpN[k] = (this.rpN[k] || 0) + 1; this.roleSay(p, k); };
   /** The free place of a few round (x, y): grass around it and an open line to the ball. */
