@@ -8,7 +8,7 @@
   const xpFor = lv => 100 * (lv - 1) * (lv - 1);                 // XP needed to reach a level
   const levelOf = xp => Math.max(1, Math.floor(Math.sqrt(xp / 100)) + 1);
   /** Streak rewards: coins every day, a pack on day 7 (then the streak keeps counting, day 14 and 21 pay a pack too). */
-  const dayReward = n => ({ coins: 22800 + 8550 * Math.min(n, 7), pack: n % 7 === 0 ? (n % 21 === 0 ? 'prime' : 'gold') : null });
+  const dayReward = n => ({ coins: RUT.State.pay(22800 + 8550 * Math.min(n, 7)), pack: n % 7 === 0 ? (n % 21 === 0 ? 'prime' : 'gold') : null });
   const ACH = [
     { id: 'm10', name: 'Rookie', desc: 'Play 10 matches', goal: 10, get: s => s.matches, coins: 28500 },
     { id: 'm50', name: 'Regular', desc: 'Play 50 matches', goal: 50, get: s => s.matches, coins: 85500 },
@@ -50,7 +50,7 @@
       if (res.won && c === 0) p.cleanSheets = (p.cleanSheets || 0) + 1;
       if (g >= 3) p.hatTricks = (p.hatTricks || 0) + 1;
       if (res.won && g - c >= 4) p.bigWins = (p.bigWins || 0) + 1;
-      let pay = 0; for (let l = Math.max(lv0 + 1, p.lvPaid + 1); l <= lv1; l++) { pay += 11400 * l; p.lvPaid = l; }
+      let pay = 0; for (let l = Math.max(lv0 + 1, p.lvPaid + 1); l <= lv1; l++) { pay += RUT.State.pay(11400 * l); p.lvPaid = l; }
       if (pay) RUT.State.addCoins(pay, 'Club level ' + lv1);
       RUT.State.save(); return { gain, lv0, lv1, pay };
     },
@@ -59,5 +59,6 @@
     ready() { return this.list().filter(a => a.done && !a.claimed).length; },
     claim(id) { const a = this.list().find(x => x.id === id), p = P(); if (!a || !a.done || a.claimed) return null; p.claimed[id] = true; RUT.State.addCoins(a.coins, 'Achievement: ' + a.name); RUT.State.save(); return a; },
   };
+  RUT.ECON = (RUT.ECON || []).concat(ACH.map(x => [x, 'coins']));      // v493: payouts, see State.econ
   RUT.Progress = Progress;
 })();

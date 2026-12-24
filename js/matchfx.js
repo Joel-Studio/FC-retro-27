@@ -74,7 +74,7 @@ window.RUT = window.RUT || {};
   }
   // buttons click
   document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.ax-kick, .ax-mi, .ax-btn, .ax-it, .ax-nav button, .ax-hkick, .ax-dk, #mnav button'); if (b) play(b.matches('.ax-kick, .ax-hkick') ? 'uiBig' : 'ui'); }, { passive: true, capture: true });
-  RUT.MatchFX = { tick, end: () => { hush(); S = null; }, moments: m => (S && S.m === m ? S.moments : 0), COIN, on: () => on, toggle() { on = !on; try { localStorage.setItem('rut_snd', on ? '1' : '0'); } catch (e) { /* this visit only */ } if (!on) hush(); return on; } };
+  RUT.MatchFX = { tick, end: () => { hush(); S = null; }, moments: m => (S && S.m === m ? S.moments : 0), get COIN() { return RUT.State.pay(COIN); }, on: () => on, toggle() { on = !on; try { localStorage.setItem('rut_snd', on ? '1' : '0'); } catch (e) { /* this visit only */ } if (!on) hush(); return on; } };
 })();
 
 /* v415: choose your own keys (one player on a keyboard). Kept in this browser; Settings > Keyboard buttons, or "Buttons" during a match. */

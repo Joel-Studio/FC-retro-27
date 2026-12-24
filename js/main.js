@@ -224,7 +224,7 @@
     const q = State.rebirthInfo(), pct = Math.round(State.RB_STEP * 100), cups = Array.from({ length: q.need }, (_, i) => `<i class="${i < q.titles ? 'on' : ''}">&#127942;</i>`).join('');
     return `<div class="px rb-card ${q.ok ? 'go' : ''}"><div class="row between"><h3>Rebirth${q.n ? ' ' + q.n : ''}</h3>${q.n ? `<b class="gold">+${q.n * pct}%</b>` : ''}</div>
       <div class="rb-cups">${cups}<span>${q.max ? 'Highest rebirth reached' : q.titles + ' of ' + q.need + ' Champions League win' + (q.need > 1 ? 's' : '')}</span></div>
-      <p class="dim" style="font-size:12px">${q.max ? 'You have done all ' + q.n + ' rebirths.' : `Win the Champions League${q.need > 1 ? ' ' + q.need + ' times' : ''}, then start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in <b class="good">${pct}% faster</b>${q.n ? ' on top of the ' + q.n * pct + '% you have now' : ''}, for good.`}${q.n ? ` Paid by your bonus so far: ${fmt((D().rb || {}).x || 0)} coins.` : ''}</p>
+      <p class="dim" style="font-size:12px">${q.max ? 'You have done all ' + q.n + ' rebirths.' : `Win the Champions League${q.need > 1 ? ' ' + q.need + ' times' : ''}, then start again from zero. The other money boosts (3x coins, weekend and the rest) go off, only the rebirth boost stays. Coins, Evolutions, club XP and Squad Battles points come in <b class="good">${pct}% faster</b>${q.n ? ' on top of the ' + q.n * pct + '% you have now' : ''}, for good.`}${q.n ? ` Paid by your bonus so far: ${fmt((D().rb || {}).x || 0)} coins.` : ''}</p>
       ${q.ok ? '<button class="btn y" data-act="rebirth">Rebirth now</button>' : ''}</div>`;
   }
   function rbShow(n) {
@@ -1427,7 +1427,7 @@ bringClub(t); }, true);
   };
   /* Tactics: 3 bars (Attack / Midfield / Defence, 6 points) + 1 tactical trait, saved with the club (D().tactics). Other teams use a trait on its own. */
   const TT = () => Engine.TACTIC_TRAITS;
-  const CLUB_GAIN = 3, EARN = 1.3, INCOME = 5.7;      /* v484 (JODIO): three times more again */   // v421 (JODIO): 90% more income: every payout for playing (matches, leagues, tournaments, quests, rewards) is 1.9x what it was; card sales, fees and prices are unchanged
+  const CLUB_GAIN = 3; let EARN = 1.3, INCOME = 5.7; State.onEcon = () => { EARN = State.earnK(); INCOME = 5.7 * State.coinK(); };      /* v484 (JODIO): three times more again */   // v421 (JODIO): 90% more income: every payout for playing (matches, leagues, tournaments, quests, rewards) is 1.9x what it was; card sales, fees and prices are unchanged
   const clubTac = () => { const d = D(), t = d.tactics || {}; const v = Engine.tacFix(t.a == null ? 2 : t.a, t.m == null ? 2 : t.m, t.d == null ? 2 : t.d); d.tactics = { a: v[0], m: v[1], d: v[2], trait: TT()[t.trait] ? t.trait : '' }; return d.tactics; };
   /* v210 (JODIO): FC 27 TACTICS (Club > Tactics). A tactical preset, the formation, a build-up style, a defensive approach with a line height, and a role
      + focus for every position on a pitch view, with a Team Tactical Analysis radar. Saved as D().fctac; D().tacMode picks FC 27 ('fc') or the classic points.
@@ -2060,6 +2060,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [493, '24 Dec 2026', ['<b>A rebirth turns off every other money boost:</b> the 3x coins, the +90%, the +30% and the weekend boost. Only the rebirth boost stays. Goals against you, defeats and prizes shrink the same way. Clubs without a rebirth keep everything.']],
     [492, '24 Dec 2026', ['<b>Rebirth needs only 1 Champions League win now,</b> not 2.']],
     [491, '24 Dec 2026', ['<b>REBIRTH.</b> Win the Champions League 2 times and you can start again from zero. After it coins, Evolutions, club XP and Squad Battles points come in 20% faster, for good. Each new rebirth adds 20% more, up to 5 times. You find it on the Champions League page and in the Trophy Room.', '<b>The best players are 50% harder to pack:</b> half the chance of an 88+ player and of a special card, and the highest cards in the picks come half as often. Guaranteed cards stay guaranteed.']],
     [490, '24 Dec 2026', ['<b>Tactics matter in 5v5 and 7v7.</b> Every tactic has its own shape, passing and pressing, and your team keeps to it.', '<b>Game plan meter</b> under the score: play the way your tactic wants and it fills. When it is full the plan is ON for 15 seconds: the whole team thinks and moves faster and its own passes arrive.', '<b>Role+ and Role++</b> change what a player does: a poacher follows in every shot, a stopper steps in front of his man, a playmaker gets free and somebody runs for him.', '<b>Connections: any 2 players of the same club.</b> Tap 1 time, then 2 times, then 3 times while the bar is green (Q, SPACE, or DRIBBLE on a phone). In time, it always works.', '<b>Keeper rush: press E twice.</b> Phone: KEEPER.', '<b>Gametraits+ always work:</b> Range Finder+ and Time Finisher+ always hit the target and score about 9 of 10.', '<b>Computer teams defend corners</b> man for man.']],
@@ -3080,7 +3081,7 @@ bringClub(t); }, true);
   const RIV_WAIT = 60, RIV_NEED = 12, CH_GAMES = 15, CH_QUAL = 4;
   const rivDivName = i => (i >= 10 ? 'Elite' : 'Division ' + (10 - i));
   const rivWeekCoins = (div, w) => (w < 3 ? 0 : Math.round(INCOME * (10000 + div * 6000 + Math.min(w, 20) * 1500)));
-  const CH_HALF = 150, champCoins = w => w * 600000 + (w >= 13 ? 15000000 : w >= 11 ? 9000000 : w >= 7 ? 3000000 : 0);      // v434 (JODIO): longer Champions matches, rewards in millions
+  const CH_HALF = 150, champCoins = w => State.pay(w * 600000 + (w >= 13 ? 15000000 : w >= 11 ? 9000000 : w >= 7 ? 3000000 : 0));      // v434 (JODIO): longer Champions matches, rewards in millions
   // v262 (JODIO): a Rivals win pays 120K in Division 10 up to 230K in Division 5, then 240K in Division 4 up to 310K in Division 1 (Elite 310K); 45% less against an AI rival. Draws and defeats pay as before.
   const rivWin = div => INCOME * (div >= 10 ? 310000 : div <= 5 ? 120000 + div * 22000 : 240000 + (div - 6) * 70000 / 3);
   const rivCoins = (gf, ga, ai) => (gf > ga ? Math.round(rivWin(RV().div) * (ai ? 0.55 : 1)) : Math.round((gf === ga ? 600 : 300) * EARN * INCOME));
@@ -3088,7 +3089,7 @@ bringClub(t); }, true);
   const withShape = st => { st = String(st || ''); if (st.indexOf('@') >= 0) return st; const k = (st.split('|')[1] || ''), f = Engine.SYS_FORM[k]; return f == null ? st : st + '@' + f; };
   const rivLearn = r => { try { T5().learnFrom(r.scout); } catch (e) { /* the rivals just do not remember this one */ } };   // v262: Rivals / Champions / Champions League sides remember how you play
   // v207 (JODIO): each Champions match pays and costs 40% more than any other mode: win 56K and goal 14K (Champions League 40K / 10K, both before the +30%), goal conceded 21K (Top 5 15K), defeat 14K (10K), quitting 28K (20K). A draw counts as a defeat.
-  const CH_PAY = { win: 3000000 / EARN, goal: 300000 / EARN, get conceded() { return goalCut(300000); }, get loss() { return goalCut(3000000); }, quit: 28000 };
+  const CH_PAY = { get win() { return State.pay(3000000) / EARN; }, get goal() { return State.pay(300000) / EARN; }, get conceded() { return goalCut(State.pay(300000)); }, get loss() { return goalCut(State.pay(3000000)); }, quit: 28000 };
   const champPay = (gf, ga) => (gf > ga ? CH_PAY.win : 0) + gf * CH_PAY.goal;
   function champFees(gf, ga) {
     const t = chargeCoins(ga * CH_PAY.conceded, 'Champions: goals conceded') + (gf > ga ? 0 : chargeCoins(Math.round(winFloor(champPay(1, 0) * EARN * State.weekendK()) * LOSS_CUT), 'Champions: defeat'));
@@ -3294,7 +3295,7 @@ bringClub(t); }, true);
   /** v430: the score that goes in a table after a shootout: the winner gets one goal more, so a tie on the pitch counts as a win there. */
   const penScore = r => { const s = r.score.slice(); if (r.pens && s[0] === s[1]) s[r.pens[0] > r.pens[1] ? 0 : 1]++; return s; };
   /** v431 (JODIO): once the Top 5 Leagues are open, every win pays at least 100,000 coins, except in Leagues C, B and A. */
-  const WIN_FLOOR = 300000, winFloor = c => { try { return T5().unlocked() ? Math.max(c, WIN_FLOOR) : c; } catch (e) { return c; } };
+  const WIN_FLOOR = 300000, winFloor = c => { try { return T5().unlocked() ? Math.max(c, State.pay(WIN_FLOOR)) : c; } catch (e) { return c; } };
   function finishMatch(res, away, xo) {
     const st = D(), s = st.stats;
     // Coins = Skill Multiplier × (Completion + Goals − Conceded + Clean Sheet + Corner/Possession bonuses) − DNFs
@@ -4155,7 +4156,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     reset: () => modal(`<h2>Reset your save?</h2><p class="dim">Coins, club and progress will be wiped.</p>
       <div class="row"><button class="btn r" data-act="reset-confirm">Reset save</button><button class="btn" data-act="close">Keep playing</button></div>`),
     rebirth: async () => { const q = State.rebirthInfo(); if (!q.ok) return; if (q.held) { toast('Finish or cancel your open trade first.', 'bad'); return; }
-      if (!(await askYes('Your coins, players, packs, Evolutions, leagues, trophies and level all go back to zero. You keep your club name and kit. From then on everything you earn comes in ' + (q.n + 1) * Math.round(State.RB_STEP * 100) + '% faster. This cannot be undone.', 'Yes, start again', true))) return;
+      if (!(await askYes('Your coins, players, packs, Evolutions, leagues, trophies and level all go back to zero. You keep your club name and kit. ' + (q.n ? '' : 'All money boosts go off (3x coins, weekend, the rest), so matches pay much less than now. ') + 'The rebirth boost is then +' + (q.n + 1) * Math.round(State.RB_STEP * 100) + '%. This cannot be undone.', 'Yes, start again', true))) return;
       if (!State.rebirth()) return; App.results = []; setView('home'); updateHeader(); rbShow(State.rebirths()); },
     'reset-confirm': () => { closeModal(); State.reset(); App.results = []; setView('home'); toast('Fresh save created.'); },
     player: el => openPlayer(el.dataset.item),

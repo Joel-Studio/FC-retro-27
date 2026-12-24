@@ -13,7 +13,7 @@
       return (d.scout = { day: k, offers, taken: false });
     },
     take(idx) { const s = this.state(); if (s.taken || !s.offers[idx]) return null; s.taken = true; const it = RUT.State.newItem(s.offers[idx], {}); S().unassigned.push(it.id); RUT.State.save(); return RUT.DB.get(s.offers[idx]); },
-    skip() { const s = this.state(); if (s.taken) return false; s.taken = true; RUT.State.addCoins(3800, 'Scout offer declined'); RUT.State.save(); return true; },
+    skip() { const s = this.state(); if (s.taken) return false; s.taken = true; RUT.State.addCoins(RUT.State.pay(3800), 'Scout offer declined'); RUT.State.save(); return true; },
   };
   const ROUNDS = [{ name: 'Quarter-final', lo: 78, hi: 85, coins: 85500 }, { name: 'Semi-final', lo: 84, hi: 91, coins: 228000 }, { name: 'Final', lo: 90, hi: 96, coins: 684000, pack: 'gold' }];
   const FEE = 10000;
@@ -35,5 +35,6 @@
     result(res) { const c = this.state(); if (this.done()) return null; const w = res.won || res.score[0] > res.score[1], d = !w && res.score[0] === res.score[1], p = w ? 3 : d ? 1 : 0; c.pts += p; c.log.push(w ? 'W' : d ? 'D' : 'L'); c.i++; let pay = null; if (c.i >= FIX.length) { pay = CAMP_PRIZE.filter(x => c.pts >= x.pts).pop() || null; if (pay) { RUT.State.addCoins(pay.coins, 'Campaign prize'); if (pay.pack) { const po = S().packsOwned; po[pay.pack] = (po[pay.pack] || 0) + 1; } } } RUT.State.save(); return { p, pay, over: c.i >= FIX.length }; },
     restart() { S().camp = { i: 0, pts: 0, log: [] }; RUT.State.save(); },
   };
+  RUT.ECON = (RUT.ECON || []).concat(ROUNDS.concat(CAMP_PRIZE).map(x => [x, 'coins']));      // v493: payouts, see State.econ
   RUT.Scout = Scout; RUT.Cup = Cup; RUT.Camp = Camp;
 })();

@@ -88,7 +88,7 @@ window.RUT = window.RUT || {};
     const d = D(), g = d.league, L = g.cur; if (!L || !L.done) return null;
     const i = ORDER.indexOf(g.code), up = L.rank <= 2; let msg;
     if (up) {
-      const reward = Math.round(17100 * (i + 1) * 1.3 * RUT.State.weekendK());
+      const reward = Math.round(RUT.State.pay(17100) * (i + 1) * RUT.State.earnK() * RUT.State.weekendK());
       RUT.State.addCoins(reward, 'League ' + g.code + ' top 2');
       if (i < ORDER.length - 1) { g.code = ORDER[i + 1]; msg = 'PROMOTED to ' + g.code + '! +' + reward.toLocaleString() + ' coins'; }
       else { g.titles = (g.titles || 0) + 1; msg = 'LEAGUE A1 top 2! +' + reward.toLocaleString() + ' coins. Keep defending your place at the top.'; }
@@ -137,6 +137,7 @@ window.RUT = window.RUT || {};
   }
 
   /** Coins for one match: a fixed amount per win and per goal scored, set by the league you are in. */
+  RUT.ECON = (RUT.ECON || []).concat(['A', 'B', 'C'].reduce((a, k) => a.concat([[TIERS[k], 'win'], [TIERS[k], 'goal']]), []));      // v493: payouts, see State.econ
   function payout(gf, ga) { const t = TIERS[D().league.code[0]]; return (gf > ga ? t.win : 0) + gf * t.goal; }
 
   RUT.League = { playoff, startPlayoff, promote, next, payout, TIERS, ORDER, range, cur, table, record, advance, opponent };

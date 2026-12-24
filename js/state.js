@@ -90,7 +90,7 @@ window.RUT = window.RUT || {};
         this.grantStarterSquad();
       }
       // forward-compatible defaults for saves made before v2 rules
-      const d = this.data;
+      const d = this.data; this.econ();
       if (!d.squad.bench) d.squad.bench = new Array(10).fill(null);
       if (!Array.isArray(d.squad.slots)) d.squad.slots = [];
       if (d.squad.slots.length !== XI) this.toSeven();
@@ -320,7 +320,12 @@ window.RUT = window.RUT || {};
     benchCards() { return (this.data.squad.bench || []).map(id => (id ? this.card(id) : null)).filter(Boolean); },
 
     /** v311 (JODIO): weekend boost, +50% on every kind of income (match, league, Top 5, Champions League, Rivals, quests) on Saturday and Sunday (the player's local days). */
-    weekendK() { const d = new Date().getDay(); return d === 0 || d === 6 ? 1.5 : 1; },
+    isWeekend() { const d = new Date().getDay(); return d === 0 || d === 6; },
+    weekendK() { return this.isWeekend() && !this.rebirths() ? 1.5 : 1; },
+    /** v493 (JODIO: "at rebirth delete all the money buffs except the rebirth buff"): the payouts in the code hold the old boosts (x3 of v484 and x1.9 of v421 = 5.7, and x1.3 for playing). After a rebirth they are off: only rebirthK is left. */
+    coinK() { return this.rebirths() ? 1 / 5.7 : 1; }, earnK() { return this.rebirths() ? 1 : 1.3; }, pay(n) { return Math.round(n * this.coinK()); },
+    /** The payout tables (RUT.ECON: [object, key]) follow. Runs after every load. */
+    econ() { (RUT.ECON || []).forEach(e => { if (e[2] == null) e[2] = e[0][e[1]]; e[0][e[1]] = this.pay(e[2]); }); if (this.onEcon) this.onEcon(); },
     /** v491 (JODIO): REBIRTH. Win the Champions League (v492: once), start again from zero, and everything you earn after it goes 20% faster, for each rebirth (5 at most). d.rb = { n, titles, at, x: what the bonus has paid }. */
     RB_NEED: 1, RB_STEP: 0.2, RB_MAX: 5,
     rebirths() { return Math.max(0, Math.min(this.RB_MAX, ((this.data && this.data.rb) || {}).n | 0)); },

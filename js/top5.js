@@ -321,20 +321,20 @@ window.RUT = window.RUT || {};
 
   /** What a final place pays (rank 1 = champions). */
   function seasonReward(rank) {
-    if (rank === 1) return { coins: 6840000, packs: { elite: 2 }, label: 'Champions' };
-    if (rank === 2) return { coins: 3990000, packs: { elite: 1 }, label: 'Runners-up' };
-    if (rank <= 4) return { coins: 2280000, packs: { premium: 1 }, label: 'Champions League places' };
-    if (rank <= 6) return { coins: 1140000, packs: { gold: 1 }, label: 'Europa places' };
-    if (rank <= 10) return { coins: 570000, packs: {}, label: 'Top half' };
-    if (rank <= 17) return { coins: 285000, packs: {}, label: 'Mid-table' };
-    return { coins: 114000, packs: {}, label: 'Relegation zone (you stay up)' };
+    if (rank === 1) return { coins: RUT.State.pay(6840000), packs: { elite: 2 }, label: 'Champions' };
+    if (rank === 2) return { coins: RUT.State.pay(3990000), packs: { elite: 1 }, label: 'Runners-up' };
+    if (rank <= 4) return { coins: RUT.State.pay(2280000), packs: { premium: 1 }, label: 'Champions League places' };
+    if (rank <= 6) return { coins: RUT.State.pay(1140000), packs: { gold: 1 }, label: 'Europa places' };
+    if (rank <= 10) return { coins: RUT.State.pay(570000), packs: {}, label: 'Top half' };
+    if (rank <= 17) return { coins: RUT.State.pay(285000), packs: {}, label: 'Mid-table' };
+    return { coins: RUT.State.pay(114000), packs: {}, label: 'Relegation zone (you stay up)' };
   }
 
   /** After a finished season: pay the final-place reward, count a title, pick a league again. */
   function advance() {
     const R = root(), L = R.cur; if (!L || !L.done) return null;
     const rw = seasonReward(L.rank), st = D();
-    rw.coins = Math.round(rw.coins * 1.3 * RUT.State.weekendK());                                           // v103: +30% on earnings
+    rw.coins = Math.round(rw.coins * RUT.State.earnK() * RUT.State.weekendK());                                           // v103: +30% on earnings
     RUT.State.addCoins(rw.coins, LGS[L.lg].name + ' finish #' + L.rank);
     Object.keys(rw.packs).forEach(k => { st.packsOwned[k] = (st.packsOwned[k] || 0) + rw.packs[k]; });
     if (L.rank === 1) R.titles[L.lg] = (R.titles[L.lg] || 0) + 1;
@@ -515,5 +515,6 @@ window.RUT = window.RUT || {};
   const uclPayout = (gf, ga, st) => { const r = UCL.rd[st] || UCL.rd.lp; return (gf > ga ? r.win : gf === ga ? UCL.draw : 0) + gf * r.goal; };
   const uclApi = { UCL, STAGE_NAME, get: ucl, start: uclStart, table: uclTable, next: uclNext, canPlay: uclCanPlay, begin: uclBegin, opponent: uclOpponent, record: uclRecord, payout: uclPayout, skip: uclSkip, canSkip: uclCanSkip, SKIP: UCL_SKIP, quit: () => { const r = root(); r.ucl = null; RUT.State.save(); } };
 
+  RUT.ECON = (RUT.ECON || []).concat(['win', 'draw', 'goal'].map(k => [T5, k]), [[UCL, 'draw']], Object.values(UCL.rd).reduce((a, o) => a.concat([[o, 'win'], [o, 'goal']]), []), Object.keys(UCL.stage).map(k => [UCL.stage, k]));      // v493: payouts, see State.econ
   RUT.Top5 = { ucl: uclApi, begin, forfeit, lastRound, news, squad, strength, learnFrom, LGS, ORDER, T5, unlocked, root, cur, pick, next, table, record, advance, opponent, payout, seasonReward, played, total };
 })();

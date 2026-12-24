@@ -103,7 +103,7 @@ window.RUT = window.RUT || {};
 
   function reward(q) {
     const m = q.daily ? dailyMult() : 1;
-    return { coins: Math.round(3 * q.coins * m), packs: q.packs || null };
+    return { coins: RUT.State.pay(3 * q.coins * m), packs: q.packs || null };
   }
   function progress(q) {
     const s = S();

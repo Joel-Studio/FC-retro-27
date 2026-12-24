@@ -70,5 +70,6 @@
     fkFinish(goals, won) { const s = this.fkState(), P = this.PAY_FK, first = s.plays < PEN_DAILY; s.plays++; s.best = Math.max(s.best || 0, goals); let c = 0; if (first) c = goals * P.goal + (won ? P.win : 0) + (goals >= 5 ? P.perfect : 0); if (c) RUT.State.addCoins(c, 'Free-kick shootout'); RUT.State.save(); return c; },
     finish(goals, won) { const s = this.state(), first = s.plays < PEN_DAILY; s.plays++; s.best = Math.max(s.best || 0, goals); let c = 0; if (first) c = goals * PEN_PAY.goal + (won ? PEN_PAY.win : 0) + (goals >= 5 ? PEN_PAY.perfect : 0); if (c) RUT.State.addCoins(c, 'Penalty shootout'); RUT.State.save(); return c; },
   };
+  RUT.ECON = (RUT.ECON || []).concat(MOMENTS.concat(TIERS, STEPS).map(x => [x, 'coins']), [PEN_PAY, Pen.PAY_FK].reduce((a, o) => a.concat(['goal', 'win', 'perfect'].map(k => [o, k])), []));      // v493: payouts, see State.econ
   RUT.Moments = Moments; RUT.Battles = Battles; RUT.Pen = Pen;
 })();
