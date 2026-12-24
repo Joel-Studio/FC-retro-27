@@ -2043,6 +2043,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [489, '24 Dec 2026', ['<b>The Player of the Year Guaranteed Pick now shows 6 cards</b> and you keep 2 of them.']],
     [488, '24 Dec 2026', ['<b>You keep 2 players in every player pick:</b> Player of the Year, Team of the Year, Team of the Year Ultimate and Team of the League. The Team of the League Pick now shows 4 cards.']],
     [487, '24 Dec 2026', ['<b>New pack: Player of the Year Guaranteed Pick, 25,000,000 coins.</b> You see all the Player of the Year cards and keep the one you want.']],
     [486, '24 Dec 2026', ['<b>Every 97 is worth 20,000,000 and every 96 is worth 14,000,000.</b>', '<b>Quick sell pays 90% of the market price at once:</b> a 97 gives 18,000,000 right away.']],
