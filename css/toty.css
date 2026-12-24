@@ -214,3 +214,16 @@
 /* v487: a pick of the whole set: all cards on one page you can scroll, the button stays in sight */
 .pks.all { justify-content: flex-start; } .pks.all .pks-r { gap: 14px; padding-bottom: 84px; } .pks.all .pks-c { zoom: .72; } .pks.all .pks-in { transition: none; } .pks.all .pks-g { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px; text-align: center; background: linear-gradient(transparent, rgba(4, 6, 18, .96) 45%); z-index: 2; }
 @media (max-width: 900px), (max-height: 560px) { .pks.all .pks-c { zoom: .5; } .pks.all .pks-r { gap: 8px; } }
+
+/* v491: rebirth */
+.rb-card { border: 1px solid #3a4470; } .rb-card.go { border-color: #ffd36a; box-shadow: 0 0 0 1px #ffd36a, 0 10px 34px rgba(255, 170, 40, .22); }
+.rb-cups { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; } .rb-cups i { font-style: normal; font-size: 24px; filter: grayscale(1) brightness(.55); } .rb-cups i.on { filter: none; } .rb-cups span { font-weight: 700; font-size: 13px; }
+#hdr-rb { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: linear-gradient(135deg, #ffb52e, #ff4f2e); color: #1a0a00; font: 800 11px/1.5 Inter, system-ui, sans-serif; } #hdr-rb[hidden] { display: none; }
+.rb-fx { position: fixed; inset: 0; z-index: 9999; background: radial-gradient(circle, #3a1405, #0a0408 70%); display: grid; place-items: center; overflow: hidden; animation: rbIn .35s; cursor: pointer; } .rb-fx.out { opacity: 0; transition: opacity .45s; }
+.rb-rays { position: absolute; width: 220vmax; height: 220vmax; background: repeating-conic-gradient(rgba(255, 150, 40, .16) 0 6deg, transparent 6deg 15deg); animation: rbSpin 26s linear infinite; }
+.rb-fx > i { position: absolute; width: 30vmin; height: 30vmin; border: 5px solid #ffb52e; border-radius: 50%; opacity: 0; animation: rbRing 1.9s cubic-bezier(.1, .7, .3, 1) .5s infinite; } .rb-fx > i:nth-of-type(2) { animation-delay: .9s; border-color: #ff5a2e; } .rb-fx > i:nth-of-type(3) { animation-delay: 1.3s; border-color: #fff1c4; }
+.rb-fx > u { position: absolute; width: 9px; height: 9px; background: #ffd36a; opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)); animation: rbSpark 1s cubic-bezier(.5, 0, .9, .4) var(--d) 1 both; }
+.rb-t { position: relative; text-align: center; color: #fff; font-family: Inter, system-ui, sans-serif; animation: rbPop .7s cubic-bezier(.2, 1.5, .4, 1) .85s both; } .rb-t small { display: block; font-weight: 800; font-size: clamp(22px, 6vmin, 52px); letter-spacing: .06em; } .rb-t b { display: block; font-weight: 900; font-size: clamp(110px, 40vmin, 340px); line-height: .92; color: #ffd36a; text-shadow: 0 0 60px rgba(255, 120, 20, .8); } .rb-t span { font-weight: 700; font-size: clamp(14px, 3vmin, 26px); }
+@keyframes rbIn { from { opacity: 0; } } @keyframes rbSpin { to { transform: rotate(360deg); } } @keyframes rbRing { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+@keyframes rbSpark { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(0); } } @keyframes rbPop { from { opacity: 0; transform: scale(.3); } }
+@media (prefers-reduced-motion: reduce) { .rb-rays, .rb-fx > i, .rb-fx > u { animation: none; } }

@@ -495,7 +495,7 @@ window.RUT = window.RUT || {};
       else if (nx.stage === 'f') { U.won = true; out.champion = true; out.bonus = UCL.stage.win; const R = root(); R.uclTitles = (R.uclTitles || 0) + 1; }
       else { U.stage = STAGES[STAGES.indexOf(nx.stage) + 1]; out.bonus = UCL.stage[U.stage]; }
     }
-    if (out.bonus) { out.bonus = out.champion ? out.bonus : Math.round(out.bonus * RUT.State.weekendK()); RUT.State.data.coins += out.bonus; U.earned += out.bonus; }
+    if (out.bonus) { out.bonus = out.champion ? out.bonus : Math.round(out.bonus * RUT.State.weekendK()); RUT.State.data.coins += out.bonus + RUT.State.rbBonus(out.bonus); U.earned += out.bonus; }
     RUT.State.save(); return out;
   }
   /** v443 (JODIO): pay to go straight to the round of 16, before or during the league phase or instead of the play-off. The other clubs' matches are played out; the usual bonus for reaching the round is not paid. */

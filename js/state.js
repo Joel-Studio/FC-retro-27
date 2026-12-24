@@ -321,7 +321,22 @@ window.RUT = window.RUT || {};
 
     /** v311 (JODIO): weekend boost, +50% on every kind of income (match, league, Top 5, Champions League, Rivals, quests) on Saturday and Sunday (the player's local days). */
     weekendK() { const d = new Date().getDay(); return d === 0 || d === 6 ? 1.5 : 1; },
-    addCoins(n, why) { this.data.coins += n; if (why) this.log(why + (n >= 0 ? ' +' : ' ') + n.toLocaleString() + 'c'); },
+    /** v491 (JODIO): REBIRTH. Win the Champions League twice, start again from zero, and everything you earn after it goes 20% faster, for each rebirth (5 at most). d.rb = { n, titles, at, x: what the bonus has paid }. */
+    RB_NEED: 2, RB_STEP: 0.2, RB_MAX: 5,
+    rebirths() { return Math.max(0, Math.min(this.RB_MAX, ((this.data && this.data.rb) || {}).n | 0)); },
+    rebirthK() { return 1 + this.RB_STEP * this.rebirths(); },
+    /** What the bonus adds to an amount you earned. */
+    rbBonus(n) { const x = n > 0 ? Math.round(n * (this.rebirthK() - 1)) : 0; if (x) { this.data.rb.x = (this.data.rb.x || 0) + x; if (this.onBonus) this.onBonus(x); } return x; },
+    rebirthInfo() { const t = (this.data.top5 && this.data.top5.uclTitles) | 0, n = this.rebirths(); return { n, titles: Math.min(this.RB_NEED, t), need: this.RB_NEED, max: n >= this.RB_MAX, ok: t >= this.RB_NEED && n < this.RB_MAX, held: Object.values(this.data.items).some(i => i.hold) }; },
+    /** Everything back to zero. Kept: the club's name and kit, the one-off flags (so no welcome gift is paid twice) and the rebirths. */
+    rebirth() {
+      const q = this.rebirthInfo(), o = this.data; if (!q.ok || q.held) return false; const f = freshState(); f.coins = 0; f.clubName = o.clubName;
+      Object.keys(o).forEach(k => { if (o[k] === true && f[k] === undefined) f[k] = true; }); ['kits', 'gifts', 'aw198', 'vit437'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); if (o.trade) f.trade = { g: o.trade.g, log: o.trade.log };
+      if (o.hourly) f.hourly = { ms: 0, hours: 0, wait: [], gift428: o.hourly.gift428 }; if (o.prog) f.prog = { streak: o.prog.streak || 0, best: o.prog.streak || 0, lastDay: o.prog.lastDay || '', xp: 0, claimed: {}, lvPaid: 1 };
+      f.rb = { n: q.n + 1, titles: ((o.rb && o.rb.titles) || 0) + ((o.top5 && o.top5.uclTitles) | 0), at: Date.now(), x: 0 };
+      this.data = f; this.applyFormation(); this.grantStarterSquad(); this.log('REBIRTH ' + f.rb.n + ': everything 20% faster'); this.save(); this.load(); RUT.Market.init(true); this.save(); return true;
+    },
+    addCoins(n, why) { if (n > 0 && !/sold|sell|trade|refund/i.test(why || '')) n += this.rbBonus(n); this.data.coins += n; if (why) this.log(why + (n >= 0 ? ' +' : ' ') + n.toLocaleString() + 'c'); },
 
     canAfford(n) { return this.data.coins >= n; },
 

@@ -42,7 +42,7 @@
   const SB = () => { const d = S(), w = weekKey(); if (!d.sb || d.sb.wk !== w) d.sb = { wk: w, pts: 0, played: 0, claimed: {} }; return d.sb; };
   const Battles = {
     TIERS, STEPS, state: SB,
-    result(tier, res) { const s = SB(), win = res.score[0] > res.score[1], draw = res.score[0] === res.score[1], p = win ? tier.win : draw ? tier.draw : 0; s.pts += p; s.played++; RUT.State.save(); return { pts: p, win }; },
+    result(tier, res) { const s = SB(), win = res.score[0] > res.score[1], draw = res.score[0] === res.score[1], p = Math.round((win ? tier.win : draw ? tier.draw : 0) * RUT.State.rebirthK()); s.pts += p; s.played++; RUT.State.save(); return { pts: p, win }; },
     claimable() { const s = SB(); return STEPS.map((st, i) => ({ i, st, ok: s.pts >= st.pts, got: !!s.claimed[i] })); },
     claim(i) { const s = SB(), st = STEPS[i]; if (!st || s.pts < st.pts || s.claimed[i]) return null; s.claimed[i] = true; RUT.State.addCoins(st.coins, 'Squad Battles reward'); if (st.pack) { const po = S().packsOwned; po[st.pack] = (po[st.pack] || 0) + 1; } RUT.State.save(); return st; },
   };

@@ -45,7 +45,7 @@
     /** After every match you play: XP, achievement counters, level-up rewards. res = engine result. */
     onMatch(res) {
       const p = P(), g = res.score[0], c = res.score[1];
-      const gain = 40 + 25 * g + (res.won ? 80 : res.draw ? 30 : 10) + (c === 0 ? 20 : 0);
+      const gain = Math.round((40 + 25 * g + (res.won ? 80 : res.draw ? 30 : 10) + (c === 0 ? 20 : 0)) * RUT.State.rebirthK());      // v491: rebirth
       const lv0 = levelOf(p.xp); p.xp += gain; const lv1 = levelOf(p.xp);
       if (res.won && c === 0) p.cleanSheets = (p.cleanSheets || 0) + 1;
       if (g >= 3) p.hatTricks = (p.hatTricks || 0) + 1;

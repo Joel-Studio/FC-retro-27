@@ -104,7 +104,7 @@ window.RUT = window.RUT || {};
   function pftyPick(r, cfg) {
     const P = (RUT.PFTY_DATA || {}).picks || [], ids = (RUT.DB && RUT.DB.PFTY_IDS) || [];
     const w = P.map((p, i) => (!ids[i] || (cfg.pool === 'featured' && p.set !== 'featured')) ? 0 : (1 / (1 + Math.pow(Math.max(0, p.rating - 89), 2) * 0.6)) * (cfg.featuredBoost && p.set === 'featured' ? cfg.featuredBoost : 1));
-    let x = r() * w.reduce((a, b) => a + b, 0);
+    halve(w, P.map(p => p.rating >= 95)); let x = r() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < w.length; i++) { if (w[i] && (x -= w[i]) <= 0) return i + 1; }
     return w.findIndex(v => v > 0) + 1;
   }
@@ -155,10 +155,13 @@ window.RUT = window.RUT || {};
   };
   /** v487: the cards of a set and their base ids: Players of the Year have their own list. */
   const setPicks = k => (k === 'pfty' ? (RUT.PFTY_DATA || {}).picks || [] : RUT.TEAM_PROMO[k].picks), setIds = k => (k === 'pfty' ? RUT.DB.PFTY_IDS : RUT.DB.TEAM_IDS[k]);
+  /** v491 (JODIO: "make it harder to pack the best players by 50%"): the best ones (top[i]) together get exactly half the chance they had. */
+  function halve(L, top, f) { let s = 0, t = 0; L.forEach((x, i) => { const w = f ? x[f] : x; t += w; if (top[i]) s += w; }); if (!s || s >= t) return L; const k = (t - s) / (2 * t - s); L.forEach((x, i) => { if (top[i]) { if (f) x[f] *= k; else L[i] *= k; } }); return L; }
   /** Every card a pick can show, with its chance. */
   function pickPool(P) {
     const L = []; P.promos.concat(P.potl ? ['potl'] : []).forEach(k => { setPicks(k).forEach((q, i) => { const w = k === 'potl' ? 0 : P.w[q[1] || q.rating] || 0.3; if (k === 'potl' || w) L.push({ k, i: i + 1, w, r: q[1] || q.rating }); }); });
-    if (P.potl) { const sum = L.reduce((a, x) => a + x.w, 0), n = L.filter(x => x.k === 'potl').length; L.forEach(x => { if (x.k === 'potl') x.w = sum * P.potl / (1 - P.potl) / n; }); } return L;
+    if (P.potl) { const sum = L.reduce((a, x) => a + x.w, 0), n = L.filter(x => x.k === 'potl').length; L.forEach(x => { if (x.k === 'potl') x.w = sum * P.potl / (1 - P.potl) / n; }); }
+    halve(L, L.map(x => x.k === 'potl' || x.r >= 96 || !L.some(q => q.r >= 96 && q.k !== 'potl') && x.r >= 95), 'w'); return L;
   }
   Object.keys(PICK).forEach(id => { const P = PICK[id], L = pickPool(P), W = L.reduce((a, x) => a + x.w, 0), by = {}; L.forEach(x => { const k = x.k === 'potl' ? 'Player of the League (96)' : x.r; by[k] = (by[k] || 0) + x.w; });
     PACKS[id] = { id, name: P.name, price: P.price, count: P.opts, tier: P.promos[0] === 'pfty' ? 'pfty' : 'toty', anim: P.anim, bands: [[93, 99, 1]], untradeable: true, pick: P, [P.promos[0] === 'pfty' ? 'pfty' : 'team']: { promos: P.promos, chance: 1, pool: 'all' }, odds: P.text.concat([P.all ? 'Rated 89 to 97' : 'Each option: ' + Object.keys(by).sort((a, b) => (/^\d/.test(b) ? +b : 99) - (/^\d/.test(a) ? +a : 99)).map(k => k + (/^\d/.test(k) ? ' rated ' : ' ') + (Math.round(by[k] / W * 1000) / 10) + '%').join(', '), 'The cards are untradeable']) }; });
@@ -311,6 +314,7 @@ window.RUT = window.RUT || {};
     if (def.pfty && RUT.DB.PFTY_IDS && RUT.DB.PFTY_IDS.length && r() < def.pfty.chance) { pfN = pftyPick(r, def.pfty); if (pfN > 0) { pfIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[pfIdx].rating) pfIdx = i; }); } }
     let tyIdx = -1, tyN = 0; const tyP = def.team && (def.team.promos ? def.team.promos[Math.floor(r() * def.team.promos.length)] : def.team.promo); if (def.team && RUT.DB.TEAM_IDS && r() < def.team.chance) {      // v446: 97s are half as likely as the rest
       const T = RUT.TEAM_PROMO[tyP].picks, lg = RUT.TEAM_PROMO[tyP].league, w = RUT.TEAM_PROMO[tyP].legend ? T.map(p => 1 / Math.pow(1.55, Math.max(0, p.rating - 87))) : T.map((p, i) => RUT.DB.TEAM_IDS[tyP][i] ? (p.rating >= 97 ? 0.12 : p.rating >= 96 ? 0.3 : p.rating >= 95 ? 0.6 : 1.25) : 0);
+      { const mx = Math.max(...T.map((p, i) => (w[i] ? p.rating : 0))), tp = Math.min(96, mx); halve(w, T.map(p => p.rating >= tp)); }
       if (def.team.xi) { const s = [0, 0]; w.forEach((v, i) => { s[i < 11 ? 0 : 1] += v; }); w.forEach((v, i) => { w[i] = i < 11 ? v / s[0] * def.team.xi : v / s[1] * (1 - def.team.xi); }); }      // v450 (JODIO): the guaranteed pack promises a TOTY card, a starting eleven card (the first 11 picks) is only a chance
       let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if (w[i] && (x -= w[i]) <= 0) { tyN = i + 1; break; }
       if (tyN) { tyIdx = 0; cards.forEach((c, i) => { if (c.rating < cards[tyIdx].rating) tyIdx = i; }); } }
@@ -553,7 +557,7 @@ window.RUT = window.RUT || {};
     const cost = evo.cost || 0;
     if (cost > st.coins) return { ok: false, msg: 'Not enough coins: ' + evo.name + ' costs ' + cost.toLocaleString() + '.' };
     if (cost) RUT.State.addCoins(-cost, 'Evolution: ' + evo.name);
-    st.evos.active[itemId] = { evoId, progress: {} };
+    st.evos.active[itemId] = { evoId, progress: Object.assign({}, st.evoBank) }; st.evoBank = {};      // v491: what the rebirth bonus had left over goes to the next evolution
     RUT.State.save();
     return { ok: true, msg: RUT.State.card(it).name + ' started ' + evo.name + (cost ? ' (−' + cost.toLocaleString() + ' coins)' : '') };
   }
@@ -567,14 +571,16 @@ window.RUT = window.RUT || {};
     Object.keys(st.evos.active).forEach(itemId => {
       if (!RUT.State.isInSquad(itemId)) return;
       const a = st.evos.active[itemId], evo = EVOS.find(e => e.id === a.evoId);
-      const p = a.progress;
+      const p = a.progress, b4 = Object.assign({}, p);
       p.played = (p.played || 0) + 1;
       p.goals = (p.goals || 0) + result.goalsFor;
       p.won = (p.won || 0) + (result.won ? 1 : 0);
       p.cleanSheets = (p.cleanSheets || 0) + (result.goalsAgainst === 0 ? 1 : 0);
       { const me = (result.players || []).find(x => x.t === 0 && x.n === RUT.State.card(st.items[itemId]).name), PM = { p_goal: 'goal', p_sot: 'sot', p_skill: 'skill', p_ast: 'ast', p_key: 'key', p_pc: 'pc', p_int: 'int', p_tkw: 'tkw', p_save: 'save' };
         if (me) Object.keys(PM).forEach(k => { p[k] = (p[k] || 0) + (me[PM[k]] || 0); }); }
+      { const k = RUT.State.rebirthK() - 1; if (k > 0) { const B = a.bonus || (a.bonus = {}); Object.keys(p).forEach(q => { const x = Math.round((p[q] - (b4[q] || 0)) * k * 100) / 100; if (x > 0) { p[q] = Math.round((p[q] + x) * 100) / 100; B[q] = Math.round(((B[q] || 0) + x) * 100) / 100; } }); } }      // v491: each match counts for 1.2 matches after a rebirth
       if (evo.objectives.every(o => (p[o.key] || 0) >= o.target)) {
+        if (a.bonus) { st.evoBank = st.evoBank || {}; evo.objectives.forEach(o => { const x = Math.min(a.bonus[o.key] || 0, (p[o.key] || 0) - o.target); if (x > 0) st.evoBank[o.key] = Math.min(1, Math.round(((st.evoBank[o.key] || 0) + x) * 100) / 100); }); }
         const it = st.items[itemId];
         it.evo = it.evo || { applied: [], boosts: { rating: 0, face: {}, sub: {}, ps: [] } };
         const b = it.evo.boosts;
@@ -597,6 +603,14 @@ window.RUT = window.RUT || {};
 
   /* v485 (JODIO): the players of every pack can be sold and traded, except Ballon d'Or cards */
   Object.values(PACKS).forEach(p => { p.untradeable = false; if (p.odds) p.odds = p.odds.map(t => /Ballon/.test(t) ? t : t.replace(/are untradeable/i, 'can be sold and traded')); });
+
+  /* v491 (JODIO): the best players are 50% harder to pack, in every pack: half the chance of an 88+ player in each slot and of a special card. Guaranteed packs keep their promise, only the best cards in them are rarer. */
+  Object.values(PACKS).forEach(p => {
+    if (p.pick || p.tier === 'bdor') return; const T = p.bands.map(b => b[0] >= 88); halve(p.bands, T, 2); if (p.topChance) p.topChance /= 2;
+    ['nlpofmChance', 'clChance', 'nlstarChance', 'fstarChance'].forEach(k => { if (p[k] && p[k] < 1) p[k] = Math.round(p[k] * 5000) / 10000; }); [p.pfty, p.team].forEach(q => { if (q && q.chance < 1) q.chance = Math.round(q.chance * 5000) / 10000; });
+    const tot = p.bands.reduce((a, b) => a + b[2], 0), from = n => Math.round(p.bands.filter(b => b[0] >= n).reduce((a, b) => a + b[2], 0) / tot * 1000) / 10, pc = v => Math.round(v * 1000) / 10 + '%', ch = (p.pfty || p.team || {}).chance;
+    if (p.odds) p.odds = p.odds.map((t, i) => i === 0 && ch && ch < 1 ? t.replace(/: [\d.]+%/, ': ' + pc(ch)) : /^88\+ player: (?!100)/.test(t) ? '88+ player: about ' + from(88) + '% a slot' : t.replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card): (?!100)[\d.]+%/, (m, n) => n + ': ' + pc(/^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : p.fstarChance)));
+  });
 
   RUT.Packs = { pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
