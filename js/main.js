@@ -472,7 +472,7 @@ bringClub(t); }, true);
       ${sec('Fouls & cards', ['Slides from behind, reckless slides and careless tackles can be fouls', 'Advantage: play on for 2.5s while the fouled team keeps the ball, otherwise it comes back for a free kick', 'Yellow: reckless or from-behind tackles, persistent fouling (3 fouls), stopping a fast break', 'Red: second yellow, DOGSO outside the box, violent conduct', 'DOGSO in the box: penalty plus yellow when playing the ball'])}
       ${sec('Restarts', ['Direct free kick for physical fouls, with the wall 9.15m back', 'Indirect free kick (goalkeeper holding over 6s, offside): a goal straight from it does not count', 'Penalty: keeper stays on the line until the kick', 'Goal kicks, corners, throw-ins'])}
       ${sec('Stamina & PlayStyles+', ['Below 30% stamina, Acceleration, Sprint Speed and Agility drop proportionally', 'Rapid+: 2 s speed burst when sprinting with the ball (5 s cooldown)', 'Quick Step+: 3 s sharper acceleration when sprinting without the ball (5 s cooldown)', 'Finesse Shot+: +40% curve, faster finesse shots', 'Anticipate+: +35% tackle success, half the foul chance', 'Trivela+: outside-of-the-boot curve under pressure (purple arc)'])}
-      ${sec('Ultimate Team', ['Chemistry (8 players): club 2/3/4, league 2/4/5, nation 2/3/5 → 1/2/3 pts, max 24. SBC squads have 11: club 2/4/7, league 3/5/8, nation 2/5/8, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Untradeables quick sell for 0. You can own and play the same player more than once, even twice in one squad', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
+      ${sec('Ultimate Team', ['Chemistry (8 players): club 2/3/4, league 2/4/5, nation 2/3/5 → 1/2/3 pts, max 24. SBC squads have 11: club 2/4/7, league 3/5/8, nation 2/5/8, max 33', 'Out-of-position players get 0 chem and give 0', 'Chemistry Styles: full boost at 3 chem, up to +8 to +15', '5% EA tax on every sale, fixed price ranges, max 100 active listings, 1/3/6/12/24h durations', 'SBCs must pass every rule at once, then burn all 11 cards', 'Ballon d\'Or cards cannot be sold or traded. You can own and play the same player more than once, even twice in one squad', 'Coins = Skill × (Completion + Goals − Conceded + Clean Sheet + Corners/Possession) − DNFs'])}
     </div>`;
   };
 
@@ -553,7 +553,7 @@ bringClub(t); }, true);
   /* v128: sell up to 30 unassigned players at 50% of their market price for a 200,000 fee (does not use the daily sell limit) */
   const MQ_MAX = 30, MQ_FEE = 120000, MQ_PCT = 0.4875;   // v143 (JODIO): the market quick sell pays 65% with a 120,000 fee (was 50% / 200,000)
   function mqValue(id) {
-    const c = State.card(id), ps = Market.priceStats(c.baseId && c.promo ? c.baseId : c.id);
+    const c = State.card(id), ps = Market.priceStats(D().items[id].cardId);
     return Math.round((ps ? ps.current : c.value) * MQ_PCT);
   }
   function mqOpen() {
@@ -571,7 +571,7 @@ bringClub(t); }, true);
   }
   /* v143 (JODIO): bulk sell. Type how many players and the highest rating: that many of the lowest-rated players up to it are sold at 25% of market value, from the club (squad and bench too) or Unassigned. No fee, outside the daily sell limit. */
   const BS_PCT = 0.1875;
-  const bsValue = id => { const c = State.card(id), ps = Market.priceStats(c.baseId && c.promo ? c.baseId : c.id); return Math.round((ps ? ps.current : c.value) * BS_PCT); };
+  const bsValue = id => { const c = State.card(id), ps = Market.priceStats(D().items[id].cardId); return Math.round((ps ? ps.current : c.value) * BS_PCT); };
   const bsScope = () => (($('#bs-s') || {}).value) || 'un';
   function bsPick(n, maxOvr, scope) {
     const st = D(), listed = new Set(st.transferList || []), un = new Set(st.unassigned || []);
@@ -2043,6 +2043,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [485, '24 Dec 2026', ['<b>Every card can now be sold and traded,</b> also the ones you already own. Only Ballon d\'Or cards stay locked.', '<b>A higher overall is always worth more.</b> New market prices for every card: a 97 is the most expensive.', 'Special cards sell for their own price, no longer for the price of the normal card.']],
     [484, '24 Dec 2026', ['<b>Three times more coins</b> for matches, leagues, cups, quests and rewards.', '<b>A defeat now costs 50% of a win,</b> it was 75%. Goals against you cost less as well.', '<b>Fully assisted shooting looks for the free corner:</b> 9 shots in 10 fly away from the keeper and on target.']],
     [483, '24 Dec 2026', ['<b>Strikers, wingers and attacking midfielders stay up front.</b> They never come back to defend.', '<b>Defenders stay back.</b> They start in their own place at the kick-off and no longer run up to the halfway line.', 'Midfielders go up and down.']],
     [482, '23 Dec 2026', ['<b>5v5 is five players and a keeper, 7v7 is seven players and a keeper.</b> Your team got one more man: check him in Squad.', '<b>Moments work:</b> once one starts it goes right about 9 times in 10. Cut inside and shoot: top corner. The move fits the place, the man in front of him, his strong foot and the player himself, with his own trick.', '<b>Structured defending in every mode:</b> defenders stay in their own half, strikers stay up top, wingers on their side, and no crowd round one man.', '<b>Defenders cut across</b> to get in front of you instead of running behind you, and they stop backing off.', '<b>Shots go off at once,</b> without slowing down first.', '<b>Corners of the computer are crossed in,</b> not into the hands of the keeper.', 'Your team-mates run into the free space.', 'Olise has his real hairstyle, and beards look better.']],
@@ -3452,7 +3453,7 @@ bringClub(t); }, true);
     const c = it ? State.card(it) : DB.get(cardId);
     if (!c) return;
     const where = !it ? 'market' : st.unassigned.includes(itemId) ? 'unassigned' : st.transferList.includes(itemId) ? 'tl' : 'club';
-    const ps = Market.priceStats(c.baseId && c.promo ? c.baseId : c.id);
+    const ps = Market.priceStats(it ? it.cardId : c.id);
     const groups = c.position === 'GK'
       ? { Goalkeeping: ['gkDiving', 'gkHandling', 'gkKicking', 'gkReflexes', 'gkPositioning'], Physical: ['acceleration', 'sprintSpeed', 'agility', 'reactions', 'strength'] }
       : { Pace: ['acceleration', 'sprintSpeed'], Shooting: ['positioning', 'finishing', 'shotPower', 'longShots', 'volleys', 'penalties'], Passing: ['vision', 'crossing', 'fkAccuracy', 'shortPassing', 'longPassing', 'curve'], Dribbling: ['agility', 'balance', 'reactions', 'ballControl', 'dribbling', 'composure'], Defending: ['interceptions', 'headingAccuracy', 'defAwareness', 'standingTackle', 'slidingTackle'], Physical: ['jumping', 'stamina', 'strength', 'aggression'] };
@@ -3485,7 +3486,7 @@ bringClub(t); }, true);
         ${ps ? `<h3 class="mt">Price history (FUTBIN-style)</h3>
           <div class="row between" style="font-size:8px"><span>Now <span class="gold">${fmt(ps.current)}</span></span><span>24h <span class="${ps.change24 >= 0 ? 'good' : 'bad'}">${ps.change24 >= 0 ? '+' : ''}${ps.change24.toFixed(1)}%</span></span>
           <span>Min ${fmt(ps.min)}</span><span>Max ${fmt(ps.max)}</span><span>Avg ${fmt(ps.avg)}</span><span class="dim">Range ${fmt(ps.range.min)}–${fmt(ps.range.max)}</span></div>
-          <canvas class="graph" id="pgraph"></canvas>${c.promo ? '<p class="dim" style="font-size:7px">Promo cards can be sold; graph shows the base card.</p>' : ''}` : ''}
+          <canvas class="graph" id="pgraph"></canvas>` : ''}
         <div class="row mt">
           ${where === 'unassigned' && !dup ? `<button class="btn g" data-act="to-club" data-item="${itemId}">Send to Club</button>` : ''}
           ${dup && where === 'unassigned' ? `<span class="pill" style="background:#5a1020">DUPLICATE</span><button class="btn p" data-act="to-storage" data-item="${itemId}">SBC Storage</button>` : ''}
@@ -3737,7 +3738,7 @@ bringClub(t); }, true);
       const owned = st.packsOwned[p.id] || 0;
       const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
       return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}${p.tier === 'pfty' ? ' st-pfty' : ''}${p.tier === 'toty' ? ' st-toty ' + PCL(p.anim) : ''}" style="text-align:center">${p.tier === 'toty' ? `<div class="st-tytitle">${p.pick ? 'PLAYER PICK · KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.anim === 'potl' ? 'PLAYER OF THE LEAGUE' : p.anim === 'mix' ? 'TEAM OF THE LEAGUE · 6 CLUBS' : (TPR[p.anim] || {}).legend ? (p.anim === 'icon' ? 'ICONS OF THE GAME' : 'HEROES OF THE GAME') : TPR[p.anim] ? 'TEAM OF THE LEAGUE · ' + esc(TPR[p.anim].short) : 'TEAM OF THE YEAR · ' + (p.anim === 'afc' ? 'ARSENAL' : 'PSG')}${p.team.chance >= 1 && !p.pick ? ' · GUARANTEED' : ''}</div>` : ''}${p.tier === 'pfty' ? `<div class="st-pftytitle">&#9889; PLAYERS OF THE YEAR${p.pfty && p.pfty.chance >= 1 ? ' · GUARANTEED' : ''} &#9889;</div>` : ''}${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.pick ? 'KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.count + ' ITEMS'}</div></div>
-        <div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.untradeable ? '&#128274; UNTRADEABLE players' : 'TRADEABLE players'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
+        <div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.tier === 'bdor' ? 'Can be sold, except Ballon d\'Or cards' : 'Can be sold and traded'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
         <div class="row" style="justify-content:center">${owned ? `<button class="btn g" data-act="open-pack" data-pack="${p.id}">Open (${owned})</button>` : ''}
         ${p.price ? `<button class="btn y" data-act="buy-pack" data-pack="${p.id}" ${st.coins >= p.price ? '' : 'disabled'}>Buy & Open</button>` : ''}${p.tier === 'pfty' || p.tier === 'toty' ? `<button class="btn sm" data-act="ps-type" data-t="${p.tier === 'pfty' ? 'pfty' : p.anim === 'afc' ? 'tafc' : p.anim === 'psg' ? 'tpsg' : p.anim === 'mix' ? 'lmci' : p.anim}">See all cards</button>` : ''}</div></div>`;
     }).join('')}</div>`;

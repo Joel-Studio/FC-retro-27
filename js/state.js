@@ -15,7 +15,7 @@ window.RUT = window.RUT || {};
   'use strict';
   let KEY = 'retro_ut_99_save';                       // per account once logged in (RUT.Auth)
   const VERSION = 1;
-  const LIMITED_PROMOS = ['bdor', 'award', 'toty', 'tots', 'lpotw', 'lpotm', 'tafc', 'tpsg', 'lmci', 'lfcb', 'lint', 'lbay', 'llen', 'lgal', 'potl', 'icon', 'hero'];   // v299: these can never be listed or sold
+  const LIMITED_PROMOS = ['bdor'];      /* v485 (JODIO): only Ballon d'Or cards stay locked, every other card can be sold and traded */   // v299: these can never be listed or sold
   const BASE_FORMATION = ['GK', 'LB', 'CB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW']; // 4-3-3 (attack): the formation every AI side's cards are picked for
   const XI = 8;                                        // v444 (JODIO): the game is 7v7, keeper included
   const FORMATION = ['GK', 'CB', 'CB', 'CB', 'LM', 'CM', 'RM', 'ST'];            // the club's own XI layout: the same array object always, rewritten in place when the player changes formation
@@ -124,7 +124,7 @@ window.RUT = window.RUT || {};
       if (!d.coinCap350) { d.coinCap350 = true; if (d.coins > 1000000) { this.log('Coins over 1,000,000 set back to 350,000 (the quests paid too much): was ' + d.coins.toLocaleString()); d.coins = 350000; } }
       // (v162: the old line that made every owned card tradeable on each load is gone: packs now decide, see Packs.PACKS[id].untradeable)
       if (!d.tradeFix162) { d.tradeFix162 = true; Object.values(d.items).forEach(it => { it.untradeable = false; }); }   // one-off: every card owned before v162 stays tradeable
-      Object.values(d.items).forEach(it => { const c1 = RUT.DB.get(it.cardId); if (LIMITED_PROMOS.includes((it.promo && it.promo.type) || (c1 && c1.promo))) it.untradeable = true; });   // v299 (JODIO): Ballon d'Or and the other limited edition cards (award, TOTY, TOTS, Future Star, POTW, POTM)   // v188 (JODIO): Ballon d'Or cards are untradeable
+      Object.values(d.items).forEach(it => { const c1 = RUT.DB.get(it.cardId); it.untradeable = LIMITED_PROMOS.includes((it.promo && it.promo.type) || (c1 && c1.promo)); });   // v299 (JODIO): Ballon d'Or and the other limited edition cards (award, TOTY, TOTS, Future Star, POTW, POTM)   // v188 (JODIO): Ballon d'Or cards are untradeable
       // promo cards (TOTW, TOTS, POTM, flashback...) no longer exist: every owned one becomes that player's basic gold card
       { let n = 0; Object.values(d.items).forEach(it => { if (it.promo && (it.promo.type === 'nlpofm' || it.promo.type === 'nlstar' || it.promo.type === 'clpromo' || it.promo.type === 'lpotw' || it.promo.type === 'lpotm' || it.promo.type === 'bdor' || it.promo.type === 'award' || it.promo.type === 'fstar' || it.promo.type === 'toty' || it.promo.type === 'tots' || it.promo.type === 'pfty' || (RUT.TEAM_PROMO || {})[it.promo.type])) {   /* v361: Future Star (and TOTY/TOTS) were missing here, so every load turned them into plain gold cards */ if (!RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId); } else if (it.promo) { if (RUT.DB.get(it.promo.baseId)) { it.cardId = it.promo.baseId; n++; } delete it.promo; } });
         if (n) this.log('Promo cards removed: ' + n + ' card(s) swapped for their basic gold versions'); }
@@ -193,7 +193,6 @@ window.RUT = window.RUT || {};
       const c0 = RUT.DB.get(cardId);
       const it = { id, cardId, untradeable: false, evo: null, obtained: Date.now(), chemStyle: c0 && c0.position === 'GK' ? 'wall' : 'basic' };
       if (opts.promo) it.promo = opts.promo;
-      if (opts.untradeable) it.untradeable = true;
       if (LIMITED_PROMOS.includes((opts.promo && opts.promo.type) || (c0 && c0.promo))) it.untradeable = true;   // v299 (JODIO): Ballon d'Or and the other limited edition cards can never be sold
       this.data.items[id] = it;
       return it;
@@ -333,7 +332,7 @@ window.RUT = window.RUT || {};
       if (item && item.untradeable) return 0; // FC rule: untradeables quick sell for 0
       if (card.rating < 65) return Math.round((50 + (card.rating - 50) * 5) * 0.75);   // v298 (JODIO): sell values cut by 25%
       if (card.rating < 75) return Math.round((150 + (card.rating - 65) * 15) * 0.75);
-      return Math.round(Math.min(5000, 400 + Math.pow(card.rating - 74, 2) * 25) * 0.75);
+      const q = Math.round(Math.min(5000, 400 + Math.pow(card.rating - 74, 2) * 25) * 0.75); return card.rating >= 88 && RUT.Market ? Math.max(q, Math.round(RUT.Market.mval(card) * 0.1)) : q;      /* v485: a better card always gives more */
     },
 
     squadCards() { return this.data.squad.slots.map(id => (id ? this.card(id) : null)); },

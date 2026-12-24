@@ -591,6 +591,9 @@ window.RUT = window.RUT || {};
     return done;
   }
 
+  /* v485 (JODIO): the players of every pack can be sold and traded, except Ballon d'Or cards */
+  Object.values(PACKS).forEach(p => { p.untradeable = false; if (p.odds) p.odds = p.odds.map(t => /Ballon/.test(t) ? t : t.replace(/are untradeable/i, 'can be sold and traded')); });
+
   RUT.Packs = { pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
 })();
