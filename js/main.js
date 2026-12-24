@@ -2043,6 +2043,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [483, '24 Dec 2026', ['<b>Strikers, wingers and attacking midfielders stay up front.</b> They never come back to defend.', '<b>Defenders stay back.</b> They start in their own place at the kick-off and no longer run up to the halfway line.', 'Midfielders go up and down.']],
     [482, '23 Dec 2026', ['<b>5v5 is five players and a keeper, 7v7 is seven players and a keeper.</b> Your team got one more man: check him in Squad.', '<b>Moments work:</b> once one starts it goes right about 9 times in 10. Cut inside and shoot: top corner. The move fits the place, the man in front of him, his strong foot and the player himself, with his own trick.', '<b>Structured defending in every mode:</b> defenders stay in their own half, strikers stay up top, wingers on their side, and no crowd round one man.', '<b>Defenders cut across</b> to get in front of you instead of running behind you, and they stop backing off.', '<b>Shots go off at once,</b> without slowing down first.', '<b>Corners of the computer are crossed in,</b> not into the hands of the keeper.', 'Your team-mates run into the free space.', 'Olise has his real hairstyle, and beards look better.']],
     [481, '23 Dec 2026', ['<b>A double tap does the moment right away,</b> 30% of the time: Q or SPACE on PC, DRIBBLE on a phone. After every try there are 3 seconds of cooldown.', '<b>The name of the moment shows big over the player.</b>', 'Are his moments switched off? Then the game says so.', '<b>Your defenders:</b> the higher the rating (from 80 to 95), the better they read the game, get there and win the ball.', '<b>Your team-mates</b> get to their place faster and look for free space, so you can pass to them.']],
     [480, '23 Dec 2026', ['<b>Q twice or SPACE twice (DRIBBLE twice on a phone) now always does the moment</b> when its name shows. The 30% chance now decides if a moment comes up.']],
@@ -2555,7 +2556,7 @@ bringClub(t); }, true);
     const recOn = !!(RUT.Rec && hu && humans.length === 1 && !o.online && !o.training && !o.duel && !o.rush);       // v108: your local matches are recorded (set-up + your inputs), so highlights can be replayed exactly
     if (own) { try { applyClubKit(o); } catch (e) { /* the club keeps its normal kit */ } }
     const mcfg = {
-      hx: RUT.Brain && RUT.Brain.ready() ? 41 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
+      hx: RUT.Brain && RUT.Brain.ready() ? 42 : 2,   // v413: human-like AI, v415: passes and moves, shields the ball, v416: the neural brain (js/brain.js)
       minds: RUT.Minds ? [o.home, o.away].map(t => { const k = RUT.Minds.of(t, !!o.online); if (o.rush) { k.flair *= 1.7; k.w = k.w.slice(); k.w[1] *= 1.4; k.w[3] *= 2; k.w[7] += 0.01; } else if (o.n7) { k.flair *= 1.35; k.w = k.w.slice(); k.w[1] *= 1.2; k.w[3] *= 1.5; } return k; }) : undefined,   // v416: each club's own character (js/minds.js)
       stadium: o.stadium || null,
       balance: (hu && humans.length === 1 && !o.online) ? (lv => [humans[0] === 0 ? 0 : lv, humans[0] === 1 ? 0 : lv])(Engine.AIBal ? Engine.AIBal.level(D().aiBal) : (RUT.AIBal ? RUT.AIBal.level(D().aiBal) : 0)) : undefined,   // v306 (JODIO): AI balancer

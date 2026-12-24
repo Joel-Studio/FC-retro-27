@@ -7,7 +7,7 @@ Plays the game's engine in Node, without a browser. Run from this folder; every 
     S=60 node corners.js            corners: "straight to the keeper" should stay rare
     node online.js 60 30 0.03 60 1 0 120    "desync" must be [false,false] (also with RU=1)
 
-Version 482, measured 23 Dec 2026: moments shots 89, passes 94, dribbles 91, defending 84 of 100;
+Version 483 (24 Dec 2026): defenders never go past halfway without the ball, strikers, wingers and CAMs stay in the other half. Version 482, measured 23 Dec 2026: moments shots 89, passes 94, dribbles 91, defending 84 of 100;
 defenders past halfway 3.5% (7v7) and 0.5% (5v5); three or more round the ball 1.5% and 0%.
 
 ## Rules for every change

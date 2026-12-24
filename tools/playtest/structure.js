@@ -1,7 +1,7 @@
 /* Do the teams keep their shape? RU=1 = 5v5, otherwise 7v7. S = seconds, SD = seed. */
 process.env.FILES='potw_data,nl_data,season_data,futurestar_data,pfty_data,teampromo_data,links,database,gametrait,cl_data,cl,state,traits,top5,roles,coach,staff,brain,minds,engine';
 const fs=require('fs');const R=require('./env.js'),E=R.Engine;R.Brain.load(R.brainData());
-const HX=+process.env.HX||41,RU=process.env.RU==='1',N8=HX>=41;const P0=R.DB.all.filter(c=>c.rating>=88),GK=P0.filter(c=>c.position==='GK');let sd=+process.env.SD||11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const HX=+process.env.HX||42,RU=process.env.RU==='1',N8=HX>=41;const P0=R.DB.all.filter(c=>c.rating>=88),GK=P0.filter(c=>c.position==='GK');let sd=+process.env.SD||11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
 const mk=()=>{const pos=R.State.BASE_FORMATION,O=P0.slice().sort(()=>rnd()-.5),u=new Set();return pos.map(q=>{const c=O.find(x=>x.position===q&&!u.has(x.name))||O.find(x=>x.altPositions.includes(q)&&!u.has(x.name))||O.find(x=>x.position!=='GK'&&!u.has(x.name));u.add(c.name);return c})};
 const st=Date.now();let ch=0,chN=0,n=0,g=[0,0],sh=[0,0],ot=[0,0],smp=0,c4=0,c3=0,backOver=0,backN=0,hi=0,hiN=0,strD=0,strN=0,crn=0,cr={gk:0,att:0,def:0,none:0,shot:0,goal:0},poss=0;
 for(let s=1;Date.now()-st<+(process.env.S||60)*1000;s++){const m=new E.Match({home:{name:'a',cards:mk(),usr:+(process.env.USR||0)},away:{name:'b',cards:mk()},humans:[],halfSeconds:RU?60:165,seed:s,hx:HX,n7:!RU,n8:N8,rush:RU,pitch:RU?[120,86]:[137,98]});m.headless=true;const [W,H]=RU?[120,86]:[137,98];let C=null,i=0;

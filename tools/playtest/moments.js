@@ -1,7 +1,7 @@
 /* How often does each moment work once a person has started it? S = seconds to play, SD = seed. */
 process.env.FILES='potw_data,nl_data,season_data,futurestar_data,pfty_data,teampromo_data,links,database,gametrait,cl_data,cl,state,traits,top5,roles,coach,staff,brain,minds,engine';
 const fs=require('fs');const R=require('./env.js'),E=R.Engine;R.Brain.load(R.brainData());
-const HX=+process.env.HX||41,L=R.DB.all.filter(c=>c.promo==='pfty'||/^t(psg|afc)/.test(c.promo||'')),GK=L.filter(c=>c.position==='GK'),O=L.filter(c=>c.position!=='GK');let sd=+process.env.SD||5;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const st=Date.now();
+const HX=+process.env.HX||42,L=R.DB.all.filter(c=>c.promo==='pfty'||/^t(psg|afc)/.test(c.promo||'')),GK=L.filter(c=>c.position==='GK'),O=L.filter(c=>c.position!=='GK');let sd=+process.env.SD||5;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const st=Date.now();
 const SH=/^(cutf|cutl|outs|fakes|far|knuck|low|near|chip|first|vol|head)$/,PA=/^(thru|triv|ping|hook|swi|cross|crosse|cutb|wall|roll|throw|punt)$/,DR=/^(push|turn|pause|hold|carry)$/;const K={};let z=[];
 for(let s=1;Date.now()-st<+(process.env.S||40)*1000;s++){const pick=()=>[GK[s%GK.length]].concat(O.slice().sort(()=>rnd()-.5).slice(0,HX>=41?7:6));const m=new E.Match({home:{name:'a',cards:pick()},away:{name:'b',cards:pick()},humans:[0],halfSeconds:120,seed:s,hx:HX,n7:true,n8:HX>=41,pitch:[137,98]});m.headless=true;m.smP=1e-9;m.smP3=1;m.smO=[null,null];m.smR=[null,null];const c=m.ctls[0];let ev=null;
 const g0=m.smGo;m.smGo=function(p,mm){if(p.team===0&&!ev)ev={k:mm.k,p,t:m.t,sc:m.score[0],sh:m.stats.shots[0],pa:m.stats.passes[0],gk:p.isGK,why:''};return g0.apply(this,arguments)};
