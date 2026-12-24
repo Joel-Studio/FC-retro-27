@@ -148,10 +148,10 @@ window.RUT = window.RUT || {};
   /* v469 (JODIO: "I don't like that there are 1,000 packs in the store"): nine packs are sold, the others only come as rewards. Three of them are PLAYER PICKS: you see the options and choose.
      opts = how many you see, take = how many you keep, w = the weight of each overall (a higher one is rarer), potl = the weight of a Player of the League card. */
   const PICK = {
-    pftypick: { name: 'Player of the Year Guaranteed Pick', price: 25000000, opts: ((RUT.PFTY_DATA || {}).picks || []).length, take: 1, promos: ['pfty'], w: {}, all: true, anim: 'storm', text: ['1 Player of the Year card guaranteed', 'You see all of them and choose the one you want, no luck needed'] },      /* v487 (JODIO): 25 million */
-    totypick: { name: 'Team of the Year Pick', price: 10000000, opts: 3, take: 1, promos: ['tafc', 'tpsg'], w: { 97: 0.12, 96: 0.45, 95: 0.8, 94: 1.25 }, anim: 'afc', text: ['You see 3 Team of the Year cards and keep 1'] },
-    totypick2: { name: 'Team of the Year Ultimate Pick', price: 20000000, opts: 5, take: 3, promos: ['tafc', 'tpsg'], w: { 97: 1, 96: 1, 95: 0.45, 94: 0.12 }, anim: 'psg', text: ['You see 5 Team of the Year cards and keep 3', 'Higher rated players than the 10M pick'] },
-    totlpick: { name: 'Team of the League Pick', price: 15000000, opts: 2, take: 1, promos: LEAGUE_P, w: { 95: 0.45, 94: 1, 93: 1.2 }, potl: 0.06, anim: 'mix', text: ['You see 2 Team of the League or Player of the League cards and keep 1'] },
+    pftypick: { name: 'Player of the Year Guaranteed Pick', price: 25000000, opts: ((RUT.PFTY_DATA || {}).picks || []).length, take: 2, promos: ['pfty'], w: {}, all: true, anim: 'storm', text: ['2 Player of the Year cards guaranteed', 'You see all of them and choose the 2 you want, no luck needed'] },      /* v487 (JODIO): 25 million */
+    totypick: { name: 'Team of the Year Pick', price: 10000000, opts: 3, take: 2, promos: ['tafc', 'tpsg'], w: { 97: 0.12, 96: 0.45, 95: 0.8, 94: 1.25 }, anim: 'afc', text: ['You see 3 Team of the Year cards and keep 2'] },
+    totypick2: { name: 'Team of the Year Ultimate Pick', price: 20000000, opts: 5, take: 2, promos: ['tafc', 'tpsg'], w: { 97: 1, 96: 1, 95: 0.45, 94: 0.12 }, anim: 'psg', text: ['You see 5 Team of the Year cards and keep 2', 'Higher rated players than the 10M pick'] },
+    totlpick: { name: 'Team of the League Pick', price: 15000000, opts: 4, take: 2, promos: LEAGUE_P, w: { 95: 0.45, 94: 1, 93: 1.2 }, potl: 0.06, anim: 'mix', text: ['You see 4 Team of the League or Player of the League cards and keep 2'] },
   };
   /** v487: the cards of a set and their base ids: Players of the Year have their own list. */
   const setPicks = k => (k === 'pfty' ? (RUT.PFTY_DATA || {}).picks || [] : RUT.TEAM_PROMO[k].picks), setIds = k => (k === 'pfty' ? RUT.DB.PFTY_IDS : RUT.DB.TEAM_IDS[k]);
