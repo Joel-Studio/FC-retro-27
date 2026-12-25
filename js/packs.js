@@ -255,6 +255,7 @@ window.RUT = window.RUT || {};
     if (!st.packDay || st.packDay.d !== dk) st.packDay = { d: dk, n: 0 };
     const pFee = 0;                                                               // v207 (JODIO): the extra-pack fee is gone; packs opened are still counted
     if (pFee && st.coins < pFee + (opts.buy ? def.price : 0)) return { ok: false, isValid: false, msg: 'Pack Failed: ' + PACK_FREE + ' packs opened today, each extra pack costs a ' + PACK_FEE.toLocaleString() + ' coin fee' + (opts.buy ? ' on top of its price' : '') + '.' };
+    if (opts.buy && def.rbOnly && !RUT.State.rebirths()) return { ok: false, isValid: false, msg: 'Pack Failed: this pack is only sold after a rebirth.' };
     if (opts.buy && def.storeHidden) return { ok: false, isValid: false, msg: 'Pack Failed: this pack is not for sale.' };
     if (opts.buy) {
       if (st.coins < def.price) return { ok: false, isValid: false, msg: 'Pack Failed: not enough coins (' + def.price.toLocaleString() + ' needed).' };
@@ -613,6 +614,19 @@ window.RUT = window.RUT || {};
     if (p.odds) p.odds = p.odds.map((t, i) => i === 0 && ch && ch < 1 ? t.replace(/: [\d.]+%/, ': ' + pc(ch)) : /^88\+ player: (?!100)/.test(t) ? '88+ player: about ' + from(88) + '% a slot' : t.replace(/^(CL promo card|Nations League Star(?: card)?|NLPOFM card|Future Star card): (?!100)[\d.]+%/, (m, n) => n + ': ' + pc(/^CL/.test(n) ? p.clChance : /^Nat/.test(n) ? p.nlstarChance : /^NLP/.test(n) ? p.nlpofmChance : p.fstarChance)));
   });
 
+  /* v498 (JODIO: "more packs under 500k with higher luck in rebirth 1"): six packs that are only sold from the first rebirth on. Their odds below are the real ones: written last, so none of the older luck changes and not the rebirth nerf touch them. */
+  [['rbgold', 'Phoenix Gold Pack', 60000, 'gold', 5, 84, [[83, 85, 62], [86, 87, 33], [88, 99, 5]], {}],
+    ['rbelite', 'Phoenix Elite Pack', 125000, 'gold', 6, 86, [[83, 85, 35], [86, 87, 54], [88, 99, 11]], {}],
+    ['rbstar', 'Phoenix Promo Pack', 200000, 'promo', 5, 86, [[84, 85, 35], [86, 87, 51], [88, 99, 14]], { clChance: 0.3, nlstarChance: 0.3 }],
+    ['rbhero', 'Phoenix Hero Pack', 275000, 'toty', 5, 86, [[84, 85, 32], [86, 87, 52], [88, 99, 16]], { anim: 'hero', team: { promo: 'hero', chance: 0.2 } }, 'Hero card'],
+    ['rbicon', 'Phoenix Icon Pack', 375000, 'toty', 5, 87, [[84, 85, 24], [86, 87, 56], [88, 99, 20]], { anim: 'icon', team: { promo: 'icon', chance: 0.15 } }, 'Icon card'],
+    ['rbpoty', 'Phoenix Player of the Year Pack', 475000, 'pfty', 5, 87, [[84, 85, 18], [86, 87, 57], [88, 99, 25]], { anim: 'nova', pfty: { chance: 0.1, pool: 'all' } }, 'Player of the Year card']
+  ].forEach(([id, name, price, tier, count, g, bands, x, sp], i) => {
+    const c = (x.team || x.pfty || {}).chance;
+    PACKS[id] = Object.assign({ id, name, price, tier, count, guaranteeMin: g, bands, rbOnly: true, untradeable: false, ord: -10 + i,
+      odds: (sp ? [sp + ': ' + Math.round(c * 100) + '% (not guaranteed)'] : []).concat(x.clChance ? ['CL promo card: ' + x.clChance * 100 + '%', 'Nations League Star card: ' + x.nlstarChance * 100 + '%'] : [], ['88+ player: about ' + bands[2][2] + '% a slot', 'Better luck, only after a rebirth']) }, x);
+  });
+
   /** v494 (JODIO: "make all packs be nerfed on rebirth 1"): from the first rebirth on every pack is weaker again: half the chance of its best players in each slot and of every special card. What is guaranteed stays. */
   function nerfRb(p) {
     if (p.pick) { const L = pickPool(p.pick), W = L.reduce((a, x) => a + x.w, 0), by = {}; L.forEach(x => { const k = x.k === 'potl' ? 'Player of the League (96)' : x.r + ' rated'; by[k] = (by[k] || 0) + x.w; }); return Object.assign({}, p, { odds: p.pick.text.concat(['After a rebirth, each option: ' + Object.keys(by).sort((a, b) => (parseInt(b) || 99) - (parseInt(a) || 99)).map(k => k + ' ' + Math.round(by[k] / W * 1000) / 10 + '%').join(', ')]) }); }
@@ -621,7 +635,7 @@ window.RUT = window.RUT || {};
     const tot = o.bands.reduce((a, b) => a + b[2], 0), from = Math.round(o.bands.filter(b => b[0] >= 88).reduce((a, b) => a + b[2], 0) / tot * 1000) / 10, half = (m, v) => ': ' + Math.round(v * 50) / 100 + '%';
     if (o.odds) o.odds = o.odds.map(t => /100%|\+ player/.test(t) && !/^88\+/.test(t) ? t : /^88\+ player/.test(t) ? '88+ player: about ' + from + '% a slot' : t.replace(/: ([\d.]+)%/, half)); return o;
   }
-  const rbView = p => (p && RUT.State.rebirths() ? nerfRb(p) : p);
+  const rbView = p => (p && !p.rbOnly && RUT.State.rebirths() ? nerfRb(p) : p);
 
   RUT.Packs = { view: rbView, pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
