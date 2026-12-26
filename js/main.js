@@ -804,10 +804,12 @@ bringClub(t); }, true);
   document.addEventListener('change', e => { if (e.target && e.target.id === 'pk-sort') pkRender(); });
   document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pk-chip'); if (!c || !App.pk) return; App.pk.grp = c.dataset.pkg; document.querySelectorAll('.pk-chip').forEach(x => x.classList.toggle('on', x === c)); pkRender(); });
   function benchPicker(i) {
-    const st = D(), b = st.squad.bench, taken = new Set(st.squad.slots.concat(b).filter(Boolean));
+    const st = D(), b = st.squad.bench, taken = new Set(st.swapPick ? st.squad.slots.concat(b).filter(Boolean) : [b[i]]);
     const rows = st.club.filter(id => !taken.has(id)).map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((x, y) => y.c.rating - x.c.rating);
-    cardPickerModal({ title: 'Pick sub ' + (i + 1), top: `<button class="btn sm r" data-act="bench-remove" data-slot="${i}">Empty spot</button>`, rows, act: 'bench-pick', slot: i, extra: c => c.position + ' · ' + c.rating });
+    cardPickerModal({ title: 'Pick sub ' + (i + 1), top: `<button class="btn sm r" data-act="bench-remove" data-slot="${i}">Empty spot</button>${twiceBtn('bench', i)}`, rows, act: 'bench-pick', slot: i, extra: c => c.position + ' · ' + c.rating });
   }
+  /* v500 (JODIO): one card can play in two places at once, before and after a rebirth. The button switches back to moving/swapping. */
+  const twiceBtn = (mode, slot) => `<button class="btn sm c" data-act="twice" data-mode="${mode}" data-slot="${slot}">${D().swapPick ? 'Same player twice: OFF' : 'Same player twice: ON'}</button>`;
   function autoBench() {
     const st = D(), used = new Set(st.squad.slots.filter(Boolean));
     const pool = st.club.filter(id => !used.has(id)).map(id => ({ id, c: State.card(id) })).filter(x => x.c).sort((a, b) => b.c.rating - a.c.rating);
@@ -830,8 +832,8 @@ bringClub(t); }, true);
     const rows = pool.map(id => ({ id, c: State.card(id) })).filter(x => x.c)
       .sort((a, b) => (b.c.altPositions.includes(pos) - a.c.altPositions.includes(pos)) || (mode === 'sbc' ? a.c.value - b.c.value : b.c.rating - a.c.rating));
     cardPickerModal({ title: 'Pick ' + pos + (mode === 'sbc' ? ' (cheapest first)' : ''),
-      note: mode === 'sbc' ? (App.sbcXI ? 'Your starting XI is shown too (marked XI): a starter you pick is burned on submit.' : 'Club, unassigned and SBC storage cards. Your starting XI is hidden to protect your squad.') + ` <a href="#" data-act="sbc-xi" data-slot="${slotIdx}">${App.sbcXI ? 'Hide my XI' : 'Show my XI'}</a>` : 'Players already in the XI will swap places.',
-      top: `<button class="btn sm r" data-act="${mode}-remove" data-slot="${slotIdx}">Empty slot</button>${mode === 'squad' && current[slotIdx] ? `<button class="btn sm c" data-act="player" data-item="${current[slotIdx]}">View card · stats · traits · role</button>` : ''}`,
+      note: mode === 'sbc' ? (App.sbcXI ? 'Your starting XI is shown too (marked XI): a starter you pick is burned on submit.' : 'Club, unassigned and SBC storage cards. Your starting XI is hidden to protect your squad.') + ` <a href="#" data-act="sbc-xi" data-slot="${slotIdx}">${App.sbcXI ? 'Hide my XI' : 'Show my XI'}</a>` : (st.swapPick ? 'Players already in the XI will swap places.' : 'A player already in the team stays there and also plays here.'),
+      top: `<button class="btn sm r" data-act="${mode}-remove" data-slot="${slotIdx}">Empty slot</button>${mode === 'squad' ? twiceBtn('squad', slotIdx) : ''}${mode === 'squad' && current[slotIdx] ? `<button class="btn sm c" data-act="player" data-item="${current[slotIdx]}">View card · stats · traits · role</button>` : ''}`,
       rows, act: mode + '-pick', slot: slotIdx, pos, extra: mode === 'sbc' ? c => c.position + ' · ' + fmt(c.value) : c => c.position + ' · ' + c.rating });
   }
 
@@ -2091,6 +2093,8 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [500, '26 Dec 2026', ['<b>One player, two places.</b> Pick a player who is already in your team and he plays in both spots, before and after a rebirth. To move him instead, press "Same player twice" in the player list.']],
+    [499, '25 Dec 2026', ['<b>Every pack is 15% cheaper after a rebirth.</b> The new Phoenix packs and all the others in the Store. The old price is crossed out.']],
     [498, '25 Dec 2026', ['<b>Six new packs after a rebirth, all under 500,000 coins.</b> The Phoenix packs have better luck and the rebirth does not make them weaker: Gold (60K), Elite (125K), Promo (200K), Hero (275K, 20% Hero), Icon (375K, 15% Icon) and Player of the Year (475K, 10%). They are first in the Store.']],
     [497, '24 Dec 2026', ['<b>Shootouts pay 50% of your league.</b> A penalty or free-kick shootout against the computer now pays half of what a match in your league pays, also in offline Rivals. A higher league means more money. The first 3 a day pay.']],
     [496, '24 Dec 2026', ['<b>Rivals against the computer pays the normal money now.</b> A match pays the same as one in your own league, and a penalty or free-kick shootout pays the same as the normal ones (the first 3 a day, shared). Only online Rivals pays more, and only online wins count for the weekly coins.', '<b>Reset save keeps your rebirth.</b> Coins, players and progress start again, your rebirth and its boost stay. The button is in Settings.']],
@@ -3812,7 +3816,7 @@ bringClub(t); }, true);
       const owned = st.packsOwned[p.id] || 0;
       p = RUT.Packs.view(p); const odds = p.odds ? p.odds.join(' · ') : p.bands.map(b => `${b[0]}${b[1] >= 99 ? '+' : '-' + b[1]}: ${Math.round(b[2] / p.bands.reduce((a, x) => a + x[2], 0) * 1000) / 10}%`).join(' · ');
       return `<div class="px${p.tier === 'bdor' ? ' st-bdor' : ''}${p.tier === 'pfty' ? ' st-pfty' : ''}${p.tier === 'toty' ? ' st-toty ' + PCL(p.anim) : ''}" style="text-align:center">${p.tier === 'toty' ? `<div class="st-tytitle">${p.pick ? 'PLAYER PICK · KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.anim === 'potl' ? 'PLAYER OF THE LEAGUE' : p.anim === 'mix' ? 'TEAM OF THE LEAGUE · 6 CLUBS' : (TPR[p.anim] || {}).legend ? (p.anim === 'icon' ? 'ICONS OF THE GAME' : 'HEROES OF THE GAME') : TPR[p.anim] ? 'TEAM OF THE LEAGUE · ' + esc(TPR[p.anim].short) : 'TEAM OF THE YEAR · ' + (p.anim === 'afc' ? 'ARSENAL' : 'PSG')}${p.team.chance >= 1 && !p.pick ? ' · GUARANTEED' : ''}</div>` : ''}${p.tier === 'pfty' ? `<div class="st-pftytitle">&#9889; ${p.pick ? 'PLAYER PICK · KEEP ' + p.pick.take + ' OF ' + p.pick.opts : 'PLAYERS OF THE YEAR'}${p.pfty && p.pfty.chance >= 1 ? ' · GUARANTEED' : ''} &#9889;</div>` : ''}${p.tier === 'bdor' ? `<div class="st-bdtitle">&#9733; ${p.id === 'bdorg' ? 'GUARANTEED' : "BALLON D'OR 2026"} &#9733;</div><div class="st-ball"></div>` : ''}<div class="pack ${p.tier}"><div class="stripe"></div><div style="position:relative">${esc(p.name.toUpperCase())}<br><br>${p.pick ? 'KEEP ' + p.pick.take + ' OF ' + p.pick.opts : p.count + ' ITEMS'}</div></div>
-        ${p.rbOnly ? '<div class="good" style="font-size:9px">REBIRTH PACK · BETTER LUCK</div>' : ''}<div class="gold">${p.price ? fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.tier === 'bdor' ? 'Can be sold, except Ballon d\'Or cards' : 'Can be sold and traded'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
+        ${p.rbOnly ? '<div class="good" style="font-size:9px">REBIRTH PACK · BETTER LUCK</div>' : ''}<div class="gold">${p.price ? (p.oldPrice > p.price ? '<s class="dim">' + fmt(p.oldPrice) + '</s> ' : '') + fmt(p.price) + ' coins' : 'Free'}</div><div class="${p.untradeable ? 'dim' : 'gold'}" style="font-size:8px">${p.tier === 'bdor' ? 'Can be sold, except Ballon d\'Or cards' : 'Can be sold and traded'}</div><div class="dim" style="font-size:7px;margin:6px 0">${esc(odds)}${p.guaranteeMin ? ' · 1× ' + p.guaranteeMin + '+ guaranteed' : ''}${p.promoChance ? ' · TOTW upgrades' : ''}</div>
         <div class="row" style="justify-content:center">${owned ? `<button class="btn g" data-act="open-pack" data-pack="${p.id}">Open (${owned})</button>` : ''}
         ${p.price ? `<button class="btn y" data-act="buy-pack" data-pack="${p.id}" ${st.coins >= p.price ? '' : 'disabled'}>Buy & Open</button>` : ''}${p.tier === 'pfty' || p.tier === 'toty' ? `<button class="btn sm" data-act="ps-type" data-t="${p.tier === 'pfty' ? 'pfty' : p.anim === 'afc' ? 'tafc' : p.anim === 'psg' ? 'tpsg' : p.anim === 'mix' ? 'lmci' : p.anim}">See all cards</button>` : ''}</div></div>`;
     }).join('')}</div>`;
@@ -4286,13 +4290,14 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'squad-slot': el => pickerModal(+el.dataset.slot, 'squad'),
     'squad-pick': el => {
       const sl = D().squad.slots, i = +el.dataset.slot, id = el.dataset.item, j = sl.indexOf(id);
-      if (j >= 0) sl[j] = sl[i];
-      sl[i] = id; closeModal(); render();
+      if (j >= 0 && D().swapPick) sl[j] = sl[i];
+      sl[i] = id; State.save(); closeModal(); render();
     },
     'squad-remove': el => { D().squad.slots[+el.dataset.slot] = null; closeModal(); render(); },
     'squad-auto': () => { autoBuildSquad(); autoBench(); render(); toast('Best seven and subs selected', 'good'); },
     'bench-slot': el => benchPicker(+el.dataset.slot),
-    'bench-pick': el => { const b = D().squad.bench, i = +el.dataset.slot, j = b.indexOf(el.dataset.item); if (j >= 0) b[j] = b[i]; b[i] = el.dataset.item; closeModal(); render(); },
+    'twice': el => { D().swapPick = !D().swapPick; State.save(); if (el.dataset.mode === 'bench') benchPicker(+el.dataset.slot); else pickerModal(+el.dataset.slot, 'squad'); },
+    'bench-pick': el => { const b = D().squad.bench, i = +el.dataset.slot, j = b.indexOf(el.dataset.item); if (j >= 0 && D().swapPick) b[j] = b[i]; b[i] = el.dataset.item; State.save(); closeModal(); render(); },
     'bench-remove': el => { D().squad.bench[+el.dataset.slot] = null; closeModal(); render(); },
     'squad-clear': () => { D().squad.slots = new Array(State.XI).fill(null); render(); },
 

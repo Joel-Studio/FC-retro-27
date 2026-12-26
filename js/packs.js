@@ -169,6 +169,7 @@ window.RUT = window.RUT || {};
   /** Buy (or open an owned) pick: the options are drawn and saved, so a closed page never loses them. */
   function openPick(def, opts) {
     const st = RUT.State.data; if (st.pick) return { ok: true, pick: st.pick, resumed: true };
+    def = Object.assign({}, def, { price: rbPrice(def.price) });
     if (opts.buy) { if (st.coins < def.price) return { ok: false, isValid: false, msg: 'Pack Failed: not enough coins (' + def.price.toLocaleString() + ' needed).' }; } else if (!st.packsOwned[def.id]) return { ok: false, msg: 'You do not own this pack' };
     const r = opts.random || Math.random, L = pickPool(def.pick).filter(x => setIds(x.k) && setIds(x.k)[x.i - 1]), out = [];
     if (def.pick.all) L.sort((a, b) => b.r - a.r || a.i - b.i).forEach(q => out.push({ k: q.k, i: q.i }));      /* v487: every card, the best first */
@@ -635,7 +636,9 @@ window.RUT = window.RUT || {};
     const tot = o.bands.reduce((a, b) => a + b[2], 0), from = Math.round(o.bands.filter(b => b[0] >= 88).reduce((a, b) => a + b[2], 0) / tot * 1000) / 10, half = (m, v) => ': ' + Math.round(v * 50) / 100 + '%';
     if (o.odds) o.odds = o.odds.map(t => /100%|\+ player/.test(t) && !/^88\+/.test(t) ? t : /^88\+ player/.test(t) ? '88+ player: about ' + from + '% a slot' : t.replace(/: ([\d.]+)%/, half)); return o;
   }
-  const rbView = p => (p && !p.rbOnly && RUT.State.rebirths() ? nerfRb(p) : p);
+  /* v499 (JODIO: "make packs in rebirth 1 10-20% cheaper"): every pack costs 15% less after a rebirth. The store and open() both read the price from here. */
+  const RB_OFF = 0.15, rbPrice = n => (RUT.State.rebirths() ? Math.round(n * (1 - RB_OFF) / 250) * 250 : n);
+  const rbView = p => { if (!p || !RUT.State.rebirths()) return p; const o = p.rbOnly ? p : nerfRb(p); return Object.assign({}, o, { price: rbPrice(p.price), oldPrice: p.price }); };
 
   RUT.Packs = { view: rbView, pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };
