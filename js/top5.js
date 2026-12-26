@@ -346,9 +346,11 @@ window.RUT = window.RUT || {};
   /** The XI of one club: its current best eleven from its squad (the transfers show), real players from the game where it has them and made-up players for the rest. */
   function opponent(i) {
     const L = cur(), t = L.teams[i], def = LGS[L.lg];
+    // v506: smarter and more of a team than before, the big clubs most; still a step under the Champions League (teamIQ 1.5+, lvl 1+)
+    const big = clamp(((t.ovr || strength(t.name)) - 80) / 9, 0, 1), step = { sharp: 1.62 + 0.12 * big, teamIQ: 1.2 + 0.14 * big, lvl: 0.3 + 0.35 * big, plus: 1 + Math.round(2 * big), gb: 8.4 + 0.6 * big };
     if (L.rounds) {
       const c = world().clubs[t.name], cards = c.xi.map(ref => refCard(ref, t.name));
-      return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, sharp: 1.5, hot: T5.hot, gb: T5.gb };
+      return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, hot: T5.hot, ...step };
     }
     const r = RUT.DB.rng(t.seed);
     const stars = RUT.DB.players.filter(c => c.club === t.name && c.rating >= 80 && c.rating <= 90).sort((a, b) => b.rating - a.rating);
@@ -359,7 +361,7 @@ window.RUT = window.RUT || {};
       const ovr = Math.round(clamp(t.ovr + (r() - 0.5) * 4, 80, 90));
       return RUT.DB.synthCard('t5' + L.lg + k + '_' + i, t.name, def.nat[Math.floor(r() * def.nat.length)], pos, ovr, r);
     });
-    return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, sharp: 1.5, hot: T5.hot, gb: T5.gb };
+    return { name: t.name, short: t.name, cards, kit: [t.c1, t.c2], learn: { prior: root().scout || null, every: T5.learnEvery }, smart: T5.smart, hot: T5.hot, ...step };
   }
   /** A club's squad for the squad viewer: XI first, then the rest. */
   function squad(name) {
@@ -458,8 +460,13 @@ window.RUT = window.RUT || {};
   function uclOpponent(i) {
     const U = ucl(), c = U.clubs[i], wc = world().clubs[c.name], cards = wc ? wc.xi.map(ref => refCard(ref, c.name)) : opponentFallback(c);
     // v465 (JODIO): the stronger the club, the better it thinks and plays: big = 0 for the weakest clubs of the competition, 1 for the giants (compared with the other 35)
-    const el = uclElite(cards, c.name), rk = U.clubs.filter(x => x.ovr < c.ovr).length / Math.max(1, U.clubs.length - 1), big = Math.max(0, Math.min(1, (rk - 0.4) / 0.5)), ko = U.stage === 'lp' ? 0 : 1;      // v466: every club steps up in the knockout rounds
-    return { name: c.name, short: c.name, cards: el, kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: big > 0.5 || ko ? 4 : T5.learnEvery }, switchTac: true, ucl: 1, kx: ['r16', 'qf', 'sf', 'f'].includes(U.stage) ? 1 : 0, smart: UCL.smart, sharp: 1.5 + 0.6 * big + 0.35 * ko, teamIQ: UCL.teamIQ * (1 + 0.35 * big + 0.2 * ko), lvl: (UCL.rd[U.stage] || UCL.rd.lp).lvl + 2 * big, hot: T5.hot, gb: T5.gb };
+    const el = uclElite(cards, c.name), rk = U.clubs.filter(x => x.ovr < c.ovr).length / Math.max(1, U.clubs.length - 1), big = Math.max(0, Math.min(1, (rk - 0.1) / 0.8)), ko = U.stage === 'lp' ? 0 : 1;      // v466: every club steps up in the knockout rounds
+    const away = { name: c.name, short: c.name, cards: el, kit: [c.c1, c.c2], learn: { prior: root().scout || null, every: big > 0.5 || ko ? 4 : T5.learnEvery }, switchTac: true, ucl: 1, kx: ['r16', 'qf', 'sf', 'f'].includes(U.stage) ? 1 : 0, smart: UCL.smart, sharp: 1.5 + 0.6 * big + 0.35 * ko, teamIQ: UCL.teamIQ * (1 + 0.35 * big + 0.2 * ko), lvl: (UCL.rd[U.stage] || UCL.rd.lp).lvl + 2 * big, hot: T5.hot, gb: T5.gb };
+    away.plus = Math.round(2 * big);
+    // v506: the league phase and the play-off play at 95% and 97% of this club's round of 16 strength (they were far weaker than the knockouts)
+    const f = U.stage === 'lp' ? 0.95 : U.stage === 'po' ? 0.97 : 0;
+    if (f) Object.assign(away, { sharp: f * (1.85 + 0.6 * big), teamIQ: f * UCL.teamIQ * (1.2 + 0.35 * big), lvl: f * (UCL.rd.r16.lvl + 2 * big), kx: f });
+    return away;
   }
   /* v226 (JODIO): Champions League opponents field 88-96 players and can use special cards. Each player takes his best version rated 88-96
      (a promo card when he has one); a player with none is replaced by an 88-96 card for that position, from his own club first. */

@@ -444,7 +444,7 @@ window.RUT = window.RUT || {};
       const hs0 = cfg.humans || (cfg.humanTeam === 0 || cfg.humanTeam === 1 ? [cfg.humanTeam] : []);
       [cfg.home, cfg.away].forEach((t, ti) => { if (!AI_RATING_LIFT || !t || t._eb || t.smart < 4 || !hs0.length || hs0.includes(ti) || !t.cards) return; t._eb = true;
         const avg0 = t.cards.reduce((x, c) => x + (c ? c.rating : 0), 0) / Math.max(1, t.cards.filter(Boolean).length), cap0 = Math.round(93 + 3 * clamp((avg0 - 76) / 12, 0, 1));   // v309: a weak side is lifted up to 93, a strong one up to 96
-        t.cards = t.cards.map(c => { if (!c || c.rating >= cap0) return c; const add = clamp(10 - (c.rating - 70) * 0.35, 3, 10), nr = Math.min(cap0, Math.round(c.rating + add)), k = nr / c.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
+        t.cards = t.cards.map(c => { if (!c || c.rating >= cap0) return c; const add = clamp(10 - (c.rating - 70) * 0.35, 3, 10), nr = Math.min(cap0, Math.round(c.rating + add + (t.plus || 0))), k = nr / c.rating, up = v => clamp(Math.round(v * k), 1, 99), face = {}, sub = {};
           Object.keys(c.face || {}).forEach(x => { face[x] = up(c.face[x]); }); Object.keys(c.sub || {}).forEach(x => { sub[x] = up(c.sub[x]); });
           return Object.assign({}, c, { rating: nr, face, sub }); }); });
     }
@@ -3873,6 +3873,14 @@ window.RUT = window.RUT || {};
   };
 
   P.seek = function (p, x, y, sprint) {
+    // v506: players stay in the position the tactic gives them, unless the ball is close or coming to them
+    if (this.phase === 'play' && !p.isGK && !p.dummy && !p.home && !this.training && !this.cfg.duel && !this.penaltyKick && !this.ctlOf(p) && this.ball.owner !== p && !(this.ball.passTo && this.ball.passTo.p === p) && dist(p, this.ball) > 10) {
+      const F = FORMATIONS[this.tac[p.team].formation], h = this.homeSpot(p), d9 = this.teams[p.team].dir, back = p.slot >= 1 && p.slot <= F.nDef, front = p.slot >= F.fwdFrom;
+      const W = PITCH_H * (front ? 0.22 : back ? 0.17 : 0.2);
+      y = h.y + clamp(y - h.y, -W, W);
+      if (back && !(this.tac[p.team].fbSlots || []).includes(p.slot)) { if ((x - PW2) * d9 > PITCH_W * 0.1) x = PW2 + d9 * PITCH_W * 0.1; }
+      else if (front && (x - PW2) * d9 < -PITCH_W * 0.15) x = PW2 - d9 * PITCH_W * 0.15;
+    }
     // v505: for the first seconds after a kick-off the defenders hold their starting line, then ease into the match
     if (this.koT != null && this.t - this.koT < 9 && this.phase === 'play' && !p.isGK && p.slot >= 1 && p.slot <= FORMATIONS[this.tac[p.team].formation].nDef && !this.training && !this.ctlOf(p) && dist(p, this.ball) > 8) {
       const hx0 = this.homeSpot(p, true).x, d0 = this.teams[p.team].dir;

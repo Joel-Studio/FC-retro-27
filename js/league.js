@@ -100,7 +100,11 @@ window.RUT = window.RUT || {};
   function build(L, i) {
     const t = L.teams[i], top = ['A3', 'A2', 'A1'].includes(L.code), a1 = L.code === 'A1';   // League A3 to A1: every player, keeper included, is 85+
     const o = RUT.Engine.buildOpponent({ name: t.name, lo: a1 ? 87 : top ? 85 : Math.round(t.ovr - 2), hi: a1 ? 99 : top ? Math.max(90, Math.round(t.ovr + 2.5)) : Math.round(t.ovr + 2.5), pool: 'all', floor: top ? 85 : 0, gkLo: a1 ? 89 : 0 }, t.seed);
-    o.name = t.name; o.short = t.short; if (a1) o.elite = true; return o;
+    o.name = t.name; o.short = t.short; if (a1) o.elite = true;
+    // v506: every league plays better, more the higher it is, and its bigger clubs more than its small ones (k = where the club sits in its league)
+    const n = Math.max(0, ORDER.indexOf(L.code)), R = range(L.code), k = Math.max(0, Math.min(1, (t.ovr - R.lo) / Math.max(1, R.hi - R.lo)));
+    o.teamIQ = 1 + 0.02 * n + 0.06 * k; o.sharp = 1 + 0.04 * n + 0.08 * k; o.lvl = 0.06 * Math.max(0, n - 2) + 0.15 * k;
+    return o;
   }
   function opponent(i) { return build(cur(), i); }
 
