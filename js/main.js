@@ -2093,6 +2093,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [502, '26 Dec 2026', ['<b>The same rule now covers Team of the Year, Team of the League and Player of the League cards:</b> after a rebirth they cannot be sold, listed or traded.']],
     [501, '26 Dec 2026', ['<b>After a rebirth, Player of the Year cards cannot be sold,</b> listed or traded. You can still play them and use them in SBCs.']],
     [500, '26 Dec 2026', ['<b>One player, two places.</b> Pick a player who is already in your team and he plays in both spots, before and after a rebirth. To move him instead, press "Same player twice" in the player list.']],
     [499, '25 Dec 2026', ['<b>Every pack is 15% cheaper after a rebirth.</b> The new Phoenix packs and all the others in the Store. The old price is crossed out.']],

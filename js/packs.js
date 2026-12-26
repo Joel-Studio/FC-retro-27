@@ -638,7 +638,7 @@ window.RUT = window.RUT || {};
   }
   /* v499 (JODIO: "make packs in rebirth 1 10-20% cheaper"): every pack costs 15% less after a rebirth. The store and open() both read the price from here. */
   const RB_OFF = 0.15, rbPrice = n => (RUT.State.rebirths() ? Math.round(n * (1 - RB_OFF) / 250) * 250 : n);
-  const rbView = p => { if (!p || !RUT.State.rebirths()) return p; const o = p.rbOnly ? p : nerfRb(p); return Object.assign({}, o, { price: rbPrice(p.price), oldPrice: p.price }, o.odds && { odds: o.odds.map(t => /PFTY|Players? of the Year/i.test(t) ? t.replace(/can be sold and traded/i, 'cannot be sold after a rebirth') : t) }); };
+  const rbView = p => { if (!p || !RUT.State.rebirths()) return p; const o = p.rbOnly ? p : nerfRb(p); return Object.assign({}, o, { price: rbPrice(p.price), oldPrice: p.price }, o.odds && { odds: o.odds.map(t => /PFTY|TOTY|Players? of the (Year|League)|Team of the (Year|League)/i.test(t) ? t.replace(/can be sold and traded/i, 'cannot be sold after a rebirth') : t) }); };
 
   RUT.Packs = { view: rbView, pftyPick, PACKS, open, takePick, pickCard, pickPool, PICK };
   RUT.Evo = { EVOS, MAX_ACTIVE_EVOS, startEvo, onMatch };

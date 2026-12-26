@@ -124,9 +124,9 @@ window.RUT = window.RUT || {};
       if (!d.coinCap350) { d.coinCap350 = true; if (d.coins > 1000000) { this.log('Coins over 1,000,000 set back to 350,000 (the quests paid too much): was ' + d.coins.toLocaleString()); d.coins = 350000; } }
       // (v162: the old line that made every owned card tradeable on each load is gone: packs now decide, see Packs.PACKS[id].untradeable)
       if (!d.tradeFix162) { d.tradeFix162 = true; Object.values(d.items).forEach(it => { it.untradeable = false; }); }   // one-off: every card owned before v162 stays tradeable
-      Object.values(d.items).forEach(it => { const c1 = RUT.DB.get(it.cardId), t = (it.promo && it.promo.type) || (c1 && c1.promo); it.untradeable = LIMITED_PROMOS.includes(t) || (t === 'pfty' && this.rebirths() > 0); });   // v299 (JODIO): Ballon d'Or and the other limited edition cards (award, TOTY, TOTS, Future Star, POTW, POTM)   // v188 (JODIO): Ballon d'Or cards are untradeable
+      Object.values(d.items).forEach(it => { const c1 = RUT.DB.get(it.cardId), t = (it.promo && it.promo.type) || (c1 && c1.promo); it.untradeable = LIMITED_PROMOS.includes(t) || this.rbLocked(t); });   // v299 (JODIO): Ballon d'Or and the other limited edition cards (award, TOTY, TOTS, Future Star, POTW, POTM)   // v188 (JODIO): Ballon d'Or cards are untradeable
       /* v501 (JODIO): after a rebirth, Player of the Year cards cannot be sold; any that were already listed come back to the club. */
-      if (this.rebirths() && d.market && Array.isArray(d.market.listings)) d.market.listings = d.market.listings.filter(l => { const it = l.seller === 'you' && d.items[l.itemId], c = it && RUT.DB.get(it.cardId); if (!it || ((it.promo && it.promo.type) || (c && c.promo)) !== 'pfty') return true; d.transferList = (d.transferList || []).filter(x => x !== l.itemId); if (!d.club.includes(l.itemId)) d.club.push(l.itemId); return false; });
+      if (this.rebirths() && d.market && Array.isArray(d.market.listings)) d.market.listings = d.market.listings.filter(l => { const it = l.seller === 'you' && d.items[l.itemId], c = it && RUT.DB.get(it.cardId); if (!it || !this.rbLocked((it.promo && it.promo.type) || (c && c.promo))) return true; d.transferList = (d.transferList || []).filter(x => x !== l.itemId); if (!d.club.includes(l.itemId)) d.club.push(l.itemId); return false; });
       // promo cards (TOTW, TOTS, POTM, flashback...) no longer exist: every owned one becomes that player's basic gold card
       { let n = 0; Object.values(d.items).forEach(it => { if (it.promo && (it.promo.type === 'nlpofm' || it.promo.type === 'nlstar' || it.promo.type === 'clpromo' || it.promo.type === 'lpotw' || it.promo.type === 'lpotm' || it.promo.type === 'bdor' || it.promo.type === 'award' || it.promo.type === 'fstar' || it.promo.type === 'toty' || it.promo.type === 'tots' || it.promo.type === 'pfty' || (RUT.TEAM_PROMO || {})[it.promo.type])) {   /* v361: Future Star (and TOTY/TOTS) were missing here, so every load turned them into plain gold cards */ if (!RUT.DB.get(it.cardId)) RUT.DB.registerPromo(it.promo.baseId, it.promo.type, it.promo.boost, it.cardId); } else if (it.promo) { if (RUT.DB.get(it.promo.baseId)) { it.cardId = it.promo.baseId; n++; } delete it.promo; } });
         if (n) this.log('Promo cards removed: ' + n + ' card(s) swapped for their basic gold versions'); }
@@ -197,13 +197,16 @@ window.RUT = window.RUT || {};
       });
     },
 
+    /** v501/v502 (JODIO): after a rebirth these cards cannot be sold: Player of the Year, Team of the Year, Team of the League, Player of the League. Icons and Heroes can. */
+    rbLocked(type) { const T = type && (RUT.TEAM_PROMO || {})[type]; return this.rebirths() > 0 && (type === 'pfty' || !!(T && !T.legend)); },
+
     newItem(cardId, opts) {
       opts = opts || {};
       const id = 'i' + (this.data.nextItemId++);
       const c0 = RUT.DB.get(cardId);
       const it = { id, cardId, untradeable: false, evo: null, obtained: Date.now(), chemStyle: c0 && c0.position === 'GK' ? 'wall' : 'basic' };
       if (opts.promo) it.promo = opts.promo;
-      if (LIMITED_PROMOS.includes((opts.promo && opts.promo.type) || (c0 && c0.promo)) || (((opts.promo && opts.promo.type) || (c0 && c0.promo)) === 'pfty' && this.rebirths() > 0)) it.untradeable = true;   // v299 (JODIO): Ballon d'Or and the other limited edition cards can never be sold
+      if (LIMITED_PROMOS.includes((opts.promo && opts.promo.type) || (c0 && c0.promo)) || this.rbLocked((opts.promo && opts.promo.type) || (c0 && c0.promo))) it.untradeable = true;   // v299 (JODIO): Ballon d'Or and the other limited edition cards can never be sold
       this.data.items[id] = it;
       return it;
     },
