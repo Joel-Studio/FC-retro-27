@@ -607,7 +607,7 @@ window.RUT = window.RUT || {};
     const taker = this.players.find(p => p.team === team && p.slot === 9) || this.players.filter(p => p.team === team && !p.isGK).pop() || this.players.find(p => p.team === team);
     taker.x = PW2 - this.teams[team].dir * 0.8; taker.y = PH2;
     this.giveBall(taker);
-    this.phase = 'kickoff'; this.phaseT = 1.0; this.kickTeam = team;
+    this.phase = 'kickoff'; this.phaseT = 1.0; this.kickTeam = team; this.koT = this.t;
     this.armSet('KICKOFF', team, taker);
   };
 
@@ -952,6 +952,12 @@ window.RUT = window.RUT || {};
     const e = { min: this.minute(), text: tl(text), kind: kind || 'info' };
     this.events.push(e); this.say(text);
     if (this.cfg.onEvent) this.cfg.onEvent(e);
+  };
+  /** v505: a shot in the air, or the side with the ball inside the last third. */
+  P.liveAttack = function () {
+    const b = this.ball; if (this.phase !== 'play') return false; if (b.shot) return true;
+    const t = b.owner ? b.owner.team : (b.last ? b.last.team : null); if (t == null) return false;
+    return (b.x - PITCH_W / 2) * this.teams[t].dir > PITCH_W / 6;
   };
   P.minute = function () { const m = Math.floor((this.t / this.halfSeconds) * 45) + 1, cap = this.half <= 2 ? this.half * 45 : 90 + (this.half - 2) * 15; return m > cap ? cap + '+' + (m - cap) : m; };
   /** v158: the logo of a PlayStyle pops up over the head of the player who uses it (replaces the old text pops, rings, lasers and coloured trails). Only if he really has that PlayStyle. */
@@ -1848,8 +1854,9 @@ window.RUT = window.RUT || {};
     if (bo && bo.isGK && bo.holdT > 6 && !this.training) { bo.holdT = 0; this.event('GK held the ball > 6s', 'foul'); this.freeKick(1 - bo.team, bo.x + this.teams[bo.team].dir * 6, bo.y, true); return; }
     // stoppage time: announced at 45/90, +1..+6 from fouls, cards, goals, VAR
     const hs0 = this.halfSeconds, regEnd = this.half <= 2 ? hs0 * this.half : hs0 * 2 + (this.half - 2) * hs0 / 3;   // v229: halves 3-4 = extra time, 15 match minutes each
-    if (this.t >= regEnd && this.added == null) { this.added = clamp(Math.round(this.stoppage + this.rng()), 1, 6); this.stoppage = 0; this.event('+' + this.added + ' minutes added', 'board'); }
-    const endT = regEnd + (this.added || 0) * this.halfSeconds / 45;
+    if (this.t >= regEnd && this.added == null) { this.added = clamp(Math.round(1 + this.stoppage * 1.6 + this.rng() + (this.half === 2 ? 1 : 0)), 1, this.half === 1 ? 5 : this.half === 2 ? 7 : 3); this.stoppage = 0; this.event('+' + this.added + ' minutes added', 'board'); this.say('+' + this.added + ' ADDED TIME'); }
+    let endT = regEnd + (this.added || 0) * this.halfSeconds / 45;
+    if (this.added != null && this.t >= endT && this.t < endT + this.halfSeconds * 3 / 45 && this.liveAttack()) endT = this.t + 1;   // v505: the referee lets an attack finish (3 match minutes at most)
     if (this.half === 1 && this.added != null && this.t >= endT) { this.added = null; this.t = this.halfSeconds; this.phase = 'halftime'; this.phaseT = this.headless ? 0 : 2; this.say('HALF TIME'); this.event('Half time ' + this.score.join('-'), 'whistle'); return; }
     if (this.half >= 2 && this.added != null && this.t >= endT) {
       // v229 (JODIO): extra time when level after 90 (cfg.extraTime), then penalties (cfg.knockout)
@@ -3866,6 +3873,11 @@ window.RUT = window.RUT || {};
   };
 
   P.seek = function (p, x, y, sprint) {
+    // v505: for the first seconds after a kick-off the defenders hold their starting line, then ease into the match
+    if (this.koT != null && this.t - this.koT < 9 && this.phase === 'play' && !p.isGK && p.slot >= 1 && p.slot <= FORMATIONS[this.tac[p.team].formation].nDef && !this.training && !this.ctlOf(p) && dist(p, this.ball) > 8) {
+      const hx0 = this.homeSpot(p, true).x, d0 = this.teams[p.team].dir;
+      if ((x - hx0) * d0 > 0 && (this.ball.x - hx0) * d0 > 4) { x = hx0 + (x - hx0) * clamp((this.t - this.koT - 6) / 3, 0, 1); if (this.t - this.koT < 6) sprint = false; }
+    }
     const dx = x - p.x, dy = y - p.y, d = len(dx, dy);
     if (d < 0.4) { p.tx = 0; p.ty = 0; return; }
     // computer-controlled players (everyone the human isn't driving) run at their real top speed and never tire: any real distance is a sprint
@@ -6308,7 +6320,7 @@ void main(){
     const nmOf = t => String((t && t.name) || t.label || 'CLUB').toUpperCase().replace(/[^\w .'&-]/g, '').trim().slice(0, 20) || 'CLUB';
     ctx.save(); ctx.font = '800 9px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; const wA = Math.max(24, ctx.measureText(nmOf(T[0])).width + 10), wB = Math.max(24, ctx.measureText(nmOf(T[1])).width + 10); ctx.restore();
     const X = 6, Y = 6, SW = 28, H = 12, W = 4 + wA + SW + wB;
-    const min = this.phase === 'end' || this.phase === 'pens' || this._so ? (this.pens || this.phase === 'pens' || this._so ? 'PEN' : 'FT') : (() => { const m = parseInt(this.minute(), 10) || 0, sec = Math.floor((this.t / this.halfSeconds * 45 * 60) % 60); return String(Math.min(m - 1, 120)).padStart(2, '0') + ':' + String(sec).padStart(2, '0'); })();
+    const min = this.phase === 'end' || this.phase === 'pens' || this._so ? (this.pens || this.phase === 'pens' || this._so ? 'PEN' : 'FT') : (() => { const all = Math.floor(this.t / this.halfSeconds * 45 * 60); return String(Math.floor(all / 60)).padStart(2, '0') + ':' + String(all % 60).padStart(2, '0'); })();   /* v505: it keeps counting through added time (it used to fall back to 44:xx / 89:xx) */
     ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.fillRect(X, Y, W, H);
     ctx.fillStyle = T[0].kit[0]; ctx.fillRect(X, Y, 2, H); ctx.fillStyle = T[1].kit[0]; ctx.fillRect(X + W - 2, Y, 2, H);
     ctx.fillStyle = '#1b1530'; ctx.fillRect(X + 2 + wA, Y, SW, H);

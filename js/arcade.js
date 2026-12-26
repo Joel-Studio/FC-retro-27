@@ -51,7 +51,7 @@
       ['Challenges', [['sbc', 'SBCs', 'Build squads for rewards']]],
     ] },
     goals: { label: 'GOALS', desc: 'Finish challenges for rewards.', groups: [
-      ['Every day', [['moments', 'Moments', 'Challenges with rewards'], ['quests', 'Quests', 'Daily and long goals', null, 'qr'], ['scout', 'Daily scout', 'A free player every day', null, 'sc']]],
+      ['Every day', [['moments', 'Moments', 'Challenges with rewards'], ['quests', 'Quests', 'Token goals, daily and long goals', null, 'qr'], ['scout', 'Daily scout', 'A free player every day', null, 'sc']]],
       ['Progress', [['trophies', 'Trophy room', 'Level, streak and achievements', null, 'tr']]],
     ] },
     more: { label: 'MORE', desc: 'Guides and your account.', groups: [

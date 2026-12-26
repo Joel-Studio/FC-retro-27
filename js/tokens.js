@@ -1,8 +1,8 @@
 /* v503 (JODIO): TOKENS. A second currency for the Player of the Year, Team of the Year, Team of the League and Player of the League cards (never Icons or Heroes).
-   Get them from trade-ins, very hard token quests, stake challenges, or coins. Spend them in the Token Shop. main.js gives this file its screen helpers in RUT.Tokens.ui. */
+   Get them from trade-ins, hard daily token goals, stake challenges, or coins. Spend them in the Token Shop. main.js gives this file its screen helpers in RUT.Tokens.ui. */
 window.RUT = window.RUT || {};
 RUT.Tokens = (function () {
-  const TOP = 10000, LOW = 1000, TOP_VALUE = 20000000, TRADE_IN = 0.25, GIFT = 300;
+  const TOP = 10000, LOW = 1000, TOP_VALUE = 20000000, TRADE_IN = 0.6, GIFT = 300;
   const GROUPS = [['all', 'All'], ['pfty', 'Player of the Year'], ['toty', 'Team of the Year'], ['totl', 'Team of the League'], ['potl', 'Player of the League']];
   const COIN_PACKS = [[100, 600000], [500, 2750000], [2000, 10000000]];
   const OPP = {
@@ -12,14 +12,6 @@ RUT.Tokens = (function () {
   };
   const margin = r => r.score[0] - r.score[1];
   const topScorer = r => Math.max(0, ...(r.players || []).filter(p => p.t === 0).map(p => p.goal || 0));
-  /* each quest pays once a day; you may try as often as you like */
-  const QUESTS = [
-    { id: 'hat', title: 'Hat-trick Hero', opp: 'elite', pay: 300, goal: 'Win, and one of your players scores 3 or more.', test: r => r.won && topScorer(r) >= 3 },
-    { id: 'wall', title: 'Brick Wall', opp: 'elite', pay: 400, goal: 'Win without conceding. They get at most 1 shot on target.', test: r => r.won && r.score[1] === 0 && r.stats.onTarget[1] <= 1 },
-    { id: 'demo', title: 'Demolition', opp: 'titans', pay: 600, goal: 'Win by 4 goals or more.', test: r => r.won && margin(r) >= 4 },
-    { id: 'gold', title: 'Gold Standard', opp: 'world', pay: 700, goal: 'Win with a team where every player is rated 82 or lower.', need: cards => cards.every(c => c.rating <= 82), needMsg: 'Every player in your team must be rated 82 or lower.', test: r => r.won },
-    { id: 'perfect', title: 'The Perfect Match', opp: 'titans', pay: 1200, goal: 'Win by 3+, no goals against, 60%+ of the ball and no fouls.', test: r => r.won && margin(r) >= 3 && r.score[1] === 0 && r.stats.possession[0] >= 60 && r.stats.fouls[0] === 0 },
-  ];
   /* stake challenges: the stake is taken at kick-off; fail (or quit) and it is gone */
   const STAKES = [
     { id: 's1', title: 'Safe Bet', opp: 'world', stake: 100, pay: 180, perDay: 5, goal: 'Win the match.', test: r => r.won },
@@ -78,7 +70,47 @@ RUT.Tokens = (function () {
     return { ok: true, msg: '+' + n0(p[0]) + ' tokens.' };
   }
 
-  const find = id => QUESTS.find(q => q.id === id) || STAKES.find(q => q.id === id);
+  /* v505: five DAILY GOALS, 2,000 tokens a day at most (200+300+400+500+600). Each pays once a day; try as often as you like.
+     The opponent and the targets follow your league, your team's rating and rebirth. Which version of each goal you get changes daily. */
+  const LEAGUES = ['C3', 'C2', 'C1', 'B3', 'B2', 'B1', 'A3', 'A2', 'A1'];
+  function level() {
+    const g = D().league, top5 = !!(RUT.Top5 && RUT.Top5.unlocked()), code = (g && g.code) || 'C3', idx = top5 ? 9 : Math.max(0, LEAGUES.indexOf(code));
+    const lg = top5 ? 91 : RUT.League && RUT.League.range ? RUT.League.range(code).hi : 63 + idx * 3.3;
+    const ids = D().squad.slots, have = ids.every(Boolean) ? S().matchCards() : [];
+    const team = have.length ? Math.round(have.reduce((n, c) => n + c.rating, 0) / have.length) : 0;
+    const rb = S().rebirths() ? 1 : 0;
+    const base = Math.round(Math.max(lg, team)) + rb * 2;                  // the harder of your league and your own team
+    const band = Math.min(3, Math.floor((idx + rb * 3 + (team >= 90 ? 2 : 0)) / 3));
+    return { idx, band, base, team, rb, name: (top5 ? 'Top 5 leagues' : 'League ' + code) + (rb ? ' · rebirth' : ''), tough: ['Hard', 'Very hard', 'Brutal', 'Nightmare'][band] };
+  }
+  function foe(rating) {
+    const mid = Math.max(68, Math.min(96, rating)), lo = mid - 3, hi = Math.min(99, mid + 3);
+    return { name: 'Token Select', short: 'SEL', lo, hi, pool: 'players', specials: hi >= 88, label: lo + '-' + hi };
+  }
+  function daily() {
+    const L = level(), b = L.band, at = a => a[b], day = new Date().toDateString();
+    let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const cap = Math.max(68, L.base - 8);
+    const pool = [
+      [{ title: 'Goal Rush', goal: `Win and score ${at([3, 3, 4, 4])} goals or more.`, test: r => r.won && r.score[0] >= at([3, 3, 4, 4]) },
+        { title: 'Tight Ship', goal: `Win and concede ${at([1, 1, 1, 0]) ? 'no more than 1 goal' : 'nothing'}.`, test: r => r.won && r.score[1] <= at([1, 1, 1, 0]) }],
+      [{ title: 'Statement Win', goal: `Win by ${at([2, 2, 3, 3])} goals or more.`, test: r => r.won && margin(r) >= at([2, 2, 3, 3]) },
+        { title: 'Own the Ball', goal: `Win with ${at([52, 55, 58, 60])}% of the ball or more.`, test: r => r.won && r.stats.possession[0] >= at([52, 55, 58, 60]) }],
+      [{ title: 'Clean Sheet', goal: `Win by ${at([1, 1, 2, 2])}+ without conceding.`, test: r => r.won && r.score[1] === 0 && margin(r) >= at([1, 1, 2, 2]) },
+        { title: 'One Man Show', goal: `Win, and one player scores ${at([2, 2, 3, 3])} or more.`, test: r => r.won && topScorer(r) >= at([2, 2, 3, 3]) }],
+      [{ title: 'Fair Play', goal: `Win by 2+ with ${at([1, 1, 0, 0]) ? 'no more than 1 foul' : 'no fouls'}.`, test: r => r.won && margin(r) >= 2 && r.stats.fouls[0] <= at([1, 1, 0, 0]) },
+        { title: 'The Wall', goal: `Win, and they get at most ${at([3, 2, 2, 1])} shots on target.`, test: r => r.won && r.stats.onTarget[1] <= at([3, 2, 2, 1]) }],
+      [{ title: 'The Perfect Match', goal: `Win by ${at([2, 3, 3, 4])}+, no goals against, ${at([50, 55, 58, 60])}%+ of the ball.`, test: r => r.won && margin(r) >= at([2, 3, 3, 4]) && r.score[1] === 0 && r.stats.possession[0] >= at([50, 55, 58, 60]) },
+        { title: 'Underdogs', goal: `Win by ${at([1, 2, 2, 3])}+ with every player rated ${cap} or lower.`, need: cards => cards.every(c => c.rating <= cap), needMsg: `Every player in your team must be rated ${cap} or lower.`, test: r => r.won && margin(r) >= at([1, 2, 2, 3]) }],
+    ];
+    return pool.map((two, i) => Object.assign({ id: 'd' + (i + 1), pay: 200 + i * 100, foe: foe(L.base + i + 1) }, two[(h >>> (i * 3)) & 1]));
+  }
+  function dailyHTML() {
+    const L = level(), Q = daily(), won = Q.reduce((n, q) => n + (T().quests[q.id] ? q.pay : 0), 0);
+    return `<h3>Daily token goals <span class="gold">${n0(won)} / 2,000</span></h3><p class="dim" style="font-size:8px">${L.name} · ${L.tough}. New goals every day. You play yourself, with no player twice and no subs.</p><div class="grid cols-3">${Q.map(matchCardHTML).join('')}</div>`;
+  }
+
+  const find = id => daily().find(q => q.id === id) || STAKES.find(q => q.id === id);
   /** Checks a quest or challenge before kick-off; returns a message when it cannot start. */
   function blocked(m, team) {
     if (new Set(team.map(c => c.name)).size !== team.length) return 'Token matches need a different player in every spot: take the repeated player out.';
@@ -107,15 +139,15 @@ RUT.Tokens = (function () {
   }
   function matchCardHTML(m) {
     const done = !m.stake && T().quests[m.id], left = m.stake ? m.perDay - (T().stakes[m.id] || 0) : 0, off = m.stake ? left <= 0 || balance() < m.stake : done;
-    return `<div class="px"><h3>${ui.esc(m.title)}</h3><p style="font-size:9px;line-height:1.8">${ui.esc(m.goal)}</p><p class="dim" style="font-size:8px">Against ${OPP[m.opp].label} · 90 second halves</p>
+    return `<div class="px"><h3>${ui.esc(m.title)}</h3><p style="font-size:9px;line-height:1.8">${ui.esc(m.goal)}</p><p class="dim" style="font-size:8px">Against ${(m.foe || OPP[m.opp]).label} rated · 90 second halves</p>
       <p class="gold" style="font-size:10px">${m.stake ? 'Stake ' + n0(m.stake) + ' · win ' + n0(m.pay) + ' tokens · ' + left + ' left today' : '+' + n0(m.pay) + ' tokens · once a day'}</p>
       ${done ? '<span class="good" style="font-size:9px">Done today</span>' : `<button class="btn y" data-act="tk" data-t="play" data-v="${m.id}" ${off ? 'disabled' : ''}>Play</button>`}</div>`;
   }
   function view() {
-    const tabs = [['shop', 'Token Shop'], ['quests', 'Token Quests'], ['stakes', 'Challenges'], ['trade', 'Trade In'], ['coins', 'Buy Tokens']];
+    const tabs = [['shop', 'Token Shop'], ['quests', 'Daily Goals'], ['stakes', 'Challenges'], ['trade', 'Trade In'], ['coins', 'Buy Tokens']];
     let body = '';
     if (V.tab === 'shop') body = shopHTML();
-    else if (V.tab === 'quests') body = `<p class="dim" style="font-size:8px">Very hard. You play yourself, with no player twice and no subs.</p><div class="grid cols-3">${QUESTS.map(matchCardHTML).join('')}</div>`;
+    else if (V.tab === 'quests') body = dailyHTML();
     else if (V.tab === 'stakes') body = `<p class="bad" style="font-size:9px">Your stake is taken at kick-off. Fail or quit and you lose it.</p><div class="grid cols-3">${STAKES.map(matchCardHTML).join('')}</div>`;
     else if (V.tab === 'trade') body = `<p class="dim" style="font-size:8px">Hand in a spare Player of the Year, Team of the Year, Team of the League or Player of the League card for ${TRADE_IN * 100}% of its shop price. The card is gone for good.</p><div class="grid cols-3">${spares().map(x => `<div class="px" style="text-align:center">${ui.card(x.c, { mini: true })}<div style="font-size:9px"><b>${ui.esc(x.c.name)}</b></div><button class="btn sm y" data-act="tk" data-t="askin" data-v="${x.id}">Trade in +${n0(tradeValue(x.c))}</button></div>`).join('') || '<p class="dim">No spare cards to trade in. Cards in your team are kept safe.</p>'}</div>`;
     else body = `<p class="dim" style="font-size:8px">You have ${n0(D().coins)} coins. Coins are the expensive way to get tokens.</p><div class="grid cols-3">${COIN_PACKS.map((p, i) => `<div class="px" style="text-align:center"><h3>${n0(p[0])} tokens</h3><button class="btn y" data-act="tk" data-t="coins" data-v="${i}" ${D().coins >= p[1] ? '' : 'disabled'}>${n0(p[1])} coins</button></div>`).join('')}</div>`;
@@ -133,8 +165,8 @@ RUT.Tokens = (function () {
     else if (t === 'askin') { const x = spares().find(s => s.id === v); if (x) ui.modal(`<h3>Trade in ${ui.esc(x.c.name)} for ${n0(tradeValue(x.c))} tokens?</h3><p class="dim">The card leaves your club for good.</p><div class="row mt"><button class="btn y" data-act="tk" data-t="in" data-v="${v}">Sell for tokens</button><button class="btn" data-act="close">Keep him</button></div>`); }
     else if (t === 'in') say(tradeIn(v));
     else if (t === 'coins') say(buyTokens(+v));
-    else if (t === 'play') { const m = find(v); if (m) ui.play(m, OPP[m.opp]); }
+    else if (t === 'play') { const m = find(v); if (m) ui.play(m, m.foe || OPP[m.opp]); }
   }
 
-  return { ui, view, bind, act, balance, paintHeader, blocked, kickOff, finish, price, tradeValue, cards, spares, buy, tradeIn, buyTokens, groupOf, find, QUESTS, STAKES, OPP, COIN_PACKS };
+  return { ui, view, bind, act, balance, paintHeader, blocked, kickOff, finish, price, tradeValue, cards, spares, buy, tradeIn, buyTokens, groupOf, find, daily, dailyHTML, level, STAKES, OPP, COIN_PACKS };
 })();

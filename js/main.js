@@ -2104,6 +2104,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [505, '26 Dec 2026', ['<b>Five daily token goals</b> in GOALS > Quests: 200, 300, 400, 500 and 600 tokens (2,000 a day at most). They get harder with your league, your team rating and rebirth', 'Selling a Player of the Year, Team of the Year, Team of the League or Player of the League card for tokens now pays <b>60%</b> of its shop price', '<b>Added time</b> fixed: the clock keeps counting past 45:00 and 90:00, added time is longer, and the referee lets an attack finish', 'Defenders now hold their line at the kick-off instead of running forward']],
     [504, '26 Dec 2026', ['<b>Quick sell for tokens</b> from the card screen (Player of the Year, Team of the Year, Team of the League and Player of the League).', '<b>Club → To SBC Storage:</b> pick how many players and which overalls. You can bring them back the same way.']],
     [503, '26 Dec 2026', ['<b>New: tokens and the Token Shop</b> (the TOKENS button at the top). Buy any Player of the Year, Team of the Year, Team of the League or Player of the League card. The top cards cost 10,000 tokens.', '<b>Get tokens</b> from very hard token quests, stake challenges, trading in spare cards, or with coins. You start with 300.']],
     [502, '26 Dec 2026', ['<b>The same rule now covers Team of the Year, Team of the League and Player of the League cards:</b> after a rebirth they cannot be sold, listed or traded.']],
@@ -2235,6 +2236,7 @@ bringClub(t); }, true);
     return `<h2>Quests <span class="dim" style="font-size:9px">${done}/${all.length} done</span></h2>
       <div class="row mb" style="flex-wrap:wrap;gap:6px">${Q.CATS.map(([k, l]) => `<button class="btn sm ${tab === k ? 'y' : ''}" data-act="q-tab" data-t="${k}">${l}</button>`).join('')}
         <span style="margin-left:auto">${ready ? `<button class="btn y" data-act="q-claimall">Claim all (${ready})</button>` : '<span class="dim" style="font-size:8px">Nothing to claim</span>'}</span></div>
+      ${RUT.Tokens && (tab === 'all' || tab === 'daily') ? (tkUi(), `<div class="mb">${RUT.Tokens.dailyHTML()}</div>`) : ''}
       <p class="dim" style="font-size:7px;line-height:1.9">Easy quests pay a little, hard ones pay a lot, and league quests pay more the higher the league. Daily quests reset at midnight and pay more the higher your league (x${Q.dailyMult()} now). Leagues you have already climbed out of count as done.</p>
       <div class="grid cols-3">${shown.map(card).join('')}</div>`;
   };
