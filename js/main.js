@@ -2093,6 +2093,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [501, '26 Dec 2026', ['<b>After a rebirth, Player of the Year cards cannot be sold,</b> listed or traded. You can still play them and use them in SBCs.']],
     [500, '26 Dec 2026', ['<b>One player, two places.</b> Pick a player who is already in your team and he plays in both spots, before and after a rebirth. To move him instead, press "Same player twice" in the player list.']],
     [499, '25 Dec 2026', ['<b>Every pack is 15% cheaper after a rebirth.</b> The new Phoenix packs and all the others in the Store. The old price is crossed out.']],
     [498, '25 Dec 2026', ['<b>Six new packs after a rebirth, all under 500,000 coins.</b> The Phoenix packs have better luck and the rebirth does not make them weaker: Gold (60K), Elite (125K), Promo (200K), Hero (275K, 20% Hero), Icon (375K, 15% Icon) and Player of the Year (475K, 10%). They are first in the Store.']],
