@@ -668,9 +668,18 @@ bringClub(t); }, true);
         <select id="cf-rarity">${['', 'bronze', 'silver', 'gold', 'special'].map(p => `<option value="${p}" ${f.rarity === p ? 'selected' : ''}>${p || 'Any rarity'}</option>`).join('')}</select>
         <select id="cf-sort">${['rating', 'value', 'name'].map(p => `<option value="${p}" ${f.sort === p ? 'selected' : ''}>Sort: ${p}</option>`).join('')}</select>
         <button class="btn r" data-act="bs-open">Bulk sell (19%)</button>
+        <button class="btn p" data-act="cst-open">To SBC Storage</button>
       </div></div>
       <div class="cards mt">${list.map(x => cardHTML(x.c, { attrs: `data-act="player" data-item="${x.id}"`, tag: itemTag(x.id) })).join('') || '<p class="dim">No players match.</p>'}</div></div>`;
   };
+  /** v504: which club players the SBC Storage dialog would move (lowest rated first). */
+  function clubToStorage() {
+    const st = D(), num = (s, d) => { const v = parseInt(($(s) || {}).value, 10); return Number.isFinite(v) ? v : d; };
+    const lo = num('#cst-lo', 1), hi = num('#cst-hi', 99), sp = !!($('#cst-sp') || {}).checked, want = Math.max(0, num('#cst-n', 0));
+    const fit = st.club.map(id => ({ id, it: st.items[id], c: State.card(id) })).filter(x => x.it && x.c && !State.isInSquad(x.id) && !x.it.evo && !x.it.hold && !st.evos.active[x.id] &&
+      x.c.rating >= lo && x.c.rating <= hi && (sp || (!x.c.promo && !x.it.promo))).sort((a, b) => a.c.rating - b.c.rating);
+    return { fit, ids: fit.slice(0, Math.min(want, Math.max(0, 100 - (st.sbcStorage || []).length))).map(x => x.id) };
+  }
   function bindClubFilters() {
     const upd = () => { App.clubFilter = { q: $('#cf-q').value, pos: $('#cf-pos').value, rarity: $('#cf-rarity').value, sort: $('#cf-sort').value }; const pos = $('#cf-q').selectionStart; render(); const q = $('#cf-q'); q.focus(); q.setSelectionRange(pos, pos); };
     ['#cf-pos', '#cf-rarity', '#cf-sort'].forEach(s => $(s).addEventListener('change', upd));
@@ -2095,6 +2104,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [504, '26 Dec 2026', ['<b>Quick sell for tokens</b> from the card screen (Player of the Year, Team of the Year, Team of the League and Player of the League).', '<b>Club → To SBC Storage:</b> pick how many players and which overalls. You can bring them back the same way.']],
     [503, '26 Dec 2026', ['<b>New: tokens and the Token Shop</b> (the TOKENS button at the top). Buy any Player of the Year, Team of the Year, Team of the League or Player of the League card. The top cards cost 10,000 tokens.', '<b>Get tokens</b> from very hard token quests, stake challenges, trading in spare cards, or with coins. You start with 300.']],
     [502, '26 Dec 2026', ['<b>The same rule now covers Team of the Year, Team of the League and Player of the League cards:</b> after a rebirth they cannot be sold, listed or traded.']],
     [501, '26 Dec 2026', ['<b>After a rebirth, Player of the Year cards cannot be sold,</b> listed or traded. You can still play them and use them in SBCs.']],
@@ -2180,6 +2190,13 @@ bringClub(t); }, true);
   /* v503 (JODIO): tokens (js/tokens.js) */
   const tkUi = () => Object.assign(RUT.Tokens.ui, { esc, toast, modal, close: closeModal, card: cardHTML, render: () => { updateHeader(); render(); }, play: tokenMatch });
   VIEWS.tokens = () => { tkUi(); return RUT.Tokens.view(); };
+  /* v504 (JODIO): quick sell for tokens, straight from the card */
+  function tokenSellBtn(itemId, c, it) {
+    const Tk = RUT.Tokens; if (!Tk || !Tk.groupOf((it.promo && it.promo.type) || c.promo)) return '';
+    tkUi(); const x = Tk.spares().find(s => s.id === itemId);
+    if (x) return `<button class="btn c" data-act="tk" data-t="askin" data-v="${itemId}">Quick sell for ${fmt(Tk.tradeValue(x.c))} tokens</button>`;
+    return State.isInSquad(itemId) ? '<span class="dim" style="font-size:7px">Take him out of your team to sell him for tokens</span>' : '';
+  }
   function tokenMatch(m, opp) {
     const st = D(), Tk = RUT.Tokens;
     if (!st.squad.slots.every(Boolean)) { toast('Fill your whole team first.', 'bad'); return; }
@@ -3587,6 +3604,7 @@ bringClub(t); }, true);
           ${where === 'unassigned' && !dup ? `<button class="btn g" data-act="to-club" data-item="${itemId}">Send to Club</button>` : ''}
           ${dup && where === 'unassigned' ? `<span class="pill" style="background:#5a1020">DUPLICATE</span><button class="btn p" data-act="to-storage" data-item="${itemId}">SBC Storage</button>` : ''}
           ${it && where !== 'tl' && !State.isInSquad(itemId) ? `<button class="btn r" data-act="quick-sell" data-item="${itemId}">Quick sell +${fmt(qs)}</button><span class="dim" style="font-size:7px">Sold today ${Market.sellInfo().n}/${Market.sellInfo().limit}</span>` : ''}
+          ${it ? tokenSellBtn(itemId, c, it) : ''}
           ${where === 'market' ? `<button class="btn y" data-act="search-card" data-card="${c.id}">Search market</button>` : ''}
           ${it && it.untradeable ? '<span class="dim" style="font-size:8px">Untradeable</span>' : ''}
           ${it && State.isInSquad(itemId) ? '<span class="dim" style="font-size:8px">In your starting XI</span>' : ''}
@@ -4265,6 +4283,25 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
       toast(r.msg, r.isValid ? 'good' : 'bad'); if (r.ok) { closeModal(); render(); }
     },
     'unassigned-all-club': () => { let dup = 0; D().unassigned.slice().forEach(id => { if (!State.moveToClub(id).isValid) dup++; }); closeModal(); toast(dup ? dup + ' duplicate(s) stayed in Unassigned (list, store or quick sell them)' : 'All items sent to club', dup ? '' : 'good'); render(); },
+    'cst-open': () => {   // v504 (JODIO): from the Club, a chosen number of players of a chosen overall go to SBC Storage
+      const st = D(), n = (st.sbcStorage || []).length;
+      modal(`<h2>Club to SBC Storage</h2><p class="dim" style="font-size:8px;line-height:1.8">Players in your team, on your bench or in an Evolution stay in the Club. Storage holds 100 and has ${Math.max(0, 100 - n)} free.</p>
+        <div class="row mt" style="flex-wrap:wrap;gap:8px"><label>How many <input id="cst-n" type="number" min="1" max="100" value="10" style="width:70px"></label>
+          <label>Overall from <input id="cst-lo" type="number" min="1" max="99" value="1" style="width:60px"></label><label>to <input id="cst-hi" type="number" min="1" max="99" value="83" style="width:60px"></label></div>
+        <label class="row mt" style="font-size:9px"><input id="cst-sp" type="checkbox"> Also take special cards</label>
+        <p id="cst-info" class="gold" style="font-size:9px"></p>
+        <div class="row mt"><button class="btn p" data-act="cst-go">Move them</button>${n ? `<button class="btn" data-act="cst-back">Bring back all ${n} to Club</button>` : ''}<button class="btn" data-act="close">Cancel</button></div>`);
+      const info = () => { const e = $('#cst-info'); if (e) { const p = clubToStorage(); e.textContent = p.fit.length + ' player(s) fit · ' + p.ids.length + ' will move'; } };
+      ['#cst-n', '#cst-lo', '#cst-hi', '#cst-sp'].forEach(s => { const e = $(s); if (e) e.addEventListener('input', info); });
+      info();
+    },
+    'cst-go': () => {
+      const st = D(), { ids } = clubToStorage();
+      if (!ids.length) { toast((st.sbcStorage || []).length >= 100 ? 'SBC Storage is full (100)' : 'No player fits that choice', 'bad'); return; }
+      ids.forEach(id => { State.detach(id); st.sbcStorage.push(id); }); State.save(); closeModal(); render();
+      toast('Moved ' + ids.length + ' to SBC Storage', 'good');
+    },
+    'cst-back': () => { const st = D(), ids = (st.sbcStorage || []).slice(); ids.forEach(id => State.moveToClub(id)); State.save(); closeModal(); render(); toast(ids.length + ' player(s) back in the Club', 'good'); },
     'stor-open': () => {   // v290 (JODIO): send all (or a chosen number of) Unassigned players to SBC Storage
       const n = D().unassigned.length, room = Math.max(0, 100 - (D().sbcStorage || []).length);
       if (!n) { toast('Unassigned is empty', 'bad'); return; }

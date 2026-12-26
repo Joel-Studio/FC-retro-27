@@ -130,7 +130,7 @@ RUT.Tokens = (function () {
     else if (t === 'sort') { V.sort = V.sort === 'high' ? 'low' : 'high'; ui.render(); }
     else if (t === 'ask') { const c = DB().get(v); ui.modal(`<h3>Buy ${ui.esc(c.name)} for ${n0(price(c))} tokens?</h3><div class="row mt"><button class="btn y" data-act="tk" data-t="buy" data-v="${v}">Buy</button><button class="btn" data-act="close">Cancel</button></div>`); }
     else if (t === 'buy') say(buy(v));
-    else if (t === 'askin') { const x = spares().find(s => s.id === v); if (x) ui.modal(`<h3>Trade in ${ui.esc(x.c.name)} for ${n0(tradeValue(x.c))} tokens?</h3><p class="dim">The card leaves your club for good.</p><div class="row mt"><button class="btn y" data-act="tk" data-t="in" data-v="${v}">Trade in</button><button class="btn" data-act="close">Keep him</button></div>`); }
+    else if (t === 'askin') { const x = spares().find(s => s.id === v); if (x) ui.modal(`<h3>Trade in ${ui.esc(x.c.name)} for ${n0(tradeValue(x.c))} tokens?</h3><p class="dim">The card leaves your club for good.</p><div class="row mt"><button class="btn y" data-act="tk" data-t="in" data-v="${v}">Sell for tokens</button><button class="btn" data-act="close">Keep him</button></div>`); }
     else if (t === 'in') say(tradeIn(v));
     else if (t === 'coins') say(buyTokens(+v));
     else if (t === 'play') { const m = find(v); if (m) ui.play(m, OPP[m.opp]); }
