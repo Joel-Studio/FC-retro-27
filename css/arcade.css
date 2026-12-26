@@ -301,3 +301,7 @@ dialog.ax-more::backdrop { background: rgba(5, 6, 26, .72); }
   #toasts { left: calc(var(--side) + 8px); right: 8px; bottom: 10px; }
 }
 @media (max-width: 800px), (max-height: 500px) and (pointer: coarse) { .ax-screen .ax-win { box-shadow: 0 8px 24px rgba(0,0,0,.45) !important; } }
+
+/* v503: the token balance, a button to the Token Shop */
+.ax-toks { font: 400 12px var(--ax-px); color: var(--ax-cyan); background: transparent; border: 2px solid var(--ax-cyan); padding: 6px 8px; cursor: pointer; white-space: nowrap; }
+@media (max-width: 800px), (max-height: 500px) and (pointer: coarse) { .ax-toks { font-size: 9px; padding: 4px 5px; } }

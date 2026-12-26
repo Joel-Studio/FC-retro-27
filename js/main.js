@@ -265,9 +265,10 @@
   let rbSum = 0, rbTm = 0; State.onBonus = x => { rbSum += x; clearTimeout(rbTm); rbTm = setTimeout(() => { toast('Rebirth bonus: +' + fmt(rbSum) + ' coins', 'good'); rbSum = 0; try { updateHeader(); } catch (e) { /* in a match */ } }, 900); };
   function updateHeader() {
     animateCoins();
+    if (RUT.Tokens) RUT.Tokens.paintHeader();
     { const h = $('#hdr-coins'), n = State.rebirths(); let b = $('#hdr-rb'); if (n && h && !b) { b = document.createElement('b'); b.id = 'hdr-rb'; h.parentNode.append(b); } if (b) { b.textContent = n ? 'R' + n : ''; b.title = 'Rebirth ' + n + ': +' + n * 20 + '%'; b.hidden = !n; } }
     $('#hdr-club').textContent = D().clubName;
-    const names = { home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', trade: 'Trade Room', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', freekicks: 'Free-Kick Shootout', updates: 'Update Log', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', coach: 'Coach', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
+    const names = { tokens: 'Token Shop', home: 'Home', trophies: 'Trophy Room', clubhub: 'Club', playhub: 'Play', leaguehub: 'League', markethub: 'Market', sbchub: 'SBCs', friends: 'Friends', trade: 'Trade Room', moments: 'Moments', cup: 'Knockout Cup', fsevo: 'Future Star Evolutions', kits: 'Kit & Stadium', fsprog: 'Future Star Progress', fsgal: 'Future Stars', campaign: 'Campaign', scout: 'Daily Scout', compare: 'Compare Players', battles: 'Squad Battles', penalties: 'Penalty Shootout', freekicks: 'Free-Kick Shootout', updates: 'Update Log', club: 'Club', squad: 'Squad & Chemistry', play: 'Kick Off', casual: 'Casual Match', online: 'Online Match', rules: 'Match Rules', playstyles: 'PlayStyles Guide', gametraits: 'Gametraits Guide', market: 'Transfer Market', bdorgal: 'Ballon d\'Or', sbc: 'Squad Building Challenges', 'sbc-build': 'SBC Builder', evo: 'Evolutions', store: 'Store', promoshop: 'Promo Shop', coach: 'Coach', pstats: 'Player Stats', unassigned: 'Unassigned', settings: 'Settings', tactics: 'Tactics', staff: 'Staff & Training', league: 'League', top5: 'Top 5 Leagues', quests: 'Quests' };
     RUT.Arcade.header(App.view, names);   // v400: the Arcade menu keeps the header, the trail and the phone bar in step (js/arcade.js)
   }
 
@@ -298,6 +299,7 @@
     if (App.view === 'play') bindPlay();
     if (App.view === 'coach') bindCoach();
     if (App.view === 'promoshop') shopBind();
+    if (App.view === 'tokens') RUT.Tokens.bind();
     if (App.view === 'settings') bindSettings();
     if (App.view === 'casual') bindCasual();
     if (App.view === 'squad') { const f = $('#sq-form'); if (f) f.addEventListener('change', () => { State.setFormation(f.value); toast('Formation: ' + State.FORMS[f.value].name, 'good'); render(); }); }
@@ -2023,18 +2025,18 @@ bringClub(t); }, true);
       ['moments', 'Moments', 'Challenges with rewards', 'quest'], ['cup', 'Knockout Cup', 'Three rounds, big prizes', 'store'], ['campaign', 'Campaign', 'Ten fixtures, season prizes', 'evo'], ['battles', 'Squad Battles', 'Weekly rank vs AI', 'evo'], ['penalties', 'Penalty Shootout', 'Score and save', 'play'],
       ['scout', 'Daily Scout', 'Free player every day', 'club', 'sc'], ['compare', 'Compare Players', 'Side by side stats', 'squad'], ['play', 'Testing Ground', 'Practise freely', 'evo', '', { train: 1 }], ['rules', 'Match Rules', 'How it plays', 'quest'], ['freekicks', 'Free-Kick Shootout', 'Bend it over the wall', 'play'], ['updates', 'Update Log', 'What changed in each version', 'quest']]],
     leaguehub: ['League', [['league', 'League', 'Your season', 'play'], ['top5', 'Top 5 Leagues', 'PL, LaLiga, Serie A and more', 'squad', '', { t5: 'lg' }], ['top5', 'Champions League', 'Europe\'s best', 'store', '', { t5: 'ucl' }]]],
-    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo'], ['trade', 'Trade Room', 'Swap or gift with a friend', 'market']]],
-    sbchub: ['SBCs', [['sbc', 'Challenges', 'Build squads for rewards', 'sbc'], ['store', 'Store', 'Open packs', 'store'], ['promoshop', 'Promo Shop', 'Promo players', 'market']]],
+    markethub: ['Market', [['market', 'Search', 'Find players', 'market', '', { mt: 'search' }], ['market', 'Transfer List', 'Your listings', 'sbc', '', { mt: 'tl' }], ['market', 'Watchlist', 'Players you follow', 'quest', '', { mt: 'wl' }], ['promoshop', 'Promo Shop', 'Promo players', 'store'], ['fsgal', 'Future Stars', 'See all 30 cards', 'evo'], ['trade', 'Trade Room', 'Swap or gift with a friend', 'market'], ['tokens', 'Token Shop', 'Buy top cards with tokens', 'store']]],
+    sbchub: ['SBCs', [['sbc', 'Challenges', 'Build squads for rewards', 'sbc'], ['store', 'Store', 'Open packs', 'store'], ['promoshop', 'Promo Shop', 'Promo players', 'market'], ['tokens', 'Token Shop', 'Quests, challenges, cards', 'store']]],
   };
   // Each mobile hub features one destination and groups the rest by purpose.
   const MOBILE_HUBS = {
     clubhub: [5, [['Manage your squad', [6, 7, 8, 10]], ['Develop players', [0, 1, 2, 3]], ['Clubhouse and guides', [4, 9, 11, 12, 13, 14]]]],
     playhub: [0, [['Find a match', [1, 2, 3]], ['Events and challenges', [4, 5, 6, 7, 9]], ['Practise and learn', [8, 13, 10, 11, 12, 14]]]],
     leaguehub: [0, [['Other competitions', [1, 2]]]],
-    markethub: [0, [['Manage transfers', [1, 2, 5]], ['Special cards', [3, 4]]]],
-    sbchub: [0, [['Packs and promos', [1, 2]]]],
+    markethub: [0, [['Manage transfers', [1, 2, 5]], ['Special cards', [6, 3, 4]]]],
+    sbchub: [0, [['Packs and promos', [3, 1, 2]]]],
   };
-  const HUB_OF = { clubhub: 'club squad tactics staff pstats evo fsevo fsprog kits playstyles gametraits unassigned trophies friends', playhub: 'play casual online rivals moments cup campaign scout compare battles penalties freekicks updates rules', leaguehub: 'league top5', markethub: 'market promoshop fsgal', sbchub: 'sbc sbc-build' };
+  const HUB_OF = { clubhub: 'club squad tactics staff pstats evo fsevo fsprog kits playstyles gametraits unassigned trophies friends', playhub: 'play casual online rivals moments cup campaign scout compare battles penalties freekicks updates rules', leaguehub: 'league top5', markethub: 'market promoshop fsgal tokens', sbchub: 'sbc sbc-build' };
   const hubOf = v => Object.keys(HUB_OF).find(k => HUB_OF[k].split(' ').includes(v)) || v;
   const hubPage = key => {
     const M = RUT.Menu2, st = D(), badge = { un: st.unassigned.length, tr: RUT.Progress ? RUT.Progress.ready() : 0, sc: RUT.Scout && !RUT.Scout.state().taken ? 1 : 0 }, H = HUBS[key], items = H[1];
@@ -2093,6 +2095,7 @@ bringClub(t); }, true);
   }
   /* v426: the update log */
   const UPDATES = [
+    [503, '26 Dec 2026', ['<b>New: tokens and the Token Shop</b> (the TOKENS button at the top). Buy any Player of the Year, Team of the Year, Team of the League or Player of the League card. The top cards cost 10,000 tokens.', '<b>Get tokens</b> from very hard token quests, stake challenges, trading in spare cards, or with coins. You start with 300.']],
     [502, '26 Dec 2026', ['<b>The same rule now covers Team of the Year, Team of the League and Player of the League cards:</b> after a rebirth they cannot be sold, listed or traded.']],
     [501, '26 Dec 2026', ['<b>After a rebirth, Player of the Year cards cannot be sold,</b> listed or traded. You can still play them and use them in SBCs.']],
     [500, '26 Dec 2026', ['<b>One player, two places.</b> Pick a player who is already in your team and he plays in both spots, before and after a rebirth. To move him instead, press "Same player twice" in the player list.']],
@@ -2174,6 +2177,19 @@ bringClub(t); }, true);
   ];
   const updHTML = u => `<ul style="line-height:1.7">${u[2].map(x => `<li>${x}</li>`).join('')}</ul>`;
   VIEWS.updates = () => `<h2>Update Log</h2>${UPDATES.map((u, i) => `<div class="px mb"><div class="row between"><h3>Version ${u[0]}${i ? '' : ' <span class="good">NEW</span>'}</h3><span class="dim">${u[1]}</span></div>${updHTML(u)}</div>`).join('')}`;
+  /* v503 (JODIO): tokens (js/tokens.js) */
+  const tkUi = () => Object.assign(RUT.Tokens.ui, { esc, toast, modal, close: closeModal, card: cardHTML, render: () => { updateHeader(); render(); }, play: tokenMatch });
+  VIEWS.tokens = () => { tkUi(); return RUT.Tokens.view(); };
+  function tokenMatch(m, opp) {
+    const st = D(), Tk = RUT.Tokens;
+    if (!st.squad.slots.every(Boolean)) { toast('Fill your whole team first.', 'bad'); return; }
+    const team = State.matchCards(), why = Tk.blocked(m, team); if (why) { toast(why, 'bad'); return; }
+    closeModal(); Tk.kickOff(m); App.rushOnce = false;
+    const home = { name: st.clubName, short: 'RFC', cards: team }, away = Engine.buildOpponent(opp);
+    runMatch({ tag: 'Token · ' + m.title, home, away, humans: [0], knockout: false, halfSeconds: 90, noSpeed: true, noSubs: true, styles: [myTac(), pickStyle('auto')],
+      onEnd: res => finishMatch(res, away, { mult: 1, q: { mode: 'token' }, lossFee: 0, noGa: true, noFloor: true, after: r => Tk.finish(m, r) }),
+      onQuit: () => { quitMatch(); if (m.stake) toast('You quit: your ' + m.stake + ' token stake is lost.', 'bad'); } });
+  }
   VIEWS.trade = function () { Object.assign(RUT.Trade.ui, { esc, toast, modal, close: closeModal, card: cardHTML, view: () => App.view, header: updateHeader, offline: () => SET.net === 'offline' }); return RUT.Trade.html(); };      // v442 (JODIO): js/trade.js
   VIEWS.friends = function () {
     const F = RUT.Friends, list = F.list().sort((a, b) => (b.last || 0) - (a.last || 0) || a.name.localeCompare(b.name));
@@ -2589,7 +2605,7 @@ bringClub(t); }, true);
     const btnTac = canTac ? '<button class="btn sm y" data-mact="tac">Tactics</button>' : '';
     // v229 (JODIO): substitutions from the 10 sub spots, when this is the user's own club (max 5 changes, like FC)
     const myXI = (State.squadCards() || []).filter(Boolean).map(c => c.name), homeNames = ((o.home && o.home.cards) || []).map(c => c && c.name);
-    const benchPool = canTac && humans[0] === 0 && myXI.length === 8 && homeNames.filter(n => myXI.includes(n)).length >= 6 ? State.benchCards().filter(c => !homeNames.includes(c.name)).map(c => State.tagMoves(c)) : [];
+    const benchPool = canTac && !o.noSubs && humans[0] === 0 && myXI.length === 8 && homeNames.filter(n => myXI.includes(n)).length >= 6 ? State.benchCards().filter(c => !homeNames.includes(c.name)).map(c => State.tagMoves(c)) : [];
     const subSt = { pool: benchPool.slice(), used: 0, max: 5, off: new Set() };
     const btnSub = benchPool.length ? '<button class="btn sm y" data-mact="subs">Subs</button>' : '';
     const hint = o.training ? '<span class="kbd">Z</span>pass <span class="kbd">X</span>shoot <span class="kbd">C</span>thru <span class="kbd">V</span>lob · <span class="kbd">SPACE</span>dribble <span class="kbd">Q</span><span class="kbd">E</span>special dribbles · <span class="kbd">B</span>ball <span class="kbd">N</span>reset <span class="kbd">F</span>cross <span class="kbd">G</span>ground ball'
@@ -4205,6 +4221,7 @@ const NATION_FULL = {ARG: 'Argentina',AUT: 'Austria',BEL: 'Belgium',BFA: 'Burkin
     'auto-undo': () => { const p = AUTO.prev; if (!p) return; D().formation = p.form; D().squad.slots = p.slots.slice(); State.applyFormation(); D().tactics = p.tac; D().autoCoach = p.auto; D().tacMode = p.mode; State.save(); AUTO.prev = null; AUTO.res = null; toast('Old setup restored.', 'good'); render(); },
     nav: el => setView(el.dataset.v),
     tr: el => RUT.Trade.act(el.dataset.t, el.dataset.v),
+    tk: el => { tkUi(); RUT.Tokens.act(el); },
     'nav-close': el => { closeModal(); setView(el.dataset.v); },
     close: () => closeModal(),
     'overlay-bg': (el, e) => { if (e.target === el) closeModal(); },
